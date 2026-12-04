@@ -1,5 +1,5 @@
 import {createWorld,MAP} from './world.js';
-import {createGame,stepGame,startGame,WEAPONS} from './game.js';
+import {createGame,stepGame,startGame,WEAPONS,CANDY_BOOST_DURATION} from './game.js';
 import {render} from './renderer.js';
 import {AudioSfx} from './audio.js';
 
@@ -8,15 +8,16 @@ const world=createWorld(),state=createGame(world),audio=new AudioSfx();
 const down=new Set(),pressed=new Set();
 const ui={
   startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),
-  start:document.querySelector('#start'),restart:document.querySelector('#restart'),endCopy:document.querySelector('#end-copy'),
+  start:document.querySelector('#start'),restart:document.querySelector('#restart'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),instinctGlow:document.querySelector('#instinct-glow'),
   hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
-  weapon:document.querySelector('#weapon'),candy:document.querySelector('#candy-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock'),
+  weapon:document.querySelector('#weapon'),ammo:document.querySelector('#ammo-count'),candy:document.querySelector('#candy-count'),heals:document.querySelector('#heal-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock'),
   alert:document.querySelector('#alert'),toast:document.querySelector('#toast')
 };
 let width=innerWidth,height=innerHeight,dpr=1,last=0,toastText='';
 
 function resize(){
   dpr=Math.min(2,window.devicePixelRatio||1);width=innerWidth;height=innerHeight;
+  state.viewport={width,height};
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
@@ -34,8 +35,13 @@ function updateHud(){
   ui.energy.textContent=String(Math.floor(p.energy));ui.fill.style.width=p.energy+'%';
   ui.fill.style.filter=state.boost>0?'brightness(1.45)':'';
   ui.weapon.textContent=WEAPONS[p.weapon].name.toUpperCase();
+  ui.ammo.textContent=WEAPONS[p.weapon].kind==='ranged'?p.ammo[p.weapon]+' BALAS':'—';
   ui.candy.textContent=String(p.candy);
+  ui.heals.textContent=String(p.heals);
   ui.score.textContent=p.score.toLocaleString('es-MX');
+  ui.boost.hidden=state.boost<=0;
+  ui.instinctGlow.hidden=state.boost<=0;
+  ui.boostFill.style.width=(Math.max(0,Math.min(1,state.boost/CANDY_BOOST_DURATION))*100)+'%';
   ui.alert.hidden=!state.alerted;
   const total=47+Math.floor(state.elapsed),minute=total%60,hour=(23+Math.floor(total/60))%24;
   ui.clock.innerHTML=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+' <span>31 OCT</span>';
@@ -46,7 +52,7 @@ function actionInput(){
     dx:(down.has('ArrowRight')?1:0)-(down.has('ArrowLeft')?1:0),
     dy:(down.has('ArrowDown')?1:0)-(down.has('ArrowUp')?1:0),
     attack:pressed.has('KeyZ'),dash:pressed.has('KeyX'),candy:pressed.has('KeyC'),
-    swap:pressed.has('KeyA'),special:pressed.has('KeyS')
+    swap:pressed.has('KeyA'),heal:pressed.has('KeyS')
   };
 }
 function frame(now){
@@ -56,6 +62,7 @@ function frame(now){
     for(const event of state.events)audio.play(event);
     if(state.over){
       ui.endCopy.textContent='Resististe '+Math.floor(state.elapsed)+' segundos y detuviste a '+state.kills+' figuras.';
+      ui.finalScore.textContent=state.player.score.toLocaleString('es-MX');
       ui.end.hidden=false;
     }
   }

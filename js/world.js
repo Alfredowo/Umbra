@@ -5,13 +5,13 @@ export function createWorld(){
   let n=0;
   for(let y=0;y<MAP.height-480;y+=MAP.block){
     for(let x=0;x<MAP.width-480;x+=MAP.block){
-      buildings.push({id:n++,x:x+150,y:y+145,w:132,h:120,kind:(n%3===0?'shop':'house')});
-      buildings.push({id:n++,x:x+322,y:y+320,w:132,h:112,kind:(n%4===0?'shop':'house')});
+      buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+150,y:y+145,w:132,h:120,kind:(n%3===0?'shop':'house')});
+      buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+322,y:y+320,w:132,h:112,kind:(n%4===0?'shop':'house')});
       trees.push({x:x+62,y:y+330,r:25},{x:x+468,y:y+174,r:23},{x:x+290,y:y+463,r:24});
       cars.push({x:x+68,y:y+180,w:48,h:25,angle:0},{x:x+282,y:y+468,w:48,h:25,angle:Math.PI/2});
     }
   }
-  return {buildings,trees,cars};
+  return {buildings,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
 }
 
 export function blocked(x,y,r,world){
@@ -22,12 +22,29 @@ export function blocked(x,y,r,world){
   return false;
 }
 
-export function randomStreetPoint(player,world,minDistance=240,maxDistance=390){
-  for(let i=0;i<80;i++){
-    const a=Math.random()*Math.PI*2,d=minDistance+Math.random()*(maxDistance-minDistance);
-    const x=Math.max(30,Math.min(MAP.width-30,player.x+Math.cos(a)*d));
-    const y=Math.max(30,Math.min(MAP.height-30,player.y+Math.sin(a)*d));
-    if(!blocked(x,y,15,world))return{x,y};
+export function randomHouseExit(world,player,minDistance=150,maxDistance=720){
+  const candidates=world.houses.map(house=>houseExit(house)).map(exit=>({
+    ...exit,distance:Math.hypot(exit.homeX-player.x,exit.homeY-player.y)
+  })).filter(exit=>exit.distance>minDistance&&exit.distance<maxDistance&&!blocked(exit.x,exit.y,10,world));
+  const options=candidates.length?candidates:world.houses.map(house=>{
+    return {...houseExit(house),distance:0};
+  });
+  return options[Math.floor(Math.random()*options.length)];
+}
+
+export function houseExit(house){
+  const homeX=house.x+house.w/2,homeY=house.y+house.h+17;
+  return {house,homeX,homeY,x:homeX,y:homeY+12};
+}
+
+export function randomOffscreenPoint(world,player,viewport){
+  const width=viewport?.width||1280,height=viewport?.height||720,margin=100;
+  const halfW=width/2+margin,halfH=height/2+margin;
+  for(let i=0;i<100;i++){
+    const side=Math.floor(Math.random()*4);
+    const x=side<2?player.x+(Math.random()*2-1)*width/2:player.x+(side===2?-halfW:halfW);
+    const y=side>=2?player.y+(Math.random()*2-1)*height/2:player.y+(side===0?-halfH:halfH);
+    if(x>25&&y>25&&x<MAP.width-25&&y<MAP.height-25&&!blocked(x,y,18,world))return{x,y};
   }
-  return{x:player.x+180,y:player.y+100};
+  return{x:Math.max(25,Math.min(MAP.width-25,player.x+halfW)),y:Math.max(25,Math.min(MAP.height-25,player.y+halfH))};
 }

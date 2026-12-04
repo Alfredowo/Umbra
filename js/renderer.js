@@ -114,10 +114,14 @@ export function render(ctx,width,height,s,world,time){
   ctx.save();ctx.translate(width/2-camera.x,height/2-camera.y);
   for(const d of s.drops){
     const y=d.y+Math.sin(d.bob)*4;
-    ctx.fillStyle=d.type==='candy'?'#f0c96b':d.type==='medkit'?'#ece5cf':'#d5d8cc';ctx.beginPath();ctx.arc(d.x,y,8,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=d.type==='medkit'?'#c7504b':'#47362c';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText(d.type==='candy'?'✦':d.type==='knife'?'╱':d.type==='pistol'?'▰':d.type==='medkit'?'✚':'▦',d.x,y+4);
+    ctx.fillStyle=d.type==='candy'?'#f0c96b':d.type==='medkit'?'#ece5cf':d.type==='ammo'?'#e4ba68':'#d5d8cc';ctx.beginPath();ctx.arc(d.x,y,8,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=d.type==='medkit'?'#c7504b':d.type==='ammo'?'#40382d':'#47362c';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText(d.type==='candy'?'✦':d.type==='knife'?'╱':d.type==='pistol'?'▰':d.type==='medkit'?'✚':d.type==='ammo'?'▥':'▦',d.x,y+4);
   }
-  for(const e of s.enemies)if(e.hide<=0)drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform);
+  for(const e of s.enemies)if(e.hide<=0){
+    if(e.kind==='kid'&&e.emerging>0)ctx.globalAlpha=.62+.38*(1-e.emerging/.55);
+    drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform);
+    ctx.globalAlpha=1;
+  }
   for(const b of s.shots){ctx.fillStyle=b.owner==='cop'?'#ef7865':'#f5d58a';ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);ctx.fill()}
   for(const q of s.particles){ctx.globalAlpha=Math.min(1,q.life*3);ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,3,3)}ctx.globalAlpha=1;
   if(Math.floor(time/150)%8<5||s.player.invuln===0){
