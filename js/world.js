@@ -1,4 +1,6 @@
 export const MAP={width:4200,height:3200,street:132,block:520};
+const streetEnd=size=>Math.max(size,Math.floor((size-1)/MAP.block)*MAP.block+MAP.street);
+export const WALK_BOUNDS={width:streetEnd(MAP.width),height:streetEnd(MAP.height)};
 
 export function createWorld(){
   const buildings=[],trees=[],cars=[];
@@ -14,8 +16,8 @@ export function createWorld(){
   return {buildings,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
 }
 
-export function blocked(x,y,r,world){
-  if(x<r||y<r||x>MAP.width-r||y>MAP.height-r)return true;
+export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.height){
+  if(x<edgeX||y<edgeY||x>maxX-edgeX||y>maxY-edgeY)return true;
   for(const b of world.buildings)if(x+r>b.x&&x-r<b.x+b.w&&y+r>b.y&&y-r<b.y+b.h)return true;
   for(const t of world.trees)if(Math.hypot(x-t.x,y-t.y)<r+t.r*.72)return true;
   for(const c of world.cars)if(Math.abs(x-c.x)<c.w*.55+r&&Math.abs(y-c.y)<c.h*.75+r)return true;

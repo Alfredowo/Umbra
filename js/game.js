@@ -1,4 +1,4 @@
-import {MAP,blocked,houseExit,randomHouseExit,randomOffscreenPoint} from './world.js';
+import {MAP,WALK_BOUNDS,blocked,houseExit,randomHouseExit,randomOffscreenPoint} from './world.js';
 
 const WEAPONS=[
   {name:'Puños',kind:'melee',cost:8,range:43,damage:1,rate:.34},
@@ -16,6 +16,7 @@ const POLICE_RANKS=[
 ];
 const CHILD_SPAWN_CUTOFF=4;
 const CANDY_BOOST_DURATION=14;
+const PLAYER_COLLISION_RADIUS=13,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function segmentDistance(px,py,x1,y1,x2,y2){
@@ -113,7 +114,7 @@ function attack(s){
       meleeStrike(s,fists);return;
     }
     p.attackWait=rate;p.attackAnim=.16;p.ammo[p.weapon]--;s.events.push('attack');
-    s.shots.push({x:p.x+p.fx*22,y:p.y+p.fy*22,vx:p.fx*500,vy:p.fy*500,life:1,owner:'player',damage:w.damage});
+    s.shots.push({x:p.x+p.fx*22,y:p.y+p.fy*22,vx:p.fx*500,vy:p.fy*500,owner:'player',damage:w.damage});
     return;
   }
   if(!spend(s,w.cost))return;
@@ -167,9 +168,15 @@ function movePlayer(s,dx,dy,dt){
     const len=Math.hypot(dx,dy);if(!len)return;
     dx/=len;dy/=len;p.lastMoveX=dx;p.lastMoveY=dy;
   }
-  const speed=(p.dash>0?690:184)*(s.boost>0?1.32:1),nx=p.x+dx*speed*dt,ny=p.y+dy*speed*dt;
-  if(!blocked(nx,p.y,13,s.world))p.x=nx;
-  if(!blocked(p.x,ny,13,s.world))p.y=ny;
+  const speed=(p.dash>0?690:184)*(s.boost>0?1.32:1);
+  const nx=clamp(p.x+dx*speed*dt,PLAYER_EDGE_RADIUS_X,WALK_BOUNDS.width-PLAYER_EDGE_RADIUS_X);
+  const ny=clamp(p.y+dy*speed*dt,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.height-PLAYER_EDGE_RADIUS_Y);
+  const extendsPastRightEdge=nx>MAP.width-PLAYER_EDGE_RADIUS_X;
+  const extendsPastBottomEdge=ny>MAP.height-PLAYER_EDGE_RADIUS_Y;
+  if(!(extendsPastRightEdge&&p.y>MAP.height-PLAYER_EDGE_RADIUS_Y)&&
+    !blocked(nx,p.y,PLAYER_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.x=nx;
+  if(!(p.x>MAP.width-PLAYER_EDGE_RADIUS_X&&extendsPastBottomEdge)&&
+    !blocked(p.x,ny,PLAYER_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
 }
 function moveActor(s,actor,dx,dy,speed,dt,radius){
   const length=Math.hypot(dx,dy);if(!length)return;
@@ -186,7 +193,7 @@ export function stepGame(s,input,dt){
   if(!s.active||s.paused||s.over)return;
   const p=s.player;s.events.length=0;s.elapsed+=dt;
   p.attackWait=Math.max(0,p.attackWait-dt);p.attackAnim=Math.max(0,p.attackAnim-dt);p.dash=Math.max(0,p.dash-dt);p.invuln=Math.max(0,p.invuln-dt);
-  p.regenDelay=Math.max(0,p.regenDelay-dt);if(p.regenDelay===0)p.energy=clamp(p.energy+dt*8,0,100);
+  p.regenDelay=Math.max(0,p.regenDelay-dt);if(p.regenDelay===0)p.energy=clamp(p.energy+dt*12,0,100);
   s.boost=Math.max(0,s.boost-dt);s.toastTime=Math.max(0,s.toastTime-dt);
   const aimLength=Math.hypot(input.aimX||0,input.aimY||0);
   if(aimLength){p.fx=input.aimX/aimLength;p.fy=input.aimY/aimLength}
@@ -221,13 +228,13 @@ export function stepGame(s,input,dt){
     }else{
       if(d>36){const r=e.vehicleType==='tank'?27:e.vehicleType?21:12;moveActor(s,e,dx,dy,e.speed,dt,r)}
       if(d<52&&e.cool<=0){hurtPlayer(s,e.contactDamage);e.cool=.85}
-      if(d>=52&&d<430&&e.cool<=0){s.shots.push({x:e.x,y:e.y,vx:dx*e.shotSpeed,vy:dy*e.shotSpeed,life:2,owner:'cop',damage:e.shotDamage});e.cool=e.fireRate+Math.random()*.35}
+      if(d>=52&&d<430&&e.cool<=0){s.shots.push({x:e.x,y:e.y,vx:dx*e.shotSpeed,vy:dy*e.shotSpeed,owner:'cop',damage:e.shotDamage});e.cool=e.fireRate+Math.random()*.35}
     }
   }
 
   for(let i=s.shots.length-1;i>=0;i--){
-    const b=s.shots[i],oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-    if(b.life<=0){s.shots.splice(i,1);continue}
+    const b=s.shots[i],oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;
+    if(b.x<0||b.y<0||b.x>WALK_BOUNDS.width||b.y>WALK_BOUNDS.height){s.shots.splice(i,1);continue}
     if(b.owner==='player'){
       const e=s.enemies.find(q=>distance(q,b)<20);
       if(e){hitEnemy(s,e,b.damage);s.shots.splice(i,1)}
