@@ -12,10 +12,11 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,#080a0dbb 100%);box-shadow:inset 0 0 0 1px #ffffff10}
 .instinct-glow{position:absolute;inset:-10px;pointer-events:none;filter:blur(12px);opacity:.9;background:linear-gradient(90deg,rgba(77,226,203,.34) 0%,rgba(77,226,203,.13) 5%,transparent 17%,transparent 83%,rgba(77,226,203,.13) 95%,rgba(77,226,203,.34) 100%),linear-gradient(0deg,rgba(77,226,203,.28) 0%,rgba(77,226,203,.1) 7%,transparent 20%,transparent 80%,rgba(77,226,203,.1) 93%,rgba(77,226,203,.28) 100%);animation:edge-glow 1.5s ease-in-out infinite alternate}
 .instinct-glow[hidden]{display:none}
-.hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;padding:clamp(18px,3vh,32px) clamp(20px,4vw,58px);pointer-events:none;text-shadow:0 2px 8px #000}
-.vitals,.inventory{width:215px;padding:12px 14px;background:#11151ac9;border-left:2px solid #bb8045;backdrop-filter:blur(3px)}
-.inventory{width:176px;border-left-color:#74848a}
-.score-box{min-width:110px;padding:12px 14px;background:#11151ac9;border-left:2px solid #b99155;text-shadow:0 2px 8px #000}
+.hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 8px #000}
+.vitals,.inventory{position:absolute;width:215px;padding:12px 14px;background:#11151ac9;border-left:2px solid #bb8045;backdrop-filter:blur(3px)}
+.vitals{top:clamp(14px,3vh,26px);left:clamp(14px,3vw,36px)}
+.inventory{left:clamp(14px,3vw,36px);bottom:clamp(78px,10vh,94px);width:min(198px,22vw);max-height:min(44vh,320px);overflow:hidden;border-left-color:#74848a}
+.score-box{position:absolute;top:clamp(14px,3vh,26px);left:50%;transform:translateX(-50%);min-width:110px;padding:12px 14px;background:#11151ac9;border-left:2px solid #b99155;text-shadow:0 2px 8px #000}
 .score-box strong{display:block;margin-top:7px;color:#f1cf8c;font:700 25px/1 "Barlow Condensed",Impact,sans-serif;letter-spacing:.08em}
 .score-caption{margin-top:7px;color:#8f918e;font-size:8px;letter-spacing:.14em}
 .eyebrow{font-size:10px;letter-spacing:.2em;color:#bcb6a9}
@@ -29,7 +30,7 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .inventory #weapon{font:600 22px/1.2 "Barlow Condensed",Impact,sans-serif;letter-spacing:.08em;padding:6px 0 11px}
 .owned-weapons{padding:0 0 8px}
 .owned-weapons-label{margin-bottom:5px;color:#8d918f;font-size:8px;letter-spacing:.16em}
-.owned-weapons-list{display:grid;gap:4px}
+.owned-weapons-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
 .owned-weapon{display:flex;align-items:center;gap:6px;color:#aaa79e;font-size:9px;letter-spacing:.04em}
 .owned-weapon.active{color:#f0ca83}
 .weapon-shortcut{display:grid;place-items:center;width:15px;height:15px;border:1px solid #ffffff30;color:#d6c9ad;font-size:8px}
@@ -37,17 +38,17 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .owned-weapon-name{flex:1}
 .owned-weapon-ammo{color:#a7a39a;font-size:8px}
 .item-row{border-top:1px solid #ffffff22;padding-top:8px}.item-row b{font-weight:500;color:#f0ca83;font-size:13px}
-.clock{font:600 17px "Barlow Condensed",Impact,sans-serif;letter-spacing:.1em;text-align:right;color:#f0e3c9;padding-top:5px}
+.clock{position:absolute;top:clamp(14px,3vh,26px);right:clamp(14px,3vw,36px);font:600 17px "Barlow Condensed",Impact,sans-serif;letter-spacing:.1em;text-align:right;color:#f0e3c9;padding-top:5px}
 .clock span{display:block;font:10px "IBM Plex Mono",monospace;letter-spacing:.2em;color:#c2b59e;margin-top:4px}
 .controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:clamp(10px,2vw,26px);flex-wrap:wrap;padding:25px 22px 17px;background:linear-gradient(0deg,#0b0e13ed,transparent);font-size:9px;letter-spacing:.09em;color:#b9b4a9}
 .controls b{font-size:11px;color:#f1d39d;font-weight:500;margin-right:5px}
-.alert{position:absolute;top:28%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:9px 14px;border:1px solid #d56a56;background:#251719d9;font-size:11px;letter-spacing:.16em;color:#f1b19a;animation:alert-in .3s ease-out}
+.alert{position:absolute;top:clamp(58px,8vh,72px);right:clamp(14px,3vw,36px);display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid #d56a56;background:#251719e8;font-size:10px;letter-spacing:.12em;color:#f1b19a;animation:alert-in .3s ease-out}
 .alert[hidden]{display:none}.alert i{width:7px;height:7px;border-radius:50%;background:#dc6657;box-shadow:0 0 12px #eb5748;animation:blink .8s infinite alternate}
-.boost-indicator{position:absolute;top:19%;left:50%;transform:translateX(-50%);width:min(230px,38vw);padding:8px 12px;color:#b7fff0;text-align:center;font:700 13px "Barlow Condensed",Impact,sans-serif;letter-spacing:.2em}
+.boost-indicator{position:absolute;top:clamp(82px,12vh,104px);left:50%;transform:translateX(-50%);width:min(230px,38vw);padding:8px 12px;color:#b7fff0;text-align:center;font:700 13px "Barlow Condensed",Impact,sans-serif;letter-spacing:.2em}
 .boost-track{height:5px;margin-top:6px;overflow:hidden;border-radius:99px;background:#12302caa}
 .boost-track i{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#42c9b7,#c2fff0);transition:width .08s linear}
 .boost-indicator[hidden]{display:none}
-.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);padding:7px 12px;background:#11151ad9;color:#f0d29a;font-size:11px;letter-spacing:.04em;opacity:0;transition:opacity .15s;pointer-events:none}.toast.show{opacity:1}
+.toast{position:absolute;left:50%;top:clamp(132px,20vh,156px);transform:translateX(-50%);padding:7px 12px;background:#11151ad9;color:#f0d29a;font-size:11px;letter-spacing:.04em;opacity:0;transition:opacity .15s;pointer-events:none}.toast.show{opacity:1}
 .start-screen,.pause-screen,.end-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#0d1018d9;backdrop-filter:blur(3px);padding:24px}
 .start-screen[hidden],.pause-screen[hidden],.end-screen[hidden]{display:none}
 .title-mark{width:48px;height:48px;border:1px solid #bf8248;display:grid;place-items:center;color:#e7b46b;font:36px Georgia,serif;transform:rotate(45deg);margin:0 0 34px}.title-mark span{transform:rotate(-45deg)}
@@ -62,5 +63,5 @@ h2{font-size:clamp(42px,7vw,70px)}
 .final-score{margin:2px 0 25px;padding:10px 34px;border-top:1px solid #756043;border-bottom:1px solid #756043}
 .final-score span{display:block;color:#c1ac89;font-size:9px;letter-spacing:.2em}
 .final-score strong{display:block;margin-top:4px;color:#f1cf8c;font:700 38px "Barlow Condensed",Impact,sans-serif;letter-spacing:.1em}
-@keyframes blink{to{opacity:.35}}@keyframes alert-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}@keyframes edge-glow{to{opacity:.68;filter:blur(18px)}}
-@media(max-width:760px){.hud{padding:14px;gap:7px}.vitals,.inventory{width:150px;padding:9px 10px}.inventory{width:124px}.inventory #weapon{font-size:18px}.score-box{min-width:84px;padding:9px 10px}.score-box strong{font-size:20px}.clock{display:none}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:8px}.story{font-size:11px}.alert{top:33%}}
+@keyframes blink{to{opacity:.35}}@keyframes alert-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}@keyframes edge-glow{to{opacity:.68;filter:blur(18px)}}
+@media(max-width:760px){.vitals,.inventory{width:min(44vw,176px);padding:9px 10px}.inventory{width:min(47vw,190px);bottom:clamp(76px,10vh,88px);max-height:44vh}.inventory #weapon{font-size:18px}.score-box{top:14px;left:auto;right:14px;transform:none;min-width:84px;padding:9px 10px}.score-box strong{font-size:20px}.clock{display:none}.owned-weapons-list{gap:4px 6px}.owned-weapon{gap:4px;font-size:8px}.weapon-shortcut{width:14px;height:14px}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:8px}.story{font-size:11px}.alert{top:clamp(88px,15vh,106px);right:14px;padding:7px 9px;font-size:9px}.boost-indicator{top:clamp(158px,34vh,180px);left:14px;transform:none;width:min(190px,44vw);text-align:left}.toast{top:clamp(118px,25vh,136px)}}
