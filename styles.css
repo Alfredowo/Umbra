@@ -1,0 +1,40 @@
+:root{color-scheme:dark;--paper:#e6dfcf;--muted:#aaa79e;--orange:#e9a64d;--red:#bd4d4b;--panel:#151820}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#10131a;color:var(--paper)}
+body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
+.game{position:relative;width:100%;height:100dvh;min-height:420px;overflow:hidden;background:#171b1e}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+.shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,#080a0dbb 100%);box-shadow:inset 0 0 0 1px #ffffff10}
+.hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;padding:clamp(18px,3vh,32px) clamp(20px,4vw,58px);pointer-events:none;text-shadow:0 2px 8px #000}
+.vitals,.inventory{width:215px;padding:12px 14px;background:#11151ac9;border-left:2px solid #bb8045;backdrop-filter:blur(3px)}
+.inventory{width:176px;border-left-color:#74848a}
+.eyebrow{font-size:10px;letter-spacing:.2em;color:#bcb6a9}
+.hearts{display:flex;gap:7px;padding:10px 0 8px}
+.heart{width:13px;height:13px;background:#c45b52;transform:rotate(45deg);position:relative;margin:3px 3px 4px}
+.heart:before,.heart:after{content:"";position:absolute;width:13px;height:13px;background:inherit;border-radius:50%}
+.heart:before{left:-7px}.heart:after{top:-7px}.heart.off{background:#44434a}
+.energy-label,.item-row{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.12em;color:#c7c0b3}
+.energy-label span:last-child{color:#f0ca83}
+.energy-track{height:5px;background:#39383a;margin-top:6px;overflow:hidden}.energy-track i{display:block;height:100%;width:100%;background:#dda55b;transition:width .12s}
+.inventory #weapon{font:600 22px/1.2 "Barlow Condensed",Impact,sans-serif;letter-spacing:.08em;padding:6px 0 11px}
+.item-row{border-top:1px solid #ffffff22;padding-top:8px}.item-row b{font-weight:500;color:#f0ca83;font-size:13px}
+.clock{font:600 17px "Barlow Condensed",Impact,sans-serif;letter-spacing:.1em;text-align:right;color:#f0e3c9;padding-top:5px}
+.clock span{display:block;font:10px "IBM Plex Mono",monospace;letter-spacing:.2em;color:#c2b59e;margin-top:4px}
+.controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:clamp(10px,2vw,26px);flex-wrap:wrap;padding:25px 22px 17px;background:linear-gradient(0deg,#0b0e13ed,transparent);font-size:9px;letter-spacing:.09em;color:#b9b4a9}
+.controls b{font-size:11px;color:#f1d39d;font-weight:500;margin-right:5px}
+.alert{position:absolute;top:28%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:9px 14px;border:1px solid #d56a56;background:#251719d9;font-size:11px;letter-spacing:.16em;color:#f1b19a;animation:alert-in .3s ease-out}
+.alert[hidden]{display:none}.alert i{width:7px;height:7px;border-radius:50%;background:#dc6657;box-shadow:0 0 12px #eb5748;animation:blink .8s infinite alternate}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);padding:7px 12px;background:#11151ad9;color:#f0d29a;font-size:11px;letter-spacing:.04em;opacity:0;transition:opacity .15s;pointer-events:none}.toast.show{opacity:1}
+.start-screen,.pause-screen,.end-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#0d1018d9;backdrop-filter:blur(3px);padding:24px}
+.start-screen[hidden],.pause-screen[hidden],.end-screen[hidden]{display:none}
+.title-mark{width:48px;height:48px;border:1px solid #bf8248;display:grid;place-items:center;color:#e7b46b;font:36px Georgia,serif;transform:rotate(45deg);margin:0 0 34px}.title-mark span{transform:rotate(-45deg)}
+.start-screen .eyebrow,.pause-screen .eyebrow,.end-screen .eyebrow{color:#d5a05e}
+h1,h2{font:800 clamp(54px,9vw,94px)/.85 "Barlow Condensed",Impact,sans-serif;letter-spacing:.12em;margin:14px 0 20px;color:#ede3d0}
+h2{font-size:clamp(42px,7vw,70px)}
+.story{max-width:410px;color:#c3beb4;font:13px/1.8 "IBM Plex Mono",monospace;margin:0 auto 28px}
+.start-button{border:1px solid #ca914f;background:#9a5d33;color:#fff0d7;padding:13px 37px;font:700 15px "Barlow Condensed",Impact,sans-serif;letter-spacing:.18em;cursor:pointer}
+.start-button:hover,.start-button:focus-visible{background:#b16b38;outline:2px solid #e9bd78;outline-offset:3px}
+.start-hint{margin-top:22px;color:#8a8985;font-size:9px;letter-spacing:.14em}
+.pause-screen,.end-screen{background:#10131adf}.pause-screen p,.end-screen p{font-size:12px;color:#c1bbb0;line-height:1.7}
+@keyframes blink{to{opacity:.35}}@keyframes alert-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(max-width:650px){.hud{padding:14px}.vitals,.inventory{width:165px;padding:9px 10px}.inventory{width:130px}.inventory #weapon{font-size:18px}.clock{display:none}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:8px}.controls span:last-child{display:none}.story{font-size:11px}.alert{top:33%}}
