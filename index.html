@@ -11,6 +11,7 @@
   <main id="game" class="game">
     <canvas id="world" aria-label="Juego de Halloween en vista superior"></canvas>
     <div class="shade"></div>
+    <div class="instinct-glow" id="instinct-glow" aria-hidden="true" hidden></div>
     <header class="hud">
       <section class="vitals">
         <div class="eyebrow">ESTADO</div>
@@ -21,7 +22,9 @@
       <section class="inventory">
         <div class="eyebrow">EQUIPO</div>
         <div id="weapon">PUÑOS</div>
+        <div class="item-row"><span>MUNICIÓN</span><b id="ammo-count">—</b></div>
         <div class="item-row"><span>DULCES</span><b id="candy-count">0</b></div>
+        <div class="item-row"><span>CURACIONES</span><b id="heal-count">0</b></div>
       </section>
       <section class="score-box">
         <div class="eyebrow">PUNTOS</div>
@@ -31,6 +34,10 @@
       <div class="clock" id="clock">23:47 <span>31 OCT</span></div>
     </header>
     <div class="alert" id="alert" hidden><i></i><span>ALERTA POLICIAL</span></div>
+    <div class="boost-indicator" id="boost-indicator" hidden>
+      <span>INSTINTO</span>
+      <div class="boost-track"><i id="boost-fill"></i></div>
+    </div>
     <div class="toast" id="toast" aria-live="polite"></div>
     <footer class="controls">
       <span><b>↑ ↓ ← →</b> MOVER</span>
@@ -38,7 +45,7 @@
       <span><b>X</b> DASH</span>
       <span><b>C</b> USAR DULCE</span>
       <span><b>A</b> CAMBIAR ARMA</span>
-      <span><b>S</b> ESPECIAL</span>
+      <span><b>S</b> CURARSE</span>
       <span><b>ESC</b> PAUSA</span>
     </footer>
     <section class="start-screen" id="start-screen">
@@ -54,6 +61,7 @@
     </section>
     <section class="end-screen" id="end-screen" hidden>
       <p class="eyebrow">FIN DE LA NOCHE</p><h2>TE ALCANZARON</h2><p id="end-copy"></p>
+      <div class="final-score"><span>PUNTAJE FINAL</span><strong id="final-score">0</strong></div>
       <button id="restart" class="start-button">VOLVER A INTENTAR</button>
     </section>
   </main>
