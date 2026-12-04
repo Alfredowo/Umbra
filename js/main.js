@@ -43,7 +43,7 @@ function updateHud(){
       const shortcut=document.createElement('span');shortcut.className='weapon-shortcut';shortcut.textContent=String(i+1);
       const name=document.createElement('span');name.className='owned-weapon-name';name.textContent=WEAPONS[i].name.toUpperCase();
       row.append(shortcut,name);
-      if(WEAPONS[i].kind==='ranged'){
+      if(WEAPONS[i].kind==='ranged'||WEAPONS[i].kind==='throwable'){
         const ammo=document.createElement('span');ammo.className='owned-weapon-ammo';ammo.textContent=String(p.ammo[i]);row.append(ammo);
       }
       ui.weaponList.append(row);
@@ -55,7 +55,7 @@ function updateHud(){
   ui.energy.textContent=String(Math.floor(p.energy));ui.fill.style.width=p.energy+'%';
   ui.fill.style.filter=state.boost>0?'brightness(1.45)':'';
   ui.weapon.textContent=WEAPONS[p.weapon].name.toUpperCase();
-  ui.ammo.textContent=WEAPONS[p.weapon].kind==='ranged'?p.ammo[p.weapon]+' BALAS':'—';
+  ui.ammo.textContent=WEAPONS[p.weapon].kind==='ranged'||WEAPONS[p.weapon].kind==='throwable'?p.ammo[p.weapon]+' CARGAS':'—';
   ui.candy.textContent=String(p.candy);
   ui.heals.textContent=String(p.heals);
   ui.score.textContent=p.score.toLocaleString('es-MX');
@@ -73,7 +73,7 @@ function actionInput(){
     dy:(down.has('KeyS')?1:0)-(down.has('KeyW')?1:0),
     aimX:pointer.x-width/2,aimY:pointer.y-height/2,
     attack:mouseAttack,dash:pressed.has('Space'),candy:pressed.has('KeyE'),
-    swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4'].findIndex(code=>pressed.has(code)),
+    swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7'].findIndex(code=>pressed.has(code)),
     heal:pressed.has('KeyQ')
   };
 }
