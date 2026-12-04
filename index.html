@@ -10,6 +10,7 @@
 <body>
   <main id="game" class="game">
     <canvas id="world" aria-label="Juego de Halloween en vista superior"></canvas>
+    <div id="aim-cursor" class="aim-cursor" aria-hidden="true"></div>
     <div class="shade"></div>
     <div class="instinct-glow" id="instinct-glow" aria-hidden="true" hidden></div>
     <header class="hud">
@@ -22,6 +23,10 @@
       <section class="inventory">
         <div class="eyebrow">EQUIPO</div>
         <div id="weapon">PUÑOS</div>
+        <div class="owned-weapons">
+          <div class="owned-weapons-label">ARMAS</div>
+          <div id="weapon-list" class="owned-weapons-list" aria-label="Armas obtenidas"></div>
+        </div>
         <div class="item-row"><span>MUNICIÓN</span><b id="ammo-count">—</b></div>
         <div class="item-row"><span>DULCES</span><b id="candy-count">0</b></div>
         <div class="item-row"><span>CURACIONES</span><b id="heal-count">0</b></div>
@@ -40,12 +45,12 @@
     </div>
     <div class="toast" id="toast" aria-live="polite"></div>
     <footer class="controls">
-      <span><b>↑ ↓ ← →</b> MOVER</span>
-      <span><b>Z</b> ATACAR</span>
-      <span><b>X</b> DASH</span>
-      <span><b>C</b> USAR DULCE</span>
-      <span><b>A</b> CAMBIAR ARMA</span>
-      <span><b>S</b> CURARSE</span>
+      <span><b>W A S D</b> MOVER</span>
+      <span><b>CLIC IZQ.</b> ATACAR Y APUNTAR</span>
+      <span><b>ESPACIO</b> DASH</span>
+      <span><b>E</b> USAR DULCE</span>
+      <span><b>RUEDA / 1–4</b> CAMBIAR ARMA</span>
+      <span><b>Q</b> CURARSE</span>
       <span><b>ESC</b> PAUSA</span>
     </footer>
     <section class="start-screen" id="start-screen">
@@ -54,7 +59,7 @@
       <h1>UMBRAL</h1>
       <p class="story">El protagonista vive con esquizofrenia. Esta noche, los disfraces se confunden con monstruos. Cada ataque atrae a la policía y hace más difícil escapar.</p>
       <button id="start" class="start-button">COMENZAR</button>
-      <div class="start-hint">FLECHAS · Z X C A S</div>
+      <div class="start-hint">W A S D · CLIC IZQUIERDO · ESPACIO · E · Q · RUEDA / 1–4</div>
     </section>
     <section class="pause-screen" id="pause-screen" hidden>
       <p class="eyebrow">NOCHE EN PAUSA</p><h2>PAUSA</h2><p>Pulsa ESC para continuar</p>

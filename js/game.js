@@ -123,7 +123,7 @@ function attack(s){
 
 function dash(s){
   if(!spend(s,23))return;
-  const p=s.player;p.dash=.19;p.dashX=p.lastMoveX;p.dashY=p.lastMoveY;p.fx=p.dashX;p.fy=p.dashY;
+  const p=s.player;p.dash=.19;p.dashX=p.lastMoveX;p.dashY=p.lastMoveY;
   s.events.push('dash');
 }
 function useCandy(s){
@@ -132,10 +132,16 @@ function useCandy(s){
   p.candy--;p.energy=clamp(p.energy+55,0,100);p.regenDelay=.2;s.boost=CANDY_BOOST_DURATION;s.events.push('sweet');
   tell(s,'INSTINTO ACTIVADO · ENERGÍA POTENCIADA');
 }
-function cycleWeapon(s){
+function cycleWeapon(s,direction=1){
   const p=s.player,usable=[];
   for(let i=0;i<WEAPONS.length;i++)if(p.owned[i])usable.push(i);
-  const current=usable.indexOf(p.weapon);p.weapon=usable[(current+1)%usable.length];tell(s,WEAPONS[p.weapon].name.toUpperCase());
+  const current=usable.indexOf(p.weapon),step=Math.sign(direction);
+  if(step)p.weapon=usable[(current+step+usable.length)%usable.length];
+  tell(s,WEAPONS[p.weapon].name.toUpperCase());
+}
+function selectWeapon(s,index){
+  if(!Number.isInteger(index)||!s.player.owned[index])return;
+  s.player.weapon=index;tell(s,WEAPONS[index].name.toUpperCase());
 }
 function hurtPlayer(s,damage=1){
   const p=s.player;if(p.invuln>0||p.dash>0)return;
@@ -159,7 +165,7 @@ function movePlayer(s,dx,dy,dt){
   if(p.dash>0){dx=p.dashX;dy=p.dashY}
   else {
     const len=Math.hypot(dx,dy);if(!len)return;
-    dx/=len;dy/=len;p.lastMoveX=dx;p.lastMoveY=dy;p.fx=dx;p.fy=dy;
+    dx/=len;dy/=len;p.lastMoveX=dx;p.lastMoveY=dy;
   }
   const speed=(p.dash>0?690:184)*(s.boost>0?1.32:1),nx=p.x+dx*speed*dt,ny=p.y+dy*speed*dt;
   if(!blocked(nx,p.y,13,s.world))p.x=nx;
@@ -182,8 +188,12 @@ export function stepGame(s,input,dt){
   p.attackWait=Math.max(0,p.attackWait-dt);p.attackAnim=Math.max(0,p.attackAnim-dt);p.dash=Math.max(0,p.dash-dt);p.invuln=Math.max(0,p.invuln-dt);
   p.regenDelay=Math.max(0,p.regenDelay-dt);if(p.regenDelay===0)p.energy=clamp(p.energy+dt*8,0,100);
   s.boost=Math.max(0,s.boost-dt);s.toastTime=Math.max(0,s.toastTime-dt);
+  const aimLength=Math.hypot(input.aimX||0,input.aimY||0);
+  if(aimLength){p.fx=input.aimX/aimLength;p.fy=input.aimY/aimLength}
   movePlayer(s,input.dx,input.dy,dt);
-  if(input.attack)attack(s);if(input.dash)dash(s);if(input.candy)useCandy(s);if(input.swap)cycleWeapon(s);if(input.heal)useHealing(s);
+  if(input.attack)attack(s);if(input.dash)dash(s);if(input.candy)useCandy(s);
+  if(input.swap)cycleWeapon(s,input.swap);if(input.weapon!==undefined)selectWeapon(s,input.weapon);
+  if(input.heal)useHealing(s);
 
   if(s.policeSpawned<CHILD_SPAWN_CUTOFF&&s.enemies.filter(e=>e.kind==='kid').length<Math.max(2,7-Math.floor(s.kills/3))&&Math.random()<dt*.65)
     s.enemies.push(makeKid(p,s.world));
