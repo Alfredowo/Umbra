@@ -50,7 +50,7 @@ export function createGame(world){
   const state={world,active:false,paused:false,over:false,elapsed:0,kills:0,alerted:false,alertTimer:0,policeSpawned:0,
     enemies:[],drops:[],shots:[],particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,candy:0,score:0,weapon:0,owned:[true,false,false,false],
-      ammo:[0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,dash:0,invuln:0,regenDelay:0}};
+      ammo:[0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,dash:0,invuln:0,regenDelay:0}};
   for(let i=0;i<6;i++)state.enemies.push(makeKid(state.player,world,90,420));
   return state;
 }
@@ -105,18 +105,19 @@ function meleeStrike(s,weapon){
 }
 function attack(s){
   const p=s.player,w=WEAPONS[p.weapon];if(p.attackWait>0)return;
+  const rate=w.rate*(s.boost>0?.62:1);
   if(w.kind==='ranged'){
     if(p.ammo[p.weapon]<=0){
       const fists=WEAPONS[0];if(!spend(s,fists.cost))return;
-      p.attackWait=fists.rate;s.events.push('attack');tell(s,'SIN MUNICIÓN · GOLPE');
+      p.attackWait=fists.rate*(s.boost>0?.62:1);p.attackAnim=.16;s.events.push('attack');tell(s,'SIN MUNICIÓN · GOLPE');
       meleeStrike(s,fists);return;
     }
-    p.attackWait=w.rate;p.ammo[p.weapon]--;s.events.push('attack');
+    p.attackWait=rate;p.attackAnim=.16;p.ammo[p.weapon]--;s.events.push('attack');
     s.shots.push({x:p.x+p.fx*22,y:p.y+p.fy*22,vx:p.fx*500,vy:p.fy*500,life:1,owner:'player',damage:w.damage});
     return;
   }
   if(!spend(s,w.cost))return;
-  p.attackWait=w.rate*(s.boost>0?.62:1);s.events.push('attack');
+  p.attackWait=rate;p.attackAnim=.16;s.events.push('attack');
   meleeStrike(s,w);
 }
 
@@ -178,7 +179,7 @@ function moveActor(s,actor,dx,dy,speed,dt,radius){
 export function stepGame(s,input,dt){
   if(!s.active||s.paused||s.over)return;
   const p=s.player;s.events.length=0;s.elapsed+=dt;
-  p.attackWait=Math.max(0,p.attackWait-dt);p.dash=Math.max(0,p.dash-dt);p.invuln=Math.max(0,p.invuln-dt);
+  p.attackWait=Math.max(0,p.attackWait-dt);p.attackAnim=Math.max(0,p.attackAnim-dt);p.dash=Math.max(0,p.dash-dt);p.invuln=Math.max(0,p.invuln-dt);
   p.regenDelay=Math.max(0,p.regenDelay-dt);if(p.regenDelay===0)p.energy=clamp(p.energy+dt*8,0,100);
   s.boost=Math.max(0,s.boost-dt);s.toastTime=Math.max(0,s.toastTime-dt);
   movePlayer(s,input.dx,input.dy,dt);
@@ -242,7 +243,7 @@ export function startGame(s){
   s.active=true;s.paused=false;s.over=false;s.elapsed=0;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.particles.length=0;s.boost=0;
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,candy:0,heals:0,score:0,weapon:0,owned:[true,false,false,false],
-    ammo:[0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,dash:0,invuln:0,regenDelay:0};
+    ammo:[0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,dash:0,invuln:0,regenDelay:0};
   const halfW=s.viewport.width/2+40,halfH=s.viewport.height/2+40;
   const visible=w.houses.filter(house=>{
     const exit=houseExit(house);

@@ -128,6 +128,6 @@ export function render(ctx,width,height,s,world,time){
     drawPerson(ctx,p.x,p.y,'player',p.fx,p.fy,time,null,p.hp,p.maxHp);
     if(p.dash>0){ctx.globalAlpha=.24;drawPerson(ctx,p.x-p.fx*23,p.y-p.fy*23,'player',p.fx,p.fy,time,null,p.hp,p.maxHp);ctx.globalAlpha=1}
   }
-  if(p.attackWait>.23){ctx.strokeStyle='#e6c58c88';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x+p.fx*22,p.y+p.fy*22,20,-.7,1.8);ctx.stroke()}
+  if(p.attackAnim>0){ctx.globalAlpha=Math.min(1,p.attackAnim/.08);ctx.strokeStyle='#e6c58caa';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x+p.fx*22,p.y+p.fy*22,20,-.7,1.8);ctx.stroke();ctx.globalAlpha=1}
   ctx.restore();
 }
