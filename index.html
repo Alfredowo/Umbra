@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10131a">
+  <title>Umbral</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="game" class="game">
+    <canvas id="world" aria-label="Juego de Halloween en vista superior"></canvas>
+    <div class="shade"></div>
+    <header class="hud">
+      <section class="vitals">
+        <div class="eyebrow">ESTADO</div>
+        <div id="hearts" class="hearts" aria-label="Vidas"></div>
+        <div class="energy-label"><span>ENERGÍA</span><span id="energy-value">100</span></div>
+        <div class="energy-track"><i id="energy-fill"></i></div>
+      </section>
+      <section class="inventory">
+        <div class="eyebrow">EQUIPO</div>
+        <div id="weapon">PUÑOS</div>
+        <div class="item-row"><span>DULCES</span><b id="candy-count">0</b></div>
+      </section>
+      <div class="clock" id="clock">23:47 <span>31 OCT</span></div>
+    </header>
+    <div class="alert" id="alert" hidden><i></i><span>ALERTA POLICIAL</span></div>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <footer class="controls">
+      <span><b>↑ ↓ ← →</b> MOVER</span>
+      <span><b>Z</b> ATACAR</span>
+      <span><b>X</b> DASH</span>
+      <span><b>C</b> USAR DULCE</span>
+      <span><b>A</b> CAMBIAR ARMA</span>
+      <span><b>S</b> ESPECIAL</span>
+      <span><b>F</b> PANTALLA COMPLETA</span>
+    </footer>
+    <section class="start-screen" id="start-screen">
+      <div class="title-mark"><span>U</span></div>
+      <p class="eyebrow">UNA NOCHE DE HALLOWEEN</p>
+      <h1>UMBRAL</h1>
+      <p class="story">El protagonista vive con esquizofrenia. Esta noche, los disfraces se confunden con monstruos. Cada ataque atrae a la policía y hace más difícil escapar.</p>
+      <button id="start" class="start-button">COMENZAR</button>
+      <div class="start-hint">F · PANTALLA COMPLETA</div>
+    </section>
+    <section class="pause-screen" id="pause-screen" hidden>
+      <p class="eyebrow">NOCHE EN PAUSA</p><h2>PAUSA</h2><p>Pulsa ESC para continuar</p>
+    </section>
+    <section class="end-screen" id="end-screen" hidden>
+      <p class="eyebrow">FIN DE LA NOCHE</p><h2>TE ALCANZARON</h2><p id="end-copy"></p>
+      <button id="restart" class="start-button">VOLVER A INTENTAR</button>
+    </section>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
