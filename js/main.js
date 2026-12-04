@@ -4,14 +4,13 @@ import {render} from './renderer.js';
 import {AudioSfx} from './audio.js';
 
 const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d');
-const root=document.querySelector('#game');
 const world=createWorld(),state=createGame(world),audio=new AudioSfx();
 const down=new Set(),pressed=new Set();
 const ui={
   startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),
   start:document.querySelector('#start'),restart:document.querySelector('#restart'),endCopy:document.querySelector('#end-copy'),
   hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
-  weapon:document.querySelector('#weapon'),candy:document.querySelector('#candy-count'),clock:document.querySelector('#clock'),
+  weapon:document.querySelector('#weapon'),candy:document.querySelector('#candy-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock'),
   alert:document.querySelector('#alert'),toast:document.querySelector('#toast')
 };
 let width=innerWidth,height=innerHeight,dpr=1,last=0,toastText='';
@@ -21,13 +20,8 @@ function resize(){
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
-function toggleFullscreen(){
-  if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
-  else root.requestFullscreen?.().catch(()=>{});
-}
 function begin(){
-  audio.unlock();startGame(state);ui.startScreen.hidden=true;ui.pause.hidden=true;ui.end.hidden=true;
-  document.documentElement.requestFullscreen?.().catch(()=>{});
+  audio.unlock();audio.startMusic();startGame(state);ui.startScreen.hidden=true;ui.pause.hidden=true;ui.end.hidden=true;
 }
 function showToast(){
   if(state.toast&&state.toast!==toastText){toastText=state.toast;ui.toast.textContent=toastText;ui.toast.classList.add('show')}
@@ -41,6 +35,7 @@ function updateHud(){
   ui.fill.style.filter=state.boost>0?'brightness(1.45)':'';
   ui.weapon.textContent=WEAPONS[p.weapon].name.toUpperCase();
   ui.candy.textContent=String(p.candy);
+  ui.score.textContent=p.score.toLocaleString('es-MX');
   ui.alert.hidden=!state.alerted;
   const total=47+Math.floor(state.elapsed),minute=total%60,hour=(23+Math.floor(total/60))%24;
   ui.clock.innerHTML=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+' <span>31 OCT</span>';
@@ -72,7 +67,6 @@ window.addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
-  if(e.code==='KeyF'){toggleFullscreen();return}
   if(e.code==='Escape'&&state.active&&!state.over){
     state.paused=!state.paused;ui.pause.hidden=!state.paused;return;
   }

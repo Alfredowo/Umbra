@@ -8,6 +8,9 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;padding:clamp(18px,3vh,32px) clamp(20px,4vw,58px);pointer-events:none;text-shadow:0 2px 8px #000}
 .vitals,.inventory{width:215px;padding:12px 14px;background:#11151ac9;border-left:2px solid #bb8045;backdrop-filter:blur(3px)}
 .inventory{width:176px;border-left-color:#74848a}
+.score-box{min-width:110px;padding:12px 14px;background:#11151ac9;border-left:2px solid #b99155;text-shadow:0 2px 8px #000}
+.score-box strong{display:block;margin-top:7px;color:#f1cf8c;font:700 25px/1 "Barlow Condensed",Impact,sans-serif;letter-spacing:.08em}
+.score-caption{margin-top:7px;color:#8f918e;font-size:8px;letter-spacing:.14em}
 .eyebrow{font-size:10px;letter-spacing:.2em;color:#bcb6a9}
 .hearts{display:flex;gap:7px;padding:10px 0 8px}
 .heart{width:13px;height:13px;background:#c45b52;transform:rotate(45deg);position:relative;margin:3px 3px 4px}
@@ -37,4 +40,4 @@ h2{font-size:clamp(42px,7vw,70px)}
 .start-hint{margin-top:22px;color:#8a8985;font-size:9px;letter-spacing:.14em}
 .pause-screen,.end-screen{background:#10131adf}.pause-screen p,.end-screen p{font-size:12px;color:#c1bbb0;line-height:1.7}
 @keyframes blink{to{opacity:.35}}@keyframes alert-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
-@media(max-width:650px){.hud{padding:14px}.vitals,.inventory{width:165px;padding:9px 10px}.inventory{width:130px}.inventory #weapon{font-size:18px}.clock{display:none}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:8px}.controls span:last-child{display:none}.story{font-size:11px}.alert{top:33%}}
+@media(max-width:760px){.hud{padding:14px;gap:7px}.vitals,.inventory{width:150px;padding:9px 10px}.inventory{width:124px}.inventory #weapon{font-size:18px}.score-box{min-width:84px;padding:9px 10px}.score-box strong{font-size:20px}.clock{display:none}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:8px}.story{font-size:11px}.alert{top:33%}}
