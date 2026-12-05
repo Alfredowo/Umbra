@@ -130,6 +130,12 @@ function drawMachinegun(ctx){
   rect(ctx,8,-3,9,2,'#171c1d');rect(ctx,11,-1,5,2,'#171c1d');rect(ctx,-8,3,4,7,'#70503a');
   rect(ctx,-4,3,12,2,'#414a45');ctx.restore();
 }
+function drawFlamethrower(ctx){
+  ctx.save();ctx.rotate(-.35);rounded(ctx,-15,-5,28,10,2,'#343a31');
+  rounded(ctx,-10,-3,17,6,1,'#9a673b');rect(ctx,7,-2,12,4,'#222828');
+  rect(ctx,10,-4,8,2,'#d08342');rect(ctx,-8,5,5,8,'#594332');
+  ctx.strokeStyle='#c5ac77';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-11,-3);ctx.lineTo(-11,4);ctx.lineTo(3,4);ctx.stroke();ctx.restore();
+}
 function drawLaserGun(ctx){
   ctx.save();ctx.rotate(-.28);rounded(ctx,-14,-5,27,10,2,'#26383e');
   rect(ctx,-10,-3,18,2,'#67d9e9');rect(ctx,9,-3,9,6,'#14272e');
@@ -137,6 +143,10 @@ function drawLaserGun(ctx){
 }
 
 function drawAmmo(ctx,weaponIndex){
+  if(weaponIndex===8){
+    rounded(ctx,-8,-8,16,16,3,'#344137');rect(ctx,-4,-5,8,10,'#b56a3b');
+    rect(ctx,-3,-10,6,3,'#c7b37d');rect(ctx,1,-6,2,12,'#eed696');return;
+  }
   if(weaponIndex===7){
     for(let i=0;i<3;i++){const x=-8+i*8;rounded(ctx,x,-6,6,12,2,'#23454c');rect(ctx,x+1,-4,4,8,'#55d5e6');rect(ctx,x+2,-3,2,6,'#d7ffff')}
     return;
@@ -177,6 +187,7 @@ function drawDrop(ctx,d){
   else if(d.type==='bazooka')drawBazooka(ctx);
   else if(d.type==='grenade')drawGrenade(ctx);
   else if(d.type==='machinegun')drawMachinegun(ctx);
+  else if(d.type==='flamethrower')drawFlamethrower(ctx);
   else if(d.type==='laser')drawLaserGun(ctx);
   else if(d.type==='ammo')drawAmmo(ctx,d.weaponIndex);
   ctx.restore();
@@ -200,6 +211,13 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
     rect(ctx,-17,10,3,7,'#515a57');rect(ctx,14,8,9,3,'#4c5552');
     const rotor=Math.sin(time/55)*4;rect(ctx,-2,-21,4,18,'#737d79');rect(ctx,-31,-22+rotor,62,3,'#89928b');
     rect(ctx,15,12,15,3,'#89928b');rect(ctx,26,8,3,11,'#89928b');
+  }else if(vehicleType==='exosuit'){
+    rounded(ctx,-18,-20,36,39,8,'#263033');rounded(ctx,-13,-16,26,29,5,'#556057');
+    rounded(ctx,-13,-27,26,17,6,'#353d3b');rounded(ctx,-9,-24,18,8,4,'#9d7046');
+    rect(ctx,-21,-15,9,17,'#414a43');rect(ctx,12,-15,9,17,'#414a43');
+    rect(ctx,-14,16,10,9,'#333a35');rect(ctx,4,16,10,9,'#333a35');
+    rounded(ctx,-11,-8,22,15,3,'#7b5134');rect(ctx,-3,-7,6,11,'#d49a50');
+    ctx.save();ctx.translate(13,3);drawFlamethrower(ctx);ctx.restore();
   }else if(vehicleType==='mech'){
     rounded(ctx,-34,-36,68,72,12,'#252c31');rounded(ctx,-28,-30,56,60,9,'#4a5557');
     rounded(ctx,-21,-27,42,23,7,'#343d40');ctx.fillStyle='#f06d57';ctx.beginPath();ctx.arc(0,-16,8,0,Math.PI*2);ctx.fill();
@@ -248,7 +266,6 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
   }
   const barY=vehicleType==='mech'?-44:vehicleType==='helicopter'?-30:vehicleType==='tank'?-27:vehicleType?-23:-24;
   drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?62:vehicleType==='helicopter'?48:vehicleType==='tank'?48:vehicle?40:29,kind==='player'?'#70c6a3':kind==='kid'?'#efb967':'#d46b60');
-  if(rankLabel){ctx.font='8px monospace';ctx.textAlign='center';ctx.lineWidth=2;ctx.strokeStyle='#111416dd';ctx.strokeText(rankLabel.toUpperCase(),0,barY-3);ctx.fillStyle='#f0e4ce';ctx.fillText(rankLabel.toUpperCase(),0,barY-3)}
   ctx.restore();
 }
 
@@ -273,6 +290,10 @@ function drawProjectile(ctx,b){
     ctx.strokeStyle='#e3ce8c';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.stroke();
   }else if(b.projectileType==='pellet'||b.projectileType==='enemyPellet'){
     ctx.fillStyle=enemy?'#ff9a73':'#ffe1a1';ctx.beginPath();ctx.arc(0,0,2.7,0,Math.PI*2);ctx.fill();
+  }else if(b.projectileType==='enemyFlame'||b.projectileType==='flame'){
+    ctx.shadowColor=enemy?'#ff4c2f':'#ff772d';ctx.shadowBlur=12;
+    ctx.fillStyle=enemy?'#ff6040':'#ff8a32';ctx.beginPath();ctx.moveTo(-10,-3);ctx.quadraticCurveTo(-2,-2,2,-6);ctx.quadraticCurveTo(9,0,2,6);ctx.quadraticCurveTo(-3,2,-10,3);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffe69a';ctx.beginPath();ctx.ellipse(-3,0,4,1.5,0,0,Math.PI*2);ctx.fill();
   }else if(b.projectileType==='enemyMachine'||b.projectileType==='machine'){
     const color=enemy?'#dcf0d8':'#ffe7a2';ctx.shadowColor=color;ctx.shadowBlur=8;ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-13,0);ctx.lineTo(4,0);ctx.stroke();
   }else if(b.projectileType==='pistolBullet'){

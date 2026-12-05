@@ -15,7 +15,7 @@ const ui={
   musicVolume:document.querySelector('#music-volume'),effectsVolume:document.querySelector('#effects-volume'),masterVolume:document.querySelector('#master-volume'),
   musicVolumeValue:document.querySelector('#music-volume-value'),effectsVolumeValue:document.querySelector('#effects-volume-value'),masterVolumeValue:document.querySelector('#master-volume-value'),
   hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
-  focusMeter:document.querySelector('#focus-meter'),focusValue:document.querySelector('#focus-value'),focusFill:document.querySelector('#focus-fill'),focusTrack:document.querySelector('#focus-track'),focusMode:document.querySelector('#focus-mode'),
+  focusMeter:document.querySelector('#focus-meter'),focusValue:document.querySelector('#focus-value'),focusReserve:document.querySelector('#focus-reserve'),focusFill:document.querySelector('#focus-fill'),focusTrack:document.querySelector('#focus-track'),focusMode:document.querySelector('#focus-mode'),
   weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),heals:document.querySelector('#heal-count'),armor:document.querySelector('#armor-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
 };
 let width=innerWidth,height=innerHeight,dpr=1,last=0,weaponListSignature='';
@@ -66,12 +66,13 @@ function updateHud(){
   const boostActive=state.active&&!state.over&&state.boost>0;
   ui.fill.style.filter=boostActive?'brightness(1.45)':'';
   const focusActive=state.active&&!state.over&&state.focusActive&&!state.paused&&p.focus>0;
-  ui.focusMeter.hidden=p.focus<=0;
+  ui.focusMeter.hidden=p.focus<=0&&p.focusReserve<=0;
   ui.focusMeter.classList.toggle('active',focusActive);
   ui.focusValue.textContent=Math.ceil(p.focus)+'%';
+  ui.focusReserve.textContent='RESERVA '+Math.floor(p.focusReserve)+'%';
   ui.focusFill.style.width=(p.focus/FOCUS_METER_MAX*100)+'%';
   ui.focusTrack.setAttribute('aria-valuenow',String(Math.round(p.focus)));
-  ui.focusMode.textContent=focusActive?'ULTRA INSTINTO ACTIVO':p.focus>0?'MANTÉN CLIC DERECHO':'RECOGE DULCE ESPECIAL';
+  ui.focusMode.textContent=focusActive?'ULTRA INSTINTO ACTIVO':p.focus>0?'MANTÉN CLIC DERECHO':p.focusReserve>0?'RESERVA · SE ACTIVA AL AGOTARSE':'RECOGE DULCE ESPECIAL';
   ui.weapon.textContent=WEAPONS[p.weapon].name.toUpperCase();
   ui.candy.textContent=String(p.candy);
   ui.heals.textContent=String(p.heals);
@@ -90,7 +91,7 @@ function actionInput(){
     dy:(down.has('KeyS')?1:0)-(down.has('KeyW')?1:0),
     aimX:pointer.x-width/2,aimY:pointer.y-height/2,
     attack:mouseAttack||mouseAttackQueued,focus:mouseFocus,autoAim:down.has('ShiftLeft')||down.has('ShiftRight'),dash:pressed.has('Space'),candy:pressed.has('KeyE'),
-    swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8'].findIndex(code=>pressed.has(code)),
+    swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].findIndex(code=>pressed.has(code)),
     heal:pressed.has('KeyQ')
   };
 }

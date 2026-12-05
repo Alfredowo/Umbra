@@ -82,7 +82,7 @@ export class AudioSfx{
   }
   play(name){
     this.unlock();if(!this.ctx||!this.enabled)return;
-    const now=this.ctx.currentTime,gap=name==='enemyHit' ? .055 : name==='machinegunShot'||name==='enemyMachinegun'||name==='helicopterGun' ? .085 : .025;
+    const now=this.ctx.currentTime,gap=name==='enemyHit' ? .055 : name==='machinegunShot'||name==='enemyMachinegun'||name==='helicopterGun' ? .085 : name==='flamethrowerShot'||name==='enemyFlamethrower' ? .1 : .025;
     if(now-(this.lastSfx[name]??-Infinity)<gap)return;this.lastSfx[name]=now;
     if(name==='attack'||name==='fistAttack'){this.tone(145,.075,'triangle',.032,-65);this.noise(.045,.024,950);return}
     if(name==='knifeAttack'){this.tone(940,.12,'sawtooth',.018,-620);this.noise(.09,.018,3200);return}
@@ -90,6 +90,9 @@ export class AudioSfx{
     if(name==='shotgunShot'||name==='enemyShotgun'){this.noise(.14,name==='shotgunShot' ? .055 : .04,1000);this.tone(105,.13,'triangle',.04,-60);return}
     if(name==='machinegunShot'||name==='enemyMachinegun'||name==='helicopterGun'){
       this.noise(.028,name==='machinegunShot' ? .026 : .018,3600);this.tone(260,.035,'square',.018,-110);return;
+    }
+    if(name==='flamethrowerShot'||name==='enemyFlamethrower'){
+      this.noise(.13,name==='flamethrowerShot'?.035:.025,720,'lowpass');this.tone(92,.14,'sawtooth',.025,-210);return;
     }
     if(name==='bazookaShot'||name==='enemyBazooka'){this.noise(.2,.052,650,'lowpass');this.tone(82,.22,'sawtooth',.045,-52);return}
     if(name==='grenadeThrow'){this.noise(.14,.022,1700);this.tone(430,.12,'triangle',.018,-210);return}
@@ -105,6 +108,7 @@ export class AudioSfx{
     if(name==='mechArrive'){
       this.tone(58,.32,'sine',.075,-28);setTimeout(()=>this.tone(48,.38,'sine',.08,-22),180);setTimeout(()=>this.tone(390,.18,'square',.026,-110),360);return;
     }
+    if(name==='exosuitArrive'){this.noise(.16,.035,520,'lowpass');this.tone(118,.22,'sawtooth',.035,-75);return}
     if(name==='dash'){this.tone(430,.13,'sawtooth',.022,-300);this.noise(.1,.014,2100);return}
     if(name==='candyPickup'||name==='focusCandyPickup'||name==='sweet'){
       this.tone(540,.11,'sine',.04,240);setTimeout(()=>this.tone(760,.12,'sine',.032,190),75);return;
