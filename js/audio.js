@@ -109,6 +109,10 @@ export class AudioSfx{
       this.tone(58,.32,'sine',.075,-28);setTimeout(()=>this.tone(48,.38,'sine',.08,-22),180);setTimeout(()=>this.tone(390,.18,'square',.026,-110),360);return;
     }
     if(name==='exosuitArrive'){this.noise(.16,.035,520,'lowpass');this.tone(118,.22,'sawtooth',.035,-75);return}
+    if(name==='ufoArrive'){this.tone(420,.42,'sine',.035,-260);setTimeout(()=>this.tone(680,.38,'sine',.025,-390),170);return}
+    if(name==='ufoWaveCharge'){this.tone(180,.42,'sine',.04,300);return}
+    if(name==='ufoWave'){this.noise(.2,.045,430,'lowpass');this.tone(110,.25,'sine',.04,-40);return}
+    if(name==='specterArrive'){this.tone(310,.52,'sine',.026,-250);this.noise(.32,.016,520,'lowpass');return}
     if(name==='dash'){this.tone(430,.13,'sawtooth',.022,-300);this.noise(.1,.014,2100);return}
     if(name==='candyPickup'||name==='focusCandyPickup'||name==='sweet'){
       this.tone(540,.11,'sine',.04,240);setTimeout(()=>this.tone(760,.12,'sine',.032,190),75);return;
