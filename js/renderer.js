@@ -79,6 +79,13 @@ function drawCandy(ctx){
   rect(ctx,-4,-3,8,1,'#fff1c8');ctx.restore();
 }
 
+function drawFocusCandy(ctx){
+  ctx.save();ctx.shadowColor='#61e4cf';ctx.shadowBlur=12;
+  ctx.fillStyle='#48bbaa';ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(8,-4);ctx.lineTo(7,5);ctx.lineTo(0,10);ctx.lineTo(-7,5);ctx.lineTo(-8,-4);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='#e2fff6';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(2,-2);ctx.lineTo(6,0);ctx.lineTo(2,2);ctx.lineTo(0,6);ctx.lineTo(-2,2);ctx.lineTo(-6,0);ctx.lineTo(-2,-2);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
 function drawMedkit(ctx){
   rounded(ctx,-10,-7,20,15,3,'#292923');rounded(ctx,-8,-6,16,12,2,'#eee7d0');
   rounded(ctx,-4,-8,8,3,1,'#aaa28d');rect(ctx,-1,-4,2,8,'#c94f4b');rect(ctx,-4,-1,8,2,'#c94f4b');
@@ -151,8 +158,10 @@ function drawDrop(ctx,d){
   ctx.save();ctx.translate(d.x,d.y+Math.sin(d.bob)*4);
   ctx.fillStyle='#0b0d0dcc';ctx.beginPath();ctx.ellipse(0,8,10,4,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#f4d48b22';ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();
-  if(d.type==='candy')drawCandy(ctx);
+  if(d.type==='focusCandy')drawFocusCandy(ctx);
+  else if(d.type==='candy')drawCandy(ctx);
   else if(d.type==='medkit')drawMedkit(ctx);
+  else if(d.type==='vest')drawVest(ctx);
   else if(d.type==='knife')drawKnife(ctx);
   else if(d.type==='pistol')drawPistol(ctx);
   else if(d.type==='shotgun')drawShotgun(ctx);
@@ -161,6 +170,13 @@ function drawDrop(ctx,d){
   else if(d.type==='machinegun')drawMachinegun(ctx);
   else if(d.type==='ammo')drawAmmo(ctx,d.weaponIndex);
   ctx.restore();
+}
+
+function drawVest(ctx){
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.fillStyle='#52665c';ctx.strokeStyle='#d4bd7b';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-7,-9);ctx.lineTo(-2,-7);ctx.lineTo(0,-9);ctx.lineTo(2,-7);ctx.lineTo(7,-9);ctx.lineTo(9,-3);ctx.lineTo(6,0);ctx.lineTo(5,8);ctx.lineTo(-5,8);ctx.lineTo(-6,0);ctx.lineTo(-9,-3);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#d4bd7b';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(0,7);ctx.moveTo(-6,-1);ctx.lineTo(6,-1);ctx.stroke();ctx.restore();
 }
 
 function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null){
@@ -251,7 +267,7 @@ function drawProjectile(ctx,b){
   ctx.restore();
 }
 
-export function render(ctx,width,height,s,world,time){
+export function render(ctx,width,height,s,world,time,realTime=time){
   const p=s.player,camera={x:p.x,y:p.y};ctx.clearRect(0,0,width,height);drawCity(ctx,width,height,s,world,camera,time);
   ctx.save();ctx.translate(width/2-camera.x,height/2-camera.y);
   for(const d of s.drops)drawDrop(ctx,d);
@@ -273,9 +289,9 @@ export function render(ctx,width,height,s,world,time){
   }
   for(const b of s.shots)drawProjectile(ctx,b);
   for(const q of s.particles){ctx.globalAlpha=Math.min(1,q.life*3);ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,3,3)}ctx.globalAlpha=1;
-  if(Math.floor(time/150)%8<5||s.player.invuln===0){
-    drawPerson(ctx,p.x,p.y,'player',p.fx,p.fy,time,null,p.hp,p.maxHp);
-    if(p.dash>0){ctx.globalAlpha=.24;drawPerson(ctx,p.x-p.fx*23,p.y-p.fy*23,'player',p.fx,p.fy,time,null,p.hp,p.maxHp);ctx.globalAlpha=1}
+  if(Math.floor(realTime/150)%8<5||s.player.invuln===0){
+    drawPerson(ctx,p.x,p.y,'player',p.fx,p.fy,realTime,null,p.hp,p.maxHp);
+    if(p.dash>0){ctx.globalAlpha=.24;drawPerson(ctx,p.x-p.fx*23,p.y-p.fy*23,'player',p.fx,p.fy,realTime,null,p.hp,p.maxHp);ctx.globalAlpha=1}
   }
   if(p.attackAnim>0){
     const aimAngle=Math.atan2(p.fy,p.fx),progress=1-p.attackAnim/Math.max(.01,p.attackDuration||.16);

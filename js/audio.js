@@ -90,12 +90,14 @@ export class AudioSfx{
       this.tone(58,.32,'sine',.075,-28);setTimeout(()=>this.tone(48,.38,'sine',.08,-22),180);setTimeout(()=>this.tone(390,.18,'square',.026,-110),360);return;
     }
     if(name==='dash'){this.tone(430,.13,'sawtooth',.022,-300);this.noise(.1,.014,2100);return}
-    if(name==='candyPickup'||name==='sweet'){
+    if(name==='candyPickup'||name==='focusCandyPickup'||name==='sweet'){
       this.tone(540,.11,'sine',.04,240);setTimeout(()=>this.tone(760,.12,'sine',.032,190),75);return;
     }
     if(name==='weaponPickup'){
       this.tone(420,.12,'triangle',.032,220);setTimeout(()=>this.tone(630,.14,'sine',.03,330),80);return;
     }
+    if(name==='vestPickup'){this.tone(330,.12,'triangle',.035,190);setTimeout(()=>this.tone(510,.16,'sine',.03,260),80);return}
+    if(name==='armorHit'){this.tone(180,.1,'triangle',.035,-80);this.noise(.07,.018,1200,'lowpass');return}
     if(name==='ammoPickup'){this.tone(760,.055,'square',.022,-260);this.noise(.045,.017,4200);return}
     if(name==='medkitPickup'||name==='heal'){this.tone(620,.22,'sine',.04,250);setTimeout(()=>this.tone(920,.2,'sine',.025,170),100);return}
     if(name==='weaponSwitch'){this.tone(340,.045,'square',.018,95);return}

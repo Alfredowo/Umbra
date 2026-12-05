@@ -38,14 +38,23 @@ export function houseExit(house){
   return {house,homeX,homeY,x:homeX,y:homeY+12};
 }
 
-export function randomOffscreenPoint(world,player,viewport){
-  const width=viewport?.width||1280,height=viewport?.height||720,margin=100;
+export function randomOffscreenPoint(world,player,viewport,preferredDirection=null){
+  const width=viewport?.width||1280,height=viewport?.height||720,margin=24;
   const halfW=width/2+margin,halfH=height/2+margin;
   for(let i=0;i<100;i++){
-    const side=Math.floor(Math.random()*4);
+    const side=randomOffscreenSide(preferredDirection);
     const x=side<2?player.x+(Math.random()*2-1)*width/2:player.x+(side===2?-halfW:halfW);
     const y=side>=2?player.y+(Math.random()*2-1)*height/2:player.y+(side===0?-halfH:halfH);
     if(x>25&&y>25&&x<MAP.width-25&&y<MAP.height-25&&!blocked(x,y,18,world))return{x,y};
   }
   return{x:Math.max(25,Math.min(MAP.width-25,player.x+halfW)),y:Math.max(25,Math.min(MAP.height-25,player.y+halfH))};
+}
+
+function randomOffscreenSide(direction){
+  if(!direction||Math.hypot(direction.x,direction.y)<.1)return Math.floor(Math.random()*4);
+  const sides=[{x:0,y:-1},{x:0,y:1},{x:-1,y:0},{x:1,y:0}]
+    .map((side,index)=>({index,dot:side.x*direction.x+side.y*direction.y}))
+    .sort((a,b)=>b.dot-a.dot);
+  const roll=Math.random();
+  return sides[roll<.55?0:roll<.75?1:roll<.95?2:3].index;
 }
