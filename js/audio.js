@@ -1,12 +1,28 @@
 export class AudioSfx{
-  constructor(){this.ctx=null;this.enabled=true;this.musicTimer=null;this.musicNodes=[];this.musicGain=null;this.musicStep=0;this.noiseBuffer=null;this.lastSfx=Object.create(null)}
-  unlock(){if(!this.enabled)return;if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext;if(A)this.ctx=new A()}if(this.ctx?.state==='suspended')this.ctx.resume()}
+  constructor(){this.ctx=null;this.enabled=true;this.musicTimer=null;this.musicNodes=[];this.musicGain=null;this.effectsGain=null;this.masterGain=null;this.volumes={music:.7,effects:.8,master:.8};this.musicStep=0;this.noiseBuffer=null;this.lastSfx=Object.create(null)}
+  unlock(){
+    if(!this.enabled)return;
+    if(!this.ctx){
+      const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+      this.ctx=new A();this.masterGain=this.ctx.createGain();this.musicGain=this.ctx.createGain();this.effectsGain=this.ctx.createGain();
+      this.musicGain.gain.value=.48*this.volumes.music;this.effectsGain.gain.value=this.volumes.effects;
+      this.musicGain.connect(this.masterGain);this.effectsGain.connect(this.masterGain);this.masterGain.connect(this.ctx.destination);this.masterGain.gain.value=this.volumes.master;
+    }
+    if(this.ctx.state==='suspended')this.ctx.resume();
+  }
+  setVolume(channel,value){
+    if(!Object.hasOwn(this.volumes,channel))return;
+    this.volumes[channel]=Math.max(0,Math.min(1,Number(value)||0));
+    if(channel==='music'&&this.musicGain)this.musicGain.gain.value=.48*this.volumes.music;
+    if(channel==='effects'&&this.effectsGain)this.effectsGain.gain.value=this.volumes.effects;
+    if(channel==='master'&&this.masterGain)this.masterGain.gain.value=this.volumes.master;
+  }
   tone(freq,duration=.08,type='triangle',volume=.04,slide=0){
     if(!this.enabled||!this.ctx)return;
     const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
     o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+duration);
     g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
-    o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+duration);
+    o.connect(g);g.connect(this.effectsGain);o.start(t);o.stop(t+duration);
   }
   noise(duration=.06,volume=.025,cutoff=1800,filterType='highpass'){
     if(!this.enabled||!this.ctx)return;
@@ -18,11 +34,11 @@ export class AudioSfx{
     const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain(),t=c.currentTime;
     source.buffer=this.noiseBuffer;filter.type=filterType;filter.frequency.value=cutoff;
     gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    source.connect(filter);filter.connect(gain);gain.connect(c.destination);source.start(t,0,duration);
+    source.connect(filter);filter.connect(gain);gain.connect(this.effectsGain);source.start(t,0,duration);
   }
   startMusic(){
     this.unlock();if(!this.ctx||this.musicTimer)return;
-    const c=this.ctx,master=c.createGain();master.gain.value=.48;master.connect(c.destination);this.musicGain=master;
+    const c=this.ctx,master=this.musicGain;
     const pad=c.createGain();pad.gain.value=.8;pad.connect(master);
     const chords=[[55,65.41,82.41],[46.25,55,69.3],[49,58.27,73.42],[41.2,49,61.74]],pads=[];
     for(const [freq,type,volume] of [[55,'sine',.028],[65.41,'triangle',.018],[82.41,'sine',.012]]){
@@ -62,7 +78,7 @@ export class AudioSfx{
   stopMusic(){
     if(this.musicTimer){clearInterval(this.musicTimer);this.musicTimer=null}
     for(const node of this.musicNodes){try{node.stop?.()}catch{}try{node.disconnect()}catch{}}
-    this.musicNodes.length=0;this.musicGain?.disconnect();this.musicGain=null;
+    this.musicNodes.length=0;
   }
   play(name){
     this.unlock();if(!this.ctx||!this.enabled)return;
