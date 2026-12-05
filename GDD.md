@@ -50,7 +50,7 @@ La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, c
 | Ultra Instinto | Mantener clic derecho cuando haya carga |
 | Dash | Espacio; usa la última dirección de movimiento |
 | Consumir dulce | E |
-| Cambiar arma | Rueda del mouse o teclas 1–8 |
+| Cambiar arma | Rueda del mouse o teclas 1–9 |
 | Curarse | Q |
 | Pausar | Escape |
 
@@ -102,7 +102,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 
 ### Ultra Instinto
 
-- Se carga al recoger dulces especiales; cada uno aporta **45** puntos a una barra de **100**. Mantener clic derecho activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
+- Se carga al recoger dulces especiales; cada uno aporta **45** puntos a una barra de **100**. Si la barra ya está llena, el exceso se guarda como reserva. Al vaciarse una carga mientras se mantiene clic derecho, la reserva recupera automáticamente hasta **45** puntos. Mantener clic derecho activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
 - El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
 - El autoapuntado es independiente de este efecto y se activa al mantener **Shift**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
 - Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla.
@@ -123,12 +123,13 @@ El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro de
 | Granadas | Explosivo arrojadizo de un uso | 8 | 300 | 0.75 s | Sin coste al lanzar |
 | Ametralladora | Disparo rápido | 2 | 420 | 0.105 s | Sin coste al disparar |
 | Rayo láser | Proyectil láser | 12 | 900 | 1.10 s | Sin coste al disparar |
+| Lanzallamas | Ráfaga en cono, 3 llamas | 1 por llama | 180 | 0.16 s | Sin coste al disparar |
 
-Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas, ametralladora y rayo láser tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico; la bazuca y las granadas explotan en área. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s. Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
+Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas, ametralladora, rayo láser y lanzallamas tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico, el lanzallamas tres llamas en cono, y la bazuca y las granadas explotan en área. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s. Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
 
-El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas** y una ametralladora **30 balas**. Cada robot gigante derrotado suelta siempre un rayo láser con **5 disparos**. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–8** las seleccionan directamente.
+El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas**, una ametralladora **30 balas** y un lanzallamas **60 unidades de combustible**. Cada soldado exotraje suelta un lanzallamas; cada robot gigante derrotado suelta siempre un rayo láser con **5 disparos**. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–9** las seleccionan directamente.
 
-Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso y alcanzan al jugador a menos de **22 unidades**. Las balas policiales lentas que no sean de escopeta (velocidad base de hasta **300**) persisten hasta impactar o salir del mapa. Los perdigones de escopeta y los demás proyectiles se eliminan al salir de los límites transitables o al agotar su alcance.
+Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso y alcanzan al jugador a menos de **22 unidades**. Las balas policiales lentas que no sean de escopeta (velocidad base de hasta **300**) y las balas de ametralladora persisten hasta impactar o salir del mapa. Los perdigones de escopeta y los demás proyectiles se eliminan al salir de los límites transitables o al agotar su alcance.
 
 ## Enemigos, puntaje y dificultad
 
@@ -145,17 +146,16 @@ Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a me
 
 ### Alerta y refuerzos policiales
 
-- Al iniciar la partida hay **24 patrullas**, distribuidas por una cuadrícula de **6 × 4 sectores** en toda la ciudad. Si una patrulla cae, el sector con menos cobertura vuelve a recibir una unidad cada **2.5 s** hasta recuperar el objetivo.
-- Las patrullas recorren puntos transitables a **300–660 unidades** de distancia. Antes de la alerta no atacan al jugador; con alerta, mantienen su ruta si el jugador está a más de **520 unidades** y se suman a la persecución al acercarse.
-- La alerta se activa al conectar el primer golpe contra un enemigo. Si el jugador evita combatir, la policía investiga la zona al cumplirse **25 s** de partida.
-- En ese momento aparece una primera oleada y comienza un temporizador de **3.5 s**.
-- El intervalo base de refuerzos es `max(1.2, 6 / (1 + log1p(elapsed / 45) × 0.65 + score / 9,000 + stallTime / 24))`. El ritmo aumenta con el tiempo, el puntaje y el tiempo que el jugador permanece quieto.
-- Cada oleada regular intenta traer `min(4, 1 + floor(elapsed / 180) + floor(score / 4,500))` policías, respetando el límite de unidades activas. La primera oleada usa ese mismo tamaño.
-- El límite de policías que persiguen al jugador crece sin un máximo fijo: `6 + floor(sqrt((elapsed + score / 220 + stallTime × 2) / 30))`. Las patrullas distribuidas por la ciudad tienen un objetivo y reposición independientes.
-- Si el jugador permanece quieto **6 s** durante la alerta, recibe un aviso y, tras **3 s**, llegan refuerzos desde cerca del borde visible. Se repiten a intervalos que bajan hasta **7 s** mientras siga quieto. Moverse o acertar ataques reinicia esta presión local.
+- Al iniciar la partida hay **24 patrullas**, distribuidas por una cuadrícula de **6 × 4 sectores** en toda la ciudad. El objetivo sube a **2 patrullas por sector** desde 50,000 puntos, **3** desde 100,000 y **4** desde 150,000 (96 en toda la ciudad). Si falta cobertura, se repone primero el sector menos poblado; el intervalo baja con el puntaje hasta **0.5 s**.
+- Las patrullas recorren puntos transitables dentro de su sector para mantener cobertura en toda la ciudad. Antes de la alerta no atacan al jugador; con alerta, mantienen su ruta si el jugador está a más de **520 unidades** y se suman a la persecución al acercarse.
+- La alerta se activa al conectar el primer golpe contra un enemigo. Si el jugador no inicia el combate, la policía no activa la persecución automáticamente.
+- Al activarse la alerta por el primer ataque del jugador, aparece una primera oleada y comienza un temporizador de **3.5 s**.
+- El intervalo base de refuerzos es `max(0.4, 4.5 / (1 + log1p(elapsed / 40) × 0.5 + score / 20,000 + kills / 20))`. El ritmo aumenta con el tiempo, el puntaje y las bajas, sin depender del movimiento del jugador.
+- Cada oleada regular intenta traer `min(16, 1 + floor(elapsed / 120) + floor(kills / 5) + floor(score / 12,000))` policías, respetando el límite de unidades activas. La primera oleada usa ese mismo tamaño.
+- El límite de policías que persiguen al jugador es `min(60, 10 + floor(sqrt((elapsed + score / 75) / 15)) + floor(kills / 6) + floor(score / 20,000))`. Las bajas también aceleran las oleadas mediante el término `kills / 20` del intervalo; las patrullas distribuidas por la ciudad tienen un objetivo y reposición independientes.
 - Los refuerzos aparecen a **24 unidades** del borde visible, priorizando el frente de movimiento del jugador (**55%**) y sus dos flancos (**20% cada uno**); el lado opuesto tiene **5%**. Si no hay dirección de movimiento, el lado es aleatorio. El punto se elige con separación de los actores existentes para reducir apariciones amontonadas.
 - El HUD muestra la cantidad actual de policías activos. Los niños no se incluyen en ese contador.
-- El rango disponible depende del puntaje actual. Entre los rangos habilitados, la selección es aleatoria ponderada; los pesos son Policía **1.0**, Sargento **1.2**, Soldado **1.4**, Patrulla **1.6**, Camioneta **1.8**, Tanque **2.0**, Helicóptero **1.1** y Robot **0.8**.
+- El rango disponible depende del puntaje actual. Entre los rangos habilitados, la selección es aleatoria ponderada según el rango y su frecuencia definida más abajo.
 
 | Unidad | Puntaje mínimo para aparecer | Vida | Velocidad | Puntos al derrotarla | Intervalo de disparo | Velocidad del proyectil | Daño del proyectil | Daño de contacto |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -166,11 +166,14 @@ Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a me
 | Camioneta | 2,000 | 11 | 108 | 2,200 | 0.32 s | 370 | 1 | 1 |
 | Tanque | 3,200 | 18 | 82 | 4,200 | 1.65 s | 370 | 2 en área | 2 |
 | Helicóptero | 4,500 | 16 | 96 | 7,000 | 0.24 s más 0.72 s de aviso | 410 | 1 | 1 |
+| Soldado exotraje | 7,000 | 22 | 74 | 9,000 | 0.80 s | 270 | 1 por llama | 2 |
 | Robot | 9,000 | 34 | 62 | 14,000 | 2.10 s más 0.90 s de aviso | 780 | 2 | 2 |
 
-Los tiempos de disparo de la tabla son base: el intervalo real añade un aleatorio de **0–0.25 s**, antes de aplicar el factor de dificultad. La primera espera de cada policía es aleatoria entre **0.4 y 1.4 s**. Las unidades estándar disparan a **52–430 unidades**; el helicóptero ataca a **160–620** y el robot prepara el láser a **70–900**. El láser del robot se extiende desde su posición hasta el borde del mapa y permanece activo brevemente; todo el tramo puede golpear al jugador. Por debajo de 52 puede haber daño de contacto, con enfriamiento de **0.85 s**. El daño recibido activa la invulnerabilidad de 1.1 s del jugador.
+Los tiempos de disparo de la tabla son base por rango; cada disparo añade un aleatorio de **0–0.25 s** y la cadencia puede aumentar hasta **25%** mediante el factor `1 + min(0.25, log1p(elapsed / 120) × 0.06 + score / 90,000)`. La primera espera de cada policía es aleatoria entre **0.4 y 1.4 s**. Las unidades estándar disparan a **52–430 unidades**; el helicóptero ataca a **160–620** y el robot prepara el láser a **70–900**. El láser del robot se extiende desde su posición hasta el borde del mapa y permanece activo brevemente; todo el tramo puede golpear al jugador. Por debajo de 52 puede haber daño de contacto, con enfriamiento de **0.85 s**. El daño recibido activa la invulnerabilidad de 1.1 s del jugador.
 
-La velocidad de desplazamiento policial permanece fija según el rango. La cadencia de ataque y la velocidad de los proyectiles escalan continuamente con el tiempo, el puntaje y el tiempo quieto mediante `1 + log1p(elapsed / 55) × 0.55 + score / 18,000 + stallTime / 45`. Los enemigos terrestres no se superponen entre sí; los aéreos mantienen separación entre sí y pueden cruzarse con unidades terrestres. El helicóptero ignora edificios y vehículos, avisa su disparo con una marca en el suelo y debe atacarse a distancia. Los policías usan el arma que pueden soltar: policía y sargento llevan pistola; soldado y patrulla, escopeta; camioneta y helicóptero, ametralladora; tanque, bazuca. El robot gigante aparece después de desbloquear helicópteros: apunta un rayo láser durante **0.90 s** antes de disparar. La selección ponderada conserva rangos anteriores tras desbloquear otros.
+La velocidad base de desplazamiento y la de los proyectiles permanecen fijas por rango. El movimiento y la frecuencia de disparo de los policías pueden aumentar hasta **25%**; la velocidad de sus proyectiles puede aumentar hasta `sqrt(1.25)` (aproximadamente **12%**), según el factor de dificultad anterior. Los tres aumentos tienen límite. El aumento principal de dificultad viene de la cantidad de enemigos que aparecen. Los enemigos terrestres no se superponen entre sí; los aéreos mantienen separación entre sí y pueden cruzarse con unidades terrestres. El helicóptero ignora edificios y vehículos, avisa su disparo con una marca en el suelo y debe atacarse a distancia. Los policías usan el arma que pueden soltar: policía y sargento llevan pistola; soldado y patrulla, escopeta; camioneta y helicóptero, ametralladora; soldado exotraje, lanzallamas; tanque, bazuca. Los soldados exotraje aparecen desde **7,000 puntos**; el robot gigante se desbloquea desde **9,000** y apunta un rayo láser durante **0.90 s** antes de disparar. La selección ponderada conserva rangos anteriores tras desbloquear otros.
+
+Las unidades más fuertes aparecen con menor frecuencia. Los pesos de selección son: Policía **2.4**, Sargento **2.0**, Soldado **1.7**, Patrulla **1.4**, Camioneta **1.2**, Tanque **1.0**, Helicóptero **0.8**, Soldado exotraje **0.6** y Robot **0.4**. El primer helicóptero se garantiza al superar **4,500 puntos**; después pueden aparecer más por selección ponderada. El primer robot se garantiza desde **9,000 puntos** tras aparecer un helicóptero; los siguientes entran al sorteo mientras las apariciones acumuladas de helicópteros superen a las de robots, por lo que nunca aparecen más robots que helicópteros.
 
 ### Puntaje y drops policiales
 
@@ -185,7 +188,7 @@ La velocidad de desplazamiento policial permanece fija según el rango. La caden
 
 ## Música y sonido
 
-La música y los efectos se sintetizan localmente con **Web Audio**; no dependen de una canción descargada. La secuencia frenética avanza cada **0.125 s** (pulso de 120 BPM con subdivisión rápida), usa una melodía de **16 pasos** y recorre **4 grupos de acordes**. Un ciclo de acordes completo dura `16 × 4 × 0.125 = 8 s`; la melodía de 16 pasos se repite cada **2 s**. Percusión de ruido filtrado y golpes graves marcan el pulso. Los efectos sintetizados distinguen puños, navaja, pistola, escopeta, ametralladora, bazuca, granadas, disparos enemigos, impactos, bajas, explosiones, cambios y recolecciones de objetos, curación, dash, alerta, fijado del helicóptero y carga/disparo del láser del robot.
+La música y los efectos se sintetizan localmente con **Web Audio**; no dependen de una canción descargada. La secuencia frenética avanza cada **0.125 s** (pulso de 120 BPM con subdivisión rápida), usa una melodía de **16 pasos** y recorre **4 grupos de acordes**. Un ciclo de acordes completo dura `16 × 4 × 0.125 = 8 s`; la melodía de 16 pasos se repite cada **2 s**. Percusión de ruido filtrado y golpes graves marcan el pulso. Los efectos sintetizados distinguen puños, navaja, pistola, escopeta, ametralladora, bazuca, granadas, lanzallamas, disparos enemigos, impactos, bajas, explosiones, cambios y recolecciones de objetos, curación, dash, alerta, fijado del helicóptero, llegada del exotraje y carga/disparo del láser del robot.
 
 Frecuencias de los cuatro grupos de pads, en Hz: `[55, 65.41, 82.41]`, `[46.25, 55, 69.3]`, `[49, 58.27, 73.42]` y `[41.2, 49, 61.74]`. La melodía de 16 pasos, en Hz, es `[293.66, 349.23, 392, 466.16, 523.25, 466.16, 392, 349.23, 311.13, 349.23, 392, 466.16, 523.25, 587.33, 523.25, 466.16]`.
 
@@ -208,11 +211,11 @@ Frecuencias de los cuatro grupos de pads, en Hz: `[55, 65.41, 82.41]`, `[46.25, 
 ## Decisiones que deben preservarse
 
 - Movimiento top-down con cámara que acompaña al jugador y movimiento en ocho direcciones.
-- Los policías aparecen tras la primera agresión conectada o después de **25 s** de partida, y entran desde fuera de cámara.
+- Los policías aparecen tras la primera agresión conectada y entran desde fuera de cámara.
 - Los niños salen de casas y la población se repone mientras el jugador siga vivo.
 - Vida por unidades tipo corazones y energía regenerable tipo barra de acción.
 - Dulces y curaciones se guardan y se usan a decisión del jugador; la munición se muestra.
-- La partida es de supervivencia sin límite de tiempo ni condición de victoria. La dificultad escala indefinidamente por tiempo, puntaje e inactividad hasta que la persecución alcance al protagonista.
+- La partida es de supervivencia sin límite de tiempo ni condición de victoria. La dificultad escala indefinidamente por tiempo, puntaje y bajas, sin depender de si el jugador se mueve.
 - La versión web es un prototipo para PC; el diseño debe poder trasladarse a Godot sin convertir la experiencia en una web informativa.
 
 Los números anteriores describen el estado actual del prototipo; cualquier cambio de balance debe actualizar tanto el código como este documento.

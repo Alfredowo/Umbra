@@ -33,6 +33,7 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .focus-meter{margin:0;padding:7px 10px;background:#11151ac9;border-left:2px solid #7551a3;backdrop-filter:blur(3px)}
 .focus-label{display:flex;justify-content:space-between;color:#f0f2eb;font-size:14px;letter-spacing:.04em}
 .focus-label span:last-child{color:#d8e0da}
+.focus-label #focus-reserve{color:#c4a2ed;font-size:10px}
 .focus-track{height:5px;margin-top:5px;overflow:hidden;background:#303041}
 .focus-track i{display:block;width:0;height:100%;background:#8556c5;transition:width .12s linear}
 .focus-mode{margin-top:4px;color:#d9d9d3;font-size:12px;letter-spacing:.03em}
