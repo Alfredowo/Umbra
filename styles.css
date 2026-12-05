@@ -28,7 +28,7 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .heart:before{left:-7px}.heart:after{top:-7px}.heart.off{background:#44434a}
 .energy-label,.item-row{display:flex;justify-content:space-between;font-size:16px;letter-spacing:.04em;color:#f0ece2}
 .energy-label span:last-child{color:#f0ca83}
-.energy-track{height:5px;background:#39383a;margin-top:6px;overflow:hidden}.energy-track i{display:block;height:100%;width:100%;background:#dda55b;transition:width .12s}
+.energy-track{height:5px;background:#39383a;margin-top:6px;overflow:hidden}.energy-track i{display:block;height:100%;width:100%;background:#dda55b;transition:width .08s linear}
 .power-indicators{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;gap:8px;width:min(250px,40vw);pointer-events:none;text-align:center}
 .focus-meter{margin:0;padding:7px 10px;background:#11151ac9;border-left:2px solid #7551a3;backdrop-filter:blur(3px)}
 .focus-label{display:flex;justify-content:space-between;color:#f0f2eb;font-size:14px;letter-spacing:.04em}
