@@ -10,7 +10,7 @@ export function createWorld(){
       buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+150,y:y+145,w:132,h:120,kind:(n%3===0?'shop':'house')});
       buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+322,y:y+320,w:132,h:112,kind:(n%4===0?'shop':'house')});
       trees.push({x:x+468,y:y+174,r:23},{x:x+290,y:y+463,r:24});
-      cars.push({x:x+68,y:y+180,w:48,h:25,angle:0},{x:x+282,y:y+468,w:48,h:25,angle:Math.PI/2});
+      cars.push({x:x+68,y:y+180,w:48,h:25,angle:0},{x:x+190,y:y+468,w:48,h:25,angle:Math.PI/2});
     }
   }
   return {buildings,trees,cars,houses:buildings.filter(building=>building.kind==='house')};

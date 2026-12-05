@@ -279,10 +279,13 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
 }
 
 function drawFlameCloud(ctx,flame){
-  const age=flame.maxLife-flame.life,progress=Math.min(1,age/flame.growthDuration),range=Math.max(1,flame.range*progress),halfWidth=range*.48,fade=Math.min(1,flame.life/.08);
+  const age=flame.continuous?flame.age:flame.maxLife-flame.life,progress=Math.min(1,age/flame.growthDuration),range=Math.max(1,flame.range*progress),halfWidth=range*.48,fade=flame.continuous?1:Math.min(1,flame.life/.08);
   ctx.save();ctx.translate(flame.x,flame.y);ctx.rotate(flame.angle);ctx.globalAlpha=fade*.76;ctx.shadowColor='#ff5a1f';ctx.shadowBlur=14;
   const gradient=ctx.createLinearGradient(0,0,range,0);gradient.addColorStop(0,'#fff5a8');gradient.addColorStop(.18,'#ffb52d');gradient.addColorStop(.7,'#ff5a1dcc');gradient.addColorStop(1,'#e33b1088');
-  ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(range*.2,-halfWidth*.22,range*.72,-halfWidth*.72,range,-halfWidth);ctx.lineTo(range,halfWidth);ctx.bezierCurveTo(range*.72,halfWidth*.72,range*.2,halfWidth*.22,0,0);ctx.closePath();ctx.fill();
+  const capRadius=Math.min(halfWidth,range*.48),capX=range-capRadius;
+  ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(range*.2,-halfWidth*.22,range*.68,-halfWidth*.72,capX,-halfWidth);
+  ctx.quadraticCurveTo(range,-halfWidth,range,0);ctx.quadraticCurveTo(range,halfWidth,capX,halfWidth);
+  ctx.bezierCurveTo(range*.68,halfWidth*.72,range*.2,halfWidth*.22,0,0);ctx.closePath();ctx.fill();
   ctx.globalAlpha=fade*.62;ctx.shadowBlur=5;ctx.strokeStyle='#fff0a0';ctx.lineWidth=Math.max(1,range*.035);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(2,0);ctx.quadraticCurveTo(range*.28,-halfWidth*.04,range*.52,0);ctx.stroke();
   ctx.restore();
 }
@@ -295,8 +298,8 @@ function drawProjectile(ctx,b){
     ctx.globalAlpha=.82;ctx.strokeStyle='#e3ffff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,Math.max(0,b.radius-8),0,Math.PI*2);ctx.stroke();
   }else if(b.projectileType==='laser'){
     const beamColor=enemy?'#ff7184':'#72eaff';
-    if(enemy&&b.beamLength!==undefined){
-      const length=b.beamLength*(b.beamProgress??1),fade=b.remainingTime<.14?Math.max(0,b.remainingTime/.14):1;
+    if(b.beamLength!==undefined){
+      const length=b.beamLength*(b.beamProgress??1),fade=b.continuous?1:b.remainingTime<.14?Math.max(0,b.remainingTime/.14):1;
       ctx.globalAlpha=fade;ctx.shadowColor=beamColor;ctx.shadowBlur=16;ctx.strokeStyle=beamColor;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
       ctx.shadowBlur=5;ctx.strokeStyle='#fff0cd';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
     }else{

@@ -6,9 +6,9 @@ const WEAPONS=[
   {name:'Pistola',kind:'ranged',cost:17,range:340,damage:2,rate:.52,ammo:0},
   {name:'Escopeta',kind:'ranged',range:195,damage:1,rate:.9,ammo:0,projectileSpeed:500,pellets:5,spread:.24},
   {name:'Bazuca',kind:'ranged',range:520,damage:9,rate:1.05,ammo:0,projectileSpeed:420,explosionRadius:58},
-  {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:88,fuse:.8},
+  {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:112,fuse:.8},
   {name:'Ametralladora',kind:'ranged',range:420,damage:2,rate:.105,ammo:0,projectileSpeed:610},
-  {name:'Rayo láser',kind:'ranged',range:900,damage:12,rate:1.1,ammo:0,projectileSpeed:780},
+  {name:'Rayo láser',kind:'ranged',range:900,damage:12,rate:.9,ammo:0,projectileSpeed:780},
   {name:'Lanzallamas',kind:'ranged',range:155,damage:1,rate:.105,ammo:0}
 ];
 const POLICE_RANKS=[
@@ -19,7 +19,7 @@ const POLICE_RANKS=[
   {id:'van',label:'Camioneta',minScore:2000,hp:11,speed:108,points:2200,weaponIndex:6,vehicleType:'van',fireRate:.32,shotSpeed:370,shotDamage:1,contactDamage:1,weight:1.2},
   {id:'tank',label:'Tanque',minScore:3200,hp:18,speed:82,points:4200,weaponIndex:4,vehicleType:'tank',fireRate:1.65,shotSpeed:370,shotDamage:2,contactDamage:2,weight:1},
   {id:'helicopter',label:'Helicóptero',minScore:4500,hp:16,speed:96,points:7000,weaponIndex:6,vehicleType:'helicopter',airborne:true,fireRate:.24,shotSpeed:410,shotDamage:1,contactDamage:1,weight:.8},
-  {id:'exosuit',label:'Soldado exotraje',minScore:7000,hp:22,speed:74,points:9000,weaponIndex:8,vehicleType:'exosuit',fireRate:.24,shotSpeed:270,shotDamage:1,contactDamage:2,weight:.6},
+  {id:'exosuit',label:'Soldado exotraje',minScore:7000,hp:22,speed:74,points:9000,weaponIndex:8,vehicleType:'exosuit',fireRate:1.25,shotSpeed:270,shotDamage:1,contactDamage:2,weight:.6},
   {id:'mech',label:'Robot',minScore:11000,hp:34,speed:62,points:14000,weaponIndex:null,vehicleType:'mech',fireRate:2.1,shotSpeed:780,shotDamage:2,contactDamage:2,weight:.4}
 ];
 const SPECIAL_ENEMY_RANKS=[
@@ -29,15 +29,21 @@ const SPECIAL_ENEMY_RANKS=[
 const ALL_ENEMY_RANKS=[...POLICE_RANKS,...SPECIAL_ENEMY_RANKS];
 const CANDY_BOOST_DURATION=14;
 const BOOST_ENERGY_COST_MULTIPLIER=.8;
+const EMPTY_ENERGY_REGEN_DELAY=.8;
+const ENEMY_FLAME_TURN_RATE=2.1;
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
-const MECH_LASER_FILL_DURATION=.35,MECH_LASER_DURATION=.9;
+const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
 const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS;
 const PLAYER_COLLISION_RADIUS=13,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function rotateToward(current,target,maxDelta){
+  const difference=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+  return current+clamp(difference,-maxDelta,maxDelta);
+}
 const actorGroup=e=>e.airborne?'air':'ground';
 const actorRadius=e=>e.airborne?30:e.kind==='kid'?12:e.vehicleType==='tank'?32:e.vehicleType==='mech'?38:e.vehicleType?28:15;
 const actorsCrowded=(a,b)=>actorGroup(a)===actorGroup(b)&&distance(a,b)<actorRadius(a)+actorRadius(b);
@@ -68,27 +74,28 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
     fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
     angle:Math.random()*Math.PI*2,cool:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0};
 }
-function makeKid(player,world,minDistance=150,maxDistance=720,house=null){
+function makeKid(player,world,minDistance=150,maxDistance=720,house=null,spawnOffset={x:0,y:0}){
   const exit=house?houseExit(house):randomHouseExit(world,player,minDistance,maxDistance);
-  return {kind:'kid',x:exit.x,y:exit.y,homeX:exit.homeX,homeY:exit.homeY,hp:1,maxHp:1,
+  return {kind:'kid',x:exit.x+spawnOffset.x,y:exit.y+spawnOffset.y,homeX:exit.homeX,homeY:exit.homeY,hp:1,maxHp:1,
     speed:34,angle:Math.random()*Math.PI*2,cool:.4+Math.random(),homeTimer:36+Math.random()*20,
     goingHome:false,emerging:.55,hide:0};
 }
 
 export function createGame(world){
   const state={world,active:false,paused:false,over:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
-    enemies:[],drops:[],shots:[],flames:[],particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
-    player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,candy:0,focus:0,focusReserve:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
+    enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
+    player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,focusReserve:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
   for(let i=0;i<6;i++)state.enemies.push(makeKid(state.player,world,90,420));
   return state;
 }
 
 function tell(s,message){s.toast=message;s.toastTime=1.8}
-function spend(s,cost){
-  const paid=cost*(s.boost>0?BOOST_ENERGY_COST_MULTIPLIER:1);
-  if(s.player.energy<paid){tell(s,'ENERGÍA INSUFICIENTE');return false}
-  s.player.energy-=paid;s.player.energySpentThisStep=true;return true}
+function spend(s,cost,allowPartial=false){
+  const p=s.player,paid=cost*(s.boost>0?BOOST_ENERGY_COST_MULTIPLIER:1);
+  if(p.energy<=0||(!allowPartial&&p.energy<paid)){tell(s,'ENERGÍA INSUFICIENTE');return false}
+  p.energy=Math.max(0,p.energy-(allowPartial?Math.min(p.energy,paid):paid));
+  p.energySpentThisStep=true;p.energyRegenDelay=p.energy===0?EMPTY_ENERGY_REGEN_DELAY:.2;return true}
 function awakenPolice(s){
   if(s.alerted)return;
   s.alerted=true;s.alertTimer=3.5;
@@ -226,22 +233,45 @@ function dropAmmo(s,x,y){
 }
 function flamethrowerAttack(s,source,dx,dy,owner){
   const length=Math.hypot(dx,dy)||1;dx/=length;dy/=length;
-  s.flames.push({x:source.x+dx*18,y:source.y+dy*18,originX:source.x,originY:source.y,dirX:dx,dirY:dy,
-    angle:Math.atan2(dy,dx),range:112,damageRange:130,spread:.58,life:.42,maxLife:.42,growthDuration:.28,
-    damage:owner==='player'?WEAPONS[8].damage:source.shotDamage,owner,hitTargets:new Set(),hitPlayer:false});
+  const continuous=owner==='player',initialAngle=owner==='enemy'&&Number.isFinite(source.angle)?source.angle:Math.atan2(dy,dx),flame={x:source.x+dx*18,y:source.y+dy*18,originX:source.x,originY:source.y,dirX:Math.cos(initialAngle),dirY:Math.sin(initialAngle),
+    angle:initialAngle,range:112,damageRange:130,spread:.58,life:continuous?Infinity:.78,maxLife:continuous?Infinity:.78,growthDuration:.28,
+    age:0,continuous,sourceActor:owner==='enemy'?source:null,fuelTimer:WEAPONS[8].rate,damage:continuous?WEAPONS[8].damage:source.shotDamage,owner,
+    hitTargets:continuous?new Map():new Set(),hitPlayer:false};
+  s.flames.push(flame);
+  if(continuous)s.playerFlame=flame;
   s.events.push(owner==='player'?'flamethrowerShot':'enemyFlamethrower');
 }
 function advanceFlames(s,realDt,worldDt){
   for(let i=s.flames.length-1;i>=0;i--){
     const flame=s.flames[i],dt=flame.owner==='player'?realDt:worldDt;
-    const progress=clamp((flame.maxLife-flame.life+dt)/flame.growthDuration,0,1),activeRange=flame.damageRange*progress,minimumDot=Math.cos(flame.spread);
+    if(flame.continuous){
+      flame.age+=dt;flame.originX=s.player.x;flame.originY=s.player.y;flame.dirX=s.player.fx;flame.dirY=s.player.fy;
+      flame.x=s.player.x+flame.dirX*18;flame.y=s.player.y+flame.dirY*18;flame.angle=Math.atan2(flame.dirY,flame.dirX);
+      flame.fuelTimer-=dt;
+      while(flame.fuelTimer<=0){
+        if(s.player.ammo[8]<=0){s.flames.splice(i,1);s.playerFlame=null;break}
+        s.player.ammo[8]--;flame.fuelTimer+=WEAPONS[8].rate;
+      }
+      if(s.playerFlame!==flame)continue;
+    }else if(flame.sourceActor){
+      flame.originX=flame.sourceActor.x;flame.originY=flame.sourceActor.y;
+      const dx=s.player.x-flame.originX,dy=s.player.y-flame.originY,length=Math.hypot(dx,dy)||1;
+      flame.angle=rotateToward(flame.angle,Math.atan2(dy,dx),ENEMY_FLAME_TURN_RATE*dt);
+      flame.dirX=Math.cos(flame.angle);flame.dirY=Math.sin(flame.angle);
+      flame.x=flame.originX+flame.dirX*18;flame.y=flame.originY+flame.dirY*18;
+    }
+    const age=flame.continuous?flame.age:flame.maxLife-flame.life+dt;
+    const progress=clamp(age/flame.growthDuration,0,1),activeRange=flame.damageRange*progress,minimumDot=Math.cos(flame.spread);
     if(flame.owner==='player'){
       for(const enemy of [...s.enemies]){
-        if(enemy.intangible||flame.hitTargets.has(enemy))continue;
+        const nextHit=flame.continuous?flame.hitTargets.get(enemy):null;
+        if(enemy.intangible||(!flame.continuous&&flame.hitTargets.has(enemy))||(flame.continuous&&nextHit!==undefined&&flame.age<nextHit))continue;
         const vx=enemy.x-flame.originX,vy=enemy.y-flame.originY,distanceToEnemy=Math.hypot(vx,vy)||1;
         if(distanceToEnemy<=activeRange&&
           (distanceToEnemy<16||(vx*flame.dirX+vy*flame.dirY)/distanceToEnemy>=minimumDot)){
-          flame.hitTargets.add(enemy);hitEnemy(s,enemy,flame.damage);
+          if(flame.continuous)flame.hitTargets.set(enemy,flame.age+WEAPONS[8].rate);
+          else flame.hitTargets.add(enemy);
+          hitEnemy(s,enemy,flame.damage);
         }
       }
     }else if(!flame.hitPlayer){
@@ -251,8 +281,7 @@ function advanceFlames(s,realDt,worldDt){
         flame.hitPlayer=true;hurtPlayer(s,flame.damage);
       }
     }
-    flame.life-=dt;
-    if(flame.life<=0)s.flames.splice(i,1);
+    if(!flame.continuous){flame.life-=dt;if(flame.life<=0)s.flames.splice(i,1)}
   }
 }
 function fireEnemyWeapon(s,e,dx,dy,pressure=1){
@@ -332,6 +361,13 @@ function attack(s){
     }
     p.attackWait=rate;p.attackAnim=.16;p.attackDuration=.16;p.attackWeapon=p.weapon;p.ammo[p.weapon]--;
     if(p.weapon===8){flamethrowerAttack(s,p,p.fx,p.fy,'player');return}
+    if(p.weapon===7){
+      const dx=p.fx,dy=p.fy,x=p.x+dx*22,y=p.y+dy*22;
+      const beam={x,y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(x,y,dx,dy),beamProgress:0,remainingTime:Infinity,ammoTimer:rate,
+        elapsed:0,targetCooldowns:new Map(),continuous:true,owner:'player',damage:w.damage,projectileType:'laser'};
+      s.shots.push(beam);s.playerLaserBeam=beam;
+      s.events.push('laserShot');return;
+    }
     s.events.push(['','','pistolShot','shotgunShot','bazookaShot','grenadeThrow','machinegunShot','laserShot'][p.weapon]||'pistolShot');
     const projectileType=p.weapon===7?'laser':p.weapon===4?'rocket':p.weapon===5?'grenade':p.weapon===3?'pellet':p.weapon===6?'machine':p.weapon===2?'pistolBullet':'bullet';
     const count=w.pellets||1,spread=w.spread||0;
@@ -349,7 +385,7 @@ function attack(s){
 }
 
 function dash(s){
-  if(!spend(s,23))return;
+  if(!spend(s,23,true))return;
   const p=s.player;p.dash=.19;p.dashX=p.lastMoveX;p.dashY=p.lastMoveY;
   s.events.push('dash');
 }
@@ -492,10 +528,27 @@ export function stepGame(s,input,dt){
   const previousPlayerX=p.x,previousPlayerY=p.y;
   movePlayer(s,input.dx,input.dy,realDt);
   if(Math.hypot(p.x-previousPlayerX,p.y-previousPlayerY)>.4)p.hasMoved=true;
-  if(input.attack)attack(s);if(input.dash)dash(s);if(input.candy)useCandy(s);
+  if(!input.attack){s.laserTriggerHeld=false;s.flameTriggerHeld=false}
+  if(input.attack){
+    if(p.weapon===7){if(!s.playerLaserBeam&&!s.laserTriggerHeld&&p.attackWait<=0){attack(s);s.laserTriggerHeld=true}}
+    else if(p.weapon===8){if(!s.playerFlame&&!s.flameTriggerHeld&&p.attackWait<=0){attack(s);s.flameTriggerHeld=true}}
+    else attack(s);
+  }
+  if(input.dash)dash(s);if(input.candy)useCandy(s);
   if(input.swap)cycleWeapon(s,input.swap);if(input.weapon!==undefined)selectWeapon(s,input.weapon);
   if(input.heal)useHealing(s);
-  if(!p.energySpentThisStep)p.energy=clamp(p.energy+realDt*(s.boost>0?36:18),0,100);
+  if(s.playerLaserBeam&&(!input.attack||p.weapon!==7)){
+    const beamIndex=s.shots.indexOf(s.playerLaserBeam);if(beamIndex!==-1)s.shots.splice(beamIndex,1);
+    s.playerLaserBeam=null;if(!input.attack&&p.weapon===7)p.attackWait=0;
+  }
+  if(s.playerFlame&&(!input.attack||p.weapon!==8)){
+    const flameIndex=s.flames.indexOf(s.playerFlame);if(flameIndex!==-1)s.flames.splice(flameIndex,1);
+    s.playerFlame=null;
+  }
+  if(!p.energySpentThisStep){
+    if(p.energyRegenDelay>0)p.energyRegenDelay=Math.max(0,p.energyRegenDelay-realDt);
+    else p.energy=clamp(p.energy+realDt*(s.boost>0?36:15),0,100);
+  }
 
   if(s.enemies.filter(e=>e.kind==='kid').length<Math.max(2,7-Math.floor(s.kills/3))&&Math.random()<worldDt*.65)
     s.enemies.push(makeKid(p,s.world));
@@ -577,7 +630,7 @@ export function stepGame(s,input,dt){
           e.windup-=worldDt;
           if(e.windup<=0){
             const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1,dx=tx/len,dy=ty/len;
-            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamProgress:0,remainingTime:MECH_LASER_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser'});
+            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamProgress:0,remainingTime:LASER_BEAM_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser'});
             e.cool=e.fireRate/pressure;s.events.push('laserShot');
           }
         }else if(d>=70&&d<900&&e.cool<=0){e.targetX=p.x;e.targetY=p.y;e.windup=.9;s.events.push('laserCharge')}
@@ -610,10 +663,39 @@ export function stepGame(s,input,dt){
       if(b.radius>=b.maxRadius)s.shots.splice(i,1);
       continue;
     }
-    if(b.projectileType==='laser'&&b.owner==='cop'&&b.beamLength!==undefined){
-      b.remainingTime-=worldDt;b.beamProgress=Math.min(1,b.beamProgress+worldDt/MECH_LASER_FILL_DURATION);
+    if(b.projectileType==='laser'&&b.continuous&&b.owner==='player'){
+      if(!input.attack||p.weapon!==7){s.shots.splice(i,1);s.playerLaserBeam=null;continue}
+      b.x=p.x+p.fx*22;b.y=p.y+p.fy*22;b.vx=p.fx;b.vy=p.fy;
+      b.beamLength=rayLengthToWorldEdge(b.x,b.y,b.vx,b.vy);
+      b.beamProgress=Math.min(1,b.beamProgress+realDt/LASER_BEAM_FILL_DURATION);b.elapsed+=realDt;b.ammoTimer-=realDt;
+      let exhausted=false;
+      while(b.ammoTimer<=0){
+        if(p.ammo[7]<=0){s.shots.splice(i,1);s.playerLaserBeam=null;exhausted=true;break}
+        p.ammo[7]--;b.ammoTimer+=WEAPONS[7].rate;
+      }
+      if(exhausted)continue;
+      for(const target of [...s.enemies]){
+        if(target.intangible)continue;
+        const nextHit=b.targetCooldowns.get(target);
+        if(nextHit!==undefined&&b.elapsed<nextHit)continue;
+        if(segmentDistance(target.x,target.y,b.x,b.y,b.x+b.vx*b.beamLength*b.beamProgress,b.y+b.vy*b.beamLength*b.beamProgress)<26){
+          b.targetCooldowns.set(target,b.elapsed+WEAPONS[7].rate);hitEnemy(s,target,b.damage);
+        }
+      }
+      continue;
+    }
+    if(b.projectileType==='laser'&&b.beamLength!==undefined){
+      const beamDt=b.owner==='player'?realDt:worldDt;
+      b.remainingTime-=beamDt;b.beamProgress=Math.min(1,b.beamProgress+beamDt/LASER_BEAM_FILL_DURATION);
       const endX=b.x+b.vx*b.beamLength*b.beamProgress,endY=b.y+b.vy*b.beamLength*b.beamProgress;
-      if(segmentDistance(p.x,p.y,b.x,b.y,endX,endY)<22)hurtPlayer(s,b.damage);
+      if(b.owner==='cop'){
+        if(segmentDistance(p.x,p.y,b.x,b.y,endX,endY)<22)hurtPlayer(s,b.damage);
+      }else{
+        for(const target of [...s.enemies]){
+          if(target.intangible||b.hitTargets.has(target))continue;
+          if(segmentDistance(target.x,target.y,b.x,b.y,endX,endY)<26){b.hitTargets.add(target);hitEnemy(s,target,b.damage)}
+        }
+      }
       if(b.remainingTime<=0)s.shots.splice(i,1);
       continue;
     }
@@ -659,8 +741,8 @@ export function stepGame(s,input,dt){
 export function startGame(s){
   const w=s.world;
   s.active=true;s.paused=false;s.over=false;s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
-  s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.particles.length=0;s.boost=0;
-  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,candy:0,focus:0,focusReserve:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
+  s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;
+  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,focusReserve:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
     ammo:[0,0,0,0,0,0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
   const halfW=s.viewport.width/2+40,halfH=s.viewport.height/2+40;
   const visible=w.houses.filter(house=>{
@@ -669,10 +751,35 @@ export function startGame(s){
   });
   const blocks=new Map();
   for(const house of visible){const key=house.blockX+':'+house.blockY;if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(house)}
-  for(const houses of blocks.values())for(let i=0;i<3;i++){
-    const house=houses[i%houses.length];s.enemies.push(makeKid(s.player,w,0,0,house));
+  const initialKidCount=blocks.size?blocks.size*3:8,candidateBlocks=new Map();
+  for(const house of w.houses){
+    const exit=houseExit(house),houseDistance=distance({x:exit.homeX,y:exit.homeY},s.player);
+    if(houseDistance<=90||houseDistance>=1000||blocked(exit.x,exit.y,10,w))continue;
+    const key=house.blockX+':'+house.blockY;
+    if(!candidateBlocks.has(key))candidateBlocks.set(key,[]);
+    candidateBlocks.get(key).push(house);
   }
-  if(s.enemies.length===0)for(let i=0;i<8;i++)s.enemies.push(makeKid(s.player,w,70,420));
-  for(let row=0;row<CITY_PATROL_ROWS;row++)for(let column=0;column<CITY_PATROL_COLUMNS;column++)spawnCityPatrol(s,column,row);
+  const candidateGroups=[...candidateBlocks.values()];
+  for(let i=candidateGroups.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [candidateGroups[i],candidateGroups[j]]=[candidateGroups[j],candidateGroups[i]];
+  }
+  const groupSizes=[];let remainingKids=initialKidCount;
+  while(remainingKids>0){
+    const size=remainingKids<=3?remainingKids:remainingKids===4?2:Math.random()<.5?2:3;
+    groupSizes.push(size);remainingKids-=size;
+  }
+  for(let groupIndex=0;groupIndex<groupSizes.length;groupIndex++){
+    const size=groupSizes[groupIndex],houses=candidateGroups.length?candidateGroups[groupIndex%candidateGroups.length]:null;
+    const house=houses?.[Math.floor(Math.random()*houses.length)]||null,rotation=Math.random()*Math.PI*2;
+    for(let i=0;i<size;i++){
+      const angle=rotation+i*Math.PI*2/size,offset={x:Math.cos(angle)*14,y:Math.sin(angle)*14};
+      s.enemies.push(house?makeKid(s.player,w,0,0,house,offset):makeKid(s.player,w,90,1000));
+    }
+  }
+  const patrolSectors=Array.from({length:CITY_PATROL_TARGET},(_,index)=>index);
+  for(let i=patrolSectors.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[patrolSectors[i],patrolSectors[j]]=[patrolSectors[j],patrolSectors[i]]}
+  for(const sector of patrolSectors.slice(0,CITY_PATROL_TARGET-4))
+    spawnCityPatrol(s,sector%CITY_PATROL_COLUMNS,Math.floor(sector/CITY_PATROL_COLUMNS));
 }
 export {WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX};

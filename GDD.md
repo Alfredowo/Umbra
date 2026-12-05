@@ -65,7 +65,7 @@ La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El 
 - Los edificios miden **132 × 120** o **132 × 112 unidades**. Los árboles usan radio **25** o **23/24** según su ubicación; los autos miden **48 × 25**.
 - Los límites transitables se calculan con `streetEnd(size) = max(size, floor((size - 1) / 520) * 520 + 132)`. En la configuración actual dan **4,292 × 3,252 unidades**.
 - Las colisiones consideran edificios y autos; los árboles son decorativos y no bloquean el movimiento. El personaje usa radio **13 unidades**; los límites laterales efectivos del protagonista usan márgenes **9 × 13**.
-- Al iniciar, se puebla cada cuadra visible con tres niños, usando casas transitables. Una casa cuenta como visible si su salida queda dentro de la mitad del viewport más **40 unidades** en cada eje. Si no hay casas visibles válidas, se usa un grupo de respaldo de ocho niños.
+- Al iniciar, se generan tres niños por cada cuadra con casas transitables visibles. Una casa cuenta como visible si su salida queda dentro de la mitad del viewport más **40 unidades** en cada eje. Los niños salen en grupos aleatorios de **2 o 3** alrededor de una casa por grupo, con una separación radial de **14 unidades**; se priorizan casas transitables entre **90 y 1,000 unidades** del jugador y cuadras distintas. Si no hay cuadras visibles válidas, se genera un grupo de respaldo de ocho niños.
 - La policía aparece fuera del rectángulo visible: a **100 unidades** más allá de uno de los cuatro lados, con la otra coordenada aleatoria dentro del ancho o alto visible. El algoritmo intenta hasta **100** posiciones válidas y evita edificios y autos. La policía se desplaza hacia el jugador. La alerta comienza con el primer golpe o a los **25 s** de partida.
 - Para ubicar salidas de nuevos niños, se prefieren casas entre **150 y 720 unidades** del jugador; si no hay candidatas válidas, se elige entre las casas del mapa.
 
@@ -85,8 +85,8 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 ### Energía
 
 - Energía inicial y máxima: **100**.
-- La energía no se regenera en el mismo paso en que se gasta; comienza a recuperarse en el siguiente paso de simulación, sin espera adicional. Regenera **18 unidades por segundo**, limitada a 100, o **36** durante el subidón.
-- Fórmula de regeneración: `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **18** en estado normal y **36** durante el subidón.
+- La energía no se regenera en el mismo paso en que se gasta. Tras gastar energía, espera **0.20 s** si conserva energía; al llegar a **0**, la pausa es de **0.80 s**. Después regenera **15 unidades por segundo**, limitada a 100, o **36** durante el subidón.
+- Fórmula de regeneración: tras la pausa de **0.20 s** (o **0.80 s** si se vació), `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **15** en estado normal y **36** durante el subidón. Recuperar de cero a 100 tarda aproximadamente **6.67 s** en estado normal, más la pausa tras el último gasto.
 - Usar un dulce activa el subidón y restaura la energía al máximo (**100**).
 - Los disparos consumen munición, no energía. Un arma de disparo sin munición usa el golpe de puños, que sí cuesta energía.
 
@@ -94,8 +94,9 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 
 - El dulce se añade al inventario al tocarlo; se activa manualmente con E.
 - Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo. El HUD lo llama **Subidón**.
-- Usar un dulce restaura la energía a **100** y activa el subidón durante **14 s**. Mientras dura, la regeneración sube de **18** a **36 unidades/s**.
-- Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal: dash **18.4**, puños **6.4** y navaja **8.8**. Así se conserva un gasto visible de energía.
+- Usar un dulce restaura la energía a **100** y activa el subidón durante **14 s**. Mientras dura, la regeneración sube de **15** a **36 unidades/s**.
+- El dash cuesta hasta **23** unidades en modo normal y **18.4** durante el subidón. Si queda energía positiva pero menos que el costo, el dash se permite y consume lo disponible hasta dejar la barra en **0**; con energía en cero no se puede usar. Los puños cuestan **8** normalmente (**6.4** con subidón) y la navaja **11** (**8.8** con subidón).
+- Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
 - Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
 - El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
 - La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento.
@@ -120,12 +121,12 @@ El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro de
 | Pistola | Disparo | 2 | 340 | 0.52 s | Sin coste al disparar |
 | Escopeta | Disparo disperso, 5 perdigones | 1 por perdigón | 195 | 0.90 s | Sin coste al disparar |
 | Bazuca | Explosivo en área | 9 | 520 | 1.05 s | Sin coste al disparar |
-| Granadas | Explosivo arrojadizo de un uso | 8 | 300 | 0.75 s | Sin coste al lanzar |
+| Granadas | Explosivo arrojadizo de un uso (radio 112) | 8 | 300 | 0.75 s | Sin coste al lanzar |
 | Ametralladora | Disparo rápido | 2 | 420 | 0.105 s | Sin coste al disparar |
-| Rayo láser | Proyectil láser | 12 | 900 | 1.10 s | Sin coste al disparar |
-| Lanzallamas | Nube cónica continua de fuego | 1 por pulso | 130 | 0.105 s | Sin coste al disparar |
+| Rayo láser | Rayo sostenido hasta el borde mientras se mantiene el clic | 12 | Borde del mapa | 1 carga cada 0.90 s | Sin coste al disparar |
+| Lanzallamas | Nube cónica continua mientras se mantiene el clic | 1 por impacto | 130 | 1 unidad cada 0.105 s | Sin coste al disparar |
 
-Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas, ametralladora y rayo láser tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico, y la bazuca y las granadas explotan en área. El lanzallamas emite una nube cónica de corto alcance, estrecha junto a la boquilla y más ancha en el extremo; su frente avanza durante **0.28 s**, permanece en su largo máximo y se desvanece al terminar la ráfaga. Daña a los enemigos cuando el fuego los alcanza. Mantener el ataque repite las ráfagas cada **0.105 s**, como con la ametralladora. El exotraje usa la misma nube contra el jugador. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s. Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
+Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas y ametralladora usan proyectiles; la escopeta lanza cinco perdigones en abanico. La bazuca explota en un radio de **58** y las granadas en un radio de **112**. Mientras se mantiene el clic, el láser del jugador extiende un rayo hasta el borde del mapa durante **0.35 s** y lo conserva hasta soltar el botón o agotar las **5 cargas**. Consume una carga al activarse y otra cada **0.90 s**; golpea a cada enemigo que cruza una vez cada 0.90 s. El lanzallamas mantiene una sola nube de fuego mientras se sostiene el clic; crece durante **0.28 s**, sigue al jugador y a su mira, y conserva su alcance hasta soltar el botón. El extremo ancho de la nube es redondeado. Consume una unidad de combustible cada **0.105 s** (las **60 unidades** duran hasta **6.3 s**). El fuego desaparece al soltar el botón o quedarse sin combustible. El exotraje lanza nubes de **0.78 s** que siguen su movimiento y espera **1.25–1.35 s** antes de la siguiente. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s. Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
 
 El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas**, una ametralladora **30 balas** y un lanzallamas **60 unidades de combustible**. Cada soldado exotraje suelta un lanzallamas; cada robot gigante derrotado suelta siempre un rayo láser con **5 disparos**. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–9** las seleccionan directamente.
 
@@ -146,7 +147,7 @@ Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a me
 
 ### Alerta y refuerzos policiales
 
-- Al iniciar la partida hay **24 patrullas**, distribuidas por una cuadrícula de **6 × 4 sectores** en toda la ciudad. El objetivo sube a **2 patrullas por sector** desde 50,000 puntos, **3** desde 100,000 y **4** desde 150,000 (96 en toda la ciudad). Si falta cobertura, se repone primero el sector menos poblado; el intervalo baja con el puntaje hasta **0.5 s**.
+- Al iniciar la partida aparecen **20 patrullas** en sectores elegidos al azar de una cuadrícula de **6 × 4 sectores**; el sistema completa gradualmente la cobertura inicial hasta **24**. El objetivo sube a **2 patrullas por sector** desde 50,000 puntos, **3** desde 100,000 y **4** desde 150,000 (96 en toda la ciudad). Si falta cobertura, se repone primero el sector menos poblado; el intervalo baja con el puntaje hasta **0.5 s**.
 - Las patrullas recorren puntos transitables dentro de su sector para mantener cobertura en toda la ciudad. Antes de la alerta no atacan al jugador; con alerta, mantienen su ruta si el jugador está a más de **520 unidades** y se suman a la persecución al acercarse.
 - La alerta se activa al conectar el primer golpe contra un enemigo. Si el jugador no inicia el combate, la policía no activa la persecución automáticamente.
 - Al activarse la alerta por el primer ataque del jugador, aparece una primera oleada y comienza un temporizador de **3.5 s**.
@@ -166,7 +167,7 @@ Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a me
 | Camioneta | 2,000 | 11 | 108 | 2,200 | 0.32 s | 370 | 1 | 1 |
 | Tanque | 3,200 | 18 | 82 | 4,200 | 1.65 s | 370 | 2 en área | 2 |
 | Helicóptero | 4,500 | 16 | 96 | 7,000 | 0.24 s más 0.72 s de aviso | 410 | 1 | 1 |
-| Soldado exotraje | 7,000 | 22 | 74 | 9,000 | 0.24–0.34 s | — | 1 por pulso de llama | 2 |
+| Soldado exotraje | 7,000 | 22 | 74 | 9,000 | 1.25–1.35 s | — | 1 por nube de llama | 2 |
 | Robot | 11,000 | 34 | 62 | 14,000 | 2.10 s más 0.90 s de aviso | 780 | 2 | 2 |
 | OVNI | 18,000 | 30 | 250 en ráfagas | 20,000 | 5 s; onda expansiva | — | 2 al jugador | — |
 | Espectro | 30,000 | Intangible | 34 | 0 | Contacto cada 1.10 s | — | — | 1 |
@@ -176,6 +177,8 @@ Los tiempos de disparo de la tabla son base por rango; cada disparo añade un al
 La velocidad base de desplazamiento y la de los proyectiles permanecen fijas por rango. El movimiento y la frecuencia de disparo de los policías pueden aumentar hasta **25%**; la velocidad de sus proyectiles puede aumentar hasta `sqrt(1.25)` (aproximadamente **12%**), según el factor de dificultad anterior. Los tres aumentos tienen límite. El aumento principal de dificultad viene de la cantidad de enemigos que aparecen. Los enemigos terrestres no se superponen entre sí; los aéreos mantienen separación entre sí y pueden cruzarse con unidades terrestres. El helicóptero ignora edificios y vehículos, avisa su disparo con una marca en el suelo y debe atacarse a distancia. Los policías usan el arma que pueden soltar: policía y sargento llevan pistola; soldado y patrulla, escopeta; camioneta y helicóptero, ametralladora; soldado exotraje, lanzallamas; tanque, bazuca. Los soldados exotraje aparecen desde **7,000 puntos**; el robot gigante se desbloquea desde **11,000** y apunta un rayo láser durante **0.90 s** antes de disparar. Desde **18,000 puntos**, después de aparecer un robot, se desbloquean los ovnis: hacen ráfagas rápidas con frenadas bruscas y su único ataque es una onda expansiva. Solo puede haber un OVNI activo a la vez. La onda se expande por el mapa hasta alcanzar sus bordes, empuja a otros enemigos y daña y empuja al jugador; el dash permite esquivarla. Desde **30,000 puntos**, después de aparecer un ovni, se desbloquean los espectros: aparecen dentro del campo de visión y emergen del suelo; son lentos, intangibles e indestructibles, y persiguen y dañan por contacto, sin atacar a distancia. La selección ponderada conserva rangos anteriores tras desbloquear otros.
 
 Las unidades más fuertes aparecen con menor frecuencia. Los pesos de selección aleatoria son: Policía **2.4**, Sargento **2.0**, Soldado **1.7**, Patrulla **1.4**, Camioneta **1.2**, Tanque **1.0**, Helicóptero **0.8**, Soldado exotraje **0.6**, Robot **0.4** y Espectro **0.2**. El primer helicóptero se garantiza al superar **4,500 puntos**; después pueden aparecer más por selección ponderada. El primer robot se garantiza desde **11,000 puntos** tras aparecer un helicóptero; los siguientes entran al sorteo mientras las apariciones acumuladas de helicópteros superen a las de robots, por lo que nunca aparecen más robots que helicópteros. El primer OVNI se garantiza desde **18,000 puntos** después de aparecer un robot; cuando lo destruyen, se programa otro **25 s** después, si ya se alcanzó el puntaje mínimo. Solo puede haber uno activo. El primer espectro aparece desde **30,000 puntos** después de aparecer un OVNI. Ninguno de estos dos tipos suelta armas para el jugador.
+
+La llama del soldado exotraje ajusta su dirección a un máximo de **2.1 rad/s** (aproximadamente **120° por segundo**), para que no siga al jugador de forma instantánea.
 
 ### Puntaje y drops policiales
 
