@@ -46,6 +46,7 @@ La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, c
 | Moverse | W, A, S, D; diagonales combinando teclas |
 | Apuntar | Posición del mouse |
 | Atacar / disparar | Mantener clic izquierdo; apunta en la dirección del mouse |
+| Ultra Instinto | Mantener clic derecho cuando haya carga |
 | Dash | Espacio; usa la última dirección de movimiento |
 | Consumir dulce | E |
 | Cambiar arma | Rueda del mouse o teclas 1–7 |
@@ -83,28 +84,36 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 ### Energía
 
 - Energía inicial y máxima: **100**.
-- Después de gastar energía, espera **0.55 s**; luego regenera **12 unidades por segundo**, limitada a 100.
-- Fórmula de regeneración cuando terminó la espera: `E_nueva = min(100, E_actual + 12 × Δt)`.
-- Usar un dulce añade **55** de energía, limitada también a 100, y deja **0.2 s** antes de la regeneración automática.
+- Después de gastar energía, la regeneración empieza en el siguiente paso de simulación, sin tiempo de espera: **18 unidades por segundo**, limitada a 100. Durante el subidón del dulce regenera **36 unidades por segundo**.
+- Fórmula de regeneración: `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **18** en estado normal y **36** durante el subidón.
+- Usar un dulce añade **55** de energía, limitada también a 100, y la regeneración continúa inmediatamente.
 - Los disparos consumen munición, no energía. Un arma de disparo sin munición usa el golpe de puños, que sí cuesta energía.
 
-### Dulces e Instinto
+### Dulces y Subidón
 
 - El dulce se añade al inventario al tocarlo; se activa manualmente con E.
-- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo.
-- Velocidad normal: **243 unidades/s**. Dash normal: **690 unidades/s**. Durante Instinto ambos se multiplican por **1.25**: **303.75** y **862.5 unidades/s**, respectivamente.
+- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo. El HUD lo llama **Subidón**.
+- Usar un dulce añade **55** de energía y activa el subidón; mientras dura, la regeneración sube de **18** a **36 unidades/s**.
+- Velocidad normal: **243 unidades/s**. Dash normal: **690 unidades/s**. Durante el subidón ambos se multiplican por **1.25**: **303.75** y **862.5 unidades/s**, respectivamente.
 - El coste de energía de las acciones que gastan energía se multiplica por **0.38** durante el efecto (reducción del **62%**). Puños cuestan `8 × 0.38 = 3.04`, navaja `11 × 0.38 = 4.18` y dash `23 × 0.38 = 8.74` unidades.
 - El enfriamiento de ataque se multiplica por **0.62** (38% menos espera; equivale a aproximadamente **1.61×** la cadencia si se mantiene el ataque).
-- El indicador muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
+- El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
 - La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento.
+
+### Ultra Instinto
+
+- Se carga al recoger dulces especiales; cada uno aporta **45** puntos a una barra de **100**. Mantener clic derecho activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
+- El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
+- Mientras está activo, la mira selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. El jugador sigue atacando manualmente con clic izquierdo.
+- Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla.
 
 ## Ataque y armas
 
 El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro del alcance y delante del personaje. La comprobación direccional actual es `(dirección al objetivo · dirección de mirada) > -0.05`, es decir, permite un arco frontal ligeramente mayor que 180°.
 
-`rate` es el tiempo base entre ataques, en segundos. Con Instinto, el tiempo es `rate × 0.62`.
+`rate` es el tiempo base entre ataques, en segundos. Con el subidón, el tiempo es `rate × 0.62`.
 
-| Arma | Tipo | Daño | Alcance | Enfriamiento base | Con Instinto | Energía |
+| Arma | Tipo | Daño | Alcance | Enfriamiento base | Con subidón | Energía |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Puños | Cuerpo a cuerpo | 1 | 43 | 0.34 s | 0.2108 s | 8 (3.04) |
 | Navaja | Cuerpo a cuerpo | 2 | 65 | 0.38 s | 0.2356 s | 11 (4.18) |
@@ -114,7 +123,7 @@ El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro de
 | Granadas | Explosivo arrojadizo de un uso | 8 | 300 | 0.75 s | 0.465 s | Sin coste al lanzar |
 | Ametralladora | Disparo rápido | 1 | 420 | 0.105 s | 0.065 s | Sin coste al disparar |
 
-Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas y ametralladora tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico; la bazuca y las granadas explotan en área. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s (o 0.2108 s durante Instinto). Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
+Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas y ametralladora tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico; la bazuca y las granadas explotan en área. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s (o 0.2108 s durante el subidón). Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
 
 El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas** y una ametralladora **30 balas**. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–7** las seleccionan directamente.
 
@@ -128,18 +137,23 @@ Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a me
 - Permanecen en la calle un tiempo aleatorio de **36–56 s** y después regresan a su casa a **1.35×** su velocidad (**45.9 unidades/s**). Al activarse la alerta, huyen del jugador.
 - El punto de salida se calcula como el centro horizontal de la casa (`casa.x + ancho/2`) y **12 unidades** más abajo de `casa.y + alto + 17`. Desaparecen al regresar a menos de **16 unidades** de ese punto de retorno. La aparición gradual dura **0.55 s**.
 - Puntaje por derrota: **100**.
-- Drops independientes: dulce **80%**; navaja **14%**. No sueltan armas de fuego, munición ni curaciones.
+- Drops independientes: dulce **80%**; si cae, es dulce especial de Ultra Instinto **15%** de las veces; navaja **14%**. No sueltan armas de fuego, munición ni curaciones.
 - El sistema intenta mantener una población objetivo `max(2, 7 - floor(kills / 3))`, donde `kills` cuenta niños y policías. Si está bajo el objetivo, cada paso intenta crear un niño con probabilidad `0.65 × Δt`.
 - La probabilidad por paso equivale a una tasa esperada de **0.65 intentos/s** mientras falten niños para alcanzar el objetivo (tiempo medio aproximado entre intentos exitosos: `1 / 0.65 = 1.54 s`). El objetivo baja en una unidad por cada tres bajas totales hasta llegar a dos.
 - La población de niños sigue reponiéndose hasta alcanzar su objetivo mientras sobreviva el jugador.
 
 ### Alerta y refuerzos policiales
 
+- Al iniciar la partida hay **24 patrullas**, distribuidas por una cuadrícula de **6 × 4 sectores** en toda la ciudad. Si una patrulla cae, el sector con menos cobertura vuelve a recibir una unidad cada **2.5 s** hasta recuperar el objetivo.
+- Las patrullas recorren puntos transitables a **300–660 unidades** de distancia. Antes de la alerta no atacan al jugador; con alerta, mantienen su ruta si el jugador está a más de **520 unidades** y se suman a la persecución al acercarse.
 - La alerta se activa al conectar el primer golpe contra un enemigo. Si el jugador evita combatir, la policía investiga la zona al cumplirse **25 s** de partida.
-- En ese momento aparece una unidad policial fuera de cámara y comienza un temporizador de **3.5 s**.
-- El intervalo base de refuerzos es `max(0.75, 8 / (1 + log1p(elapsed / 60) × 0.5 + score / 18,000 + stallTime / 30))`. El ritmo aumenta con el tiempo, el puntaje y el tiempo que el jugador permanece quieto.
-- El límite de policías activos crece sin un máximo fijo: `6 + floor(sqrt((elapsed + score / 220 + stallTime × 2) / 30))`.
+- En ese momento aparece una primera oleada y comienza un temporizador de **3.5 s**.
+- El intervalo base de refuerzos es `max(1.2, 6 / (1 + log1p(elapsed / 45) × 0.65 + score / 9,000 + stallTime / 24))`. El ritmo aumenta con el tiempo, el puntaje y el tiempo que el jugador permanece quieto.
+- Cada oleada regular intenta traer `min(4, 1 + floor(elapsed / 180) + floor(score / 4,500))` policías, respetando el límite de unidades activas. La primera oleada usa ese mismo tamaño.
+- El límite de policías que persiguen al jugador crece sin un máximo fijo: `6 + floor(sqrt((elapsed + score / 220 + stallTime × 2) / 30))`. Las patrullas distribuidas por la ciudad tienen un objetivo y reposición independientes.
 - Si el jugador permanece quieto **6 s** durante la alerta, recibe un aviso y, tras **3 s**, llegan refuerzos desde cerca del borde visible. Se repiten a intervalos que bajan hasta **7 s** mientras siga quieto. Moverse o acertar ataques reinicia esta presión local.
+- Los refuerzos aparecen a **24 unidades** del borde visible, priorizando el frente de movimiento del jugador (**55%**) y sus dos flancos (**20% cada uno**); el lado opuesto tiene **5%**. Si no hay dirección de movimiento, el lado es aleatorio. El punto se elige con separación de los actores existentes para reducir apariciones amontonadas.
+- El HUD muestra la cantidad actual de policías activos. Los niños no se incluyen en ese contador.
 - El rango disponible depende del puntaje actual. Entre los rangos habilitados, la selección es aleatoria ponderada; los pesos son Policía **1.0**, Sargento **1.2**, Soldado **1.4**, Patrulla **1.6**, Camioneta **1.8**, Tanque **2.0**, Helicóptero **1.1** y Robot **0.8**.
 
 | Unidad | Puntaje mínimo para aparecer | Vida | Velocidad | Puntos al derrotarla | Intervalo de disparo | Velocidad del proyectil | Daño del proyectil | Daño de contacto |
@@ -161,8 +175,11 @@ La velocidad y la cadencia de ataque de la policía escalan continuamente con el
 
 - Puntaje total: `score_nuevo = score_actual + recompensa_del_enemigo`.
 - Al derrotar un policía, las probabilidades independientes crecen con el rango: arma `min(52%, 28% + 3.5% × rango)`, munición `min(72%, 32% + 5.5% × rango)` y botiquín `min(48%, 18% + 4% × rango)`. Si cae un arma, corresponde al arma que usaba esa unidad.
+- También puede caer un chaleco con probabilidad `min(30%, 10% + 2.5% × rango)`. Al recogerlo, el jugador obtiene **3 cargas**; cada impacto consume una carga y reduce en **1 punto** el daño recibido. Si el daño queda en cero, el impacto activa la misma invulnerabilidad temporal de **1.1 s**.
+- Los vehículos pueden soltar granadas con probabilidad `min(50%, 18% + 4% × rango)`. Recogerlas desbloquea el arma si aún no se posee y añade **2 cargas**.
+- Cada vehículo suelta al menos un dulce; puede ser especial de Ultra Instinto con probabilidad `min(30%, 15% + 2.5% × rango)`. Los rangos de vehículo **4 o superior** pueden soltar un segundo dulce con **40%** de probabilidad.
 - La munición que cae corresponde aleatoriamente a una de las armas de disparo que ya posee el jugador. Si aún no posee ninguna, se elige pistola **75%** o escopeta **25%**.
-- Cada drop de munición da **8 balas** para pistola, **5 cartuchos** para escopeta, **2 cohetes**, **2 granadas** o **30 balas** para ametralladora. Los vehículos terrestres sueltan al menos un dulce; los demás rangos tienen una probabilidad creciente según su nivel.
+- Cada drop de munición da **8 balas** para pistola, **5 cartuchos** para escopeta, **2 cohetes**, **2 granadas** o **30 balas** para ametralladora. Los policías que no son vehículos pueden soltar un dulce con una probabilidad creciente según su rango.
 - Los drops duran **30 s** y se recogen automáticamente a menos de **27 unidades** del jugador. Las probabilidades de drops policiales son independientes: pueden aparecer más de un tipo en una baja.
 
 ## Música y sonido

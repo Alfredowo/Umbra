@@ -12,7 +12,8 @@
     <canvas id="world" aria-label="Juego de Halloween en vista superior"></canvas>
     <div id="aim-cursor" class="aim-cursor" aria-hidden="true"></div>
     <div class="shade"></div>
-    <div class="instinct-glow" id="instinct-glow" aria-hidden="true" hidden></div>
+    <div class="sugar-glow" id="sugar-glow" aria-hidden="true" hidden></div>
+    <div class="ultra-glow" id="ultra-glow" aria-hidden="true" hidden></div>
     <header class="hud">
       <section class="vitals">
         <div class="eyebrow">ESTADO</div>
@@ -30,23 +31,33 @@
         <div class="item-row"><span>MUNICIÓN</span><b id="ammo-count">—</b></div>
         <div class="item-row"><span>DULCES</span><b id="candy-count">0</b></div>
         <div class="item-row"><span>CURACIONES</span><b id="heal-count">0</b></div>
+        <div class="item-row"><span>CHALECO</span><b id="armor-count">0/3</b></div>
       </section>
       <section class="score-box">
         <div class="eyebrow">PUNTOS</div>
         <strong id="score-value">0</strong>
         <div class="score-caption">SUPERVIVENCIA</div>
+        <div class="enemy-count"><span>ENEMIGOS</span><strong id="enemy-count">0</strong></div>
       </section>
       <div class="clock" id="clock">23:47 <span>31 OCT</span></div>
     </header>
     <div class="alert" id="alert" hidden><i></i><span>ALERTA POLICIAL</span></div>
-    <div class="boost-indicator" id="boost-indicator" hidden>
-      <span>INSTINTO</span>
-      <div class="boost-track"><i id="boost-fill"></i></div>
+    <div class="power-indicators">
+      <div class="boost-indicator" id="boost-indicator" hidden>
+        <span>SUBIDÓN</span>
+        <div class="boost-track"><i id="boost-fill"></i></div>
+      </div>
+      <div id="focus-meter" class="focus-meter" hidden>
+        <div class="focus-label"><span>ULTRA INSTINTO</span><span id="focus-value">0%</span></div>
+        <div id="focus-track" class="focus-track" role="progressbar" aria-label="Carga de Ultra Instinto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="focus-fill"></i></div>
+        <div id="focus-mode" class="focus-mode">RECOGE DULCE ESPECIAL</div>
+      </div>
     </div>
     <div class="toast" id="toast" aria-live="polite"></div>
     <footer class="controls">
       <span><b>W A S D</b> MOVER</span>
       <span><b>CLIC IZQ.</b> ATACAR Y APUNTAR</span>
+      <span><b>CLIC DER.</b> ULTRA INSTINTO</span>
       <span><b>ESPACIO</b> DASH</span>
       <span><b>E</b> USAR DULCE</span>
       <span><b>RUEDA / 1–7</b> CAMBIAR ARMA</span>
@@ -59,7 +70,7 @@
       <h1>UMBRAL</h1>
       <p class="story">El protagonista vive con esquizofrenia. Esta noche, los disfraces se confunden con monstruos. Cada ataque atrae a la policía y hace más difícil escapar.</p>
       <button id="start" class="start-button">COMENZAR</button>
-      <div class="start-hint">W A S D · CLIC IZQUIERDO · ESPACIO · E · Q · RUEDA / 1–7</div>
+      <div class="start-hint">W A S D · CLIC IZQ. / DER. · ESPACIO · E · Q · RUEDA / 1–7</div>
     </section>
     <section class="pause-screen" id="pause-screen" hidden>
       <p class="eyebrow">NOCHE EN PAUSA</p><h2>PAUSA</h2><p>Pulsa ESC para continuar</p>
