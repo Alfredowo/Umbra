@@ -130,8 +130,17 @@ function drawMachinegun(ctx){
   rect(ctx,8,-3,9,2,'#171c1d');rect(ctx,11,-1,5,2,'#171c1d');rect(ctx,-8,3,4,7,'#70503a');
   rect(ctx,-4,3,12,2,'#414a45');ctx.restore();
 }
+function drawLaserGun(ctx){
+  ctx.save();ctx.rotate(-.28);rounded(ctx,-14,-5,27,10,2,'#26383e');
+  rect(ctx,-10,-3,18,2,'#67d9e9');rect(ctx,9,-3,9,6,'#14272e');
+  rect(ctx,-6,5,5,7,'#46555a');rect(ctx,-11,-7,8,2,'#9aefff');ctx.restore();
+}
 
 function drawAmmo(ctx,weaponIndex){
+  if(weaponIndex===7){
+    for(let i=0;i<3;i++){const x=-8+i*8;rounded(ctx,x,-6,6,12,2,'#23454c');rect(ctx,x+1,-4,4,8,'#55d5e6');rect(ctx,x+2,-3,2,6,'#d7ffff')}
+    return;
+  }
   if(weaponIndex===4){
     for(let i=0;i<2;i++){const x=-5+i*10;rounded(ctx,x,-7,7,14,2,'#42503e');rect(ctx,x+2,-7,3,4,'#d9b36b');rect(ctx,x+2,5,3,2,'#a35d42')}
     return;
@@ -168,6 +177,7 @@ function drawDrop(ctx,d){
   else if(d.type==='bazooka')drawBazooka(ctx);
   else if(d.type==='grenade')drawGrenade(ctx);
   else if(d.type==='machinegun')drawMachinegun(ctx);
+  else if(d.type==='laser')drawLaserGun(ctx);
   else if(d.type==='ammo')drawAmmo(ctx,d.weaponIndex);
   ctx.restore();
 }
@@ -246,8 +256,15 @@ function drawProjectile(ctx,b){
   const angle=Math.atan2(b.vy,b.vx),enemy=b.owner==='cop';
   ctx.save();ctx.translate(b.x,b.y);ctx.rotate(angle);
   if(b.projectileType==='laser'){
-    ctx.shadowColor='#fb5477';ctx.shadowBlur=14;ctx.strokeStyle='#ff7184';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-78,0);ctx.lineTo(5,0);ctx.stroke();
-    ctx.strokeStyle='#fff0cd';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-78,0);ctx.lineTo(5,0);ctx.stroke();
+    const beamColor=enemy?'#ff7184':'#72eaff';
+    if(enemy&&b.beamLength!==undefined){
+      const length=b.beamLength*(b.beamProgress??1),fade=b.remainingTime<.14?Math.max(0,b.remainingTime/.14):1;
+      ctx.globalAlpha=fade;ctx.shadowColor=beamColor;ctx.shadowBlur=16;ctx.strokeStyle=beamColor;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
+      ctx.shadowBlur=5;ctx.strokeStyle='#fff0cd';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
+    }else{
+      ctx.shadowColor=beamColor;ctx.shadowBlur=14;ctx.strokeStyle=beamColor;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-78,0);ctx.lineTo(5,0);ctx.stroke();
+      ctx.strokeStyle='#fff0cd';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-78,0);ctx.lineTo(5,0);ctx.stroke();
+    }
   }else if(b.projectileType==='rocket'||b.projectileType==='enemyRocket'){
     ctx.shadowColor=enemy?'#ff654e':'#f0bc62';ctx.shadowBlur=9;ctx.strokeStyle=enemy?'#f2785d':'#f2ca75';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-19,0);ctx.lineTo(3,0);ctx.stroke();
     ctx.fillStyle=enemy?'#ffd08b':'#f4ead0';ctx.beginPath();ctx.moveTo(8,0);ctx.lineTo(-2,-4);ctx.lineTo(-2,4);ctx.closePath();ctx.fill();

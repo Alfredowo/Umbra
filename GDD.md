@@ -46,10 +46,11 @@ La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, c
 | Moverse | W, A, S, D; diagonales combinando teclas |
 | Apuntar | Posición del mouse |
 | Atacar / disparar | Mantener clic izquierdo; apunta en la dirección del mouse |
+| Autoapuntar | Mantener Shift; sigue disponible sin carga de Ultra Instinto |
 | Ultra Instinto | Mantener clic derecho cuando haya carga |
 | Dash | Espacio; usa la última dirección de movimiento |
 | Consumir dulce | E |
-| Cambiar arma | Rueda del mouse o teclas 1–7 |
+| Cambiar arma | Rueda del mouse o teclas 1–8 |
 | Curarse | Q |
 | Pausar | Escape |
 
@@ -84,19 +85,18 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 ### Energía
 
 - Energía inicial y máxima: **100**.
-- Después de gastar energía, la regeneración empieza en el siguiente paso de simulación, sin tiempo de espera: **18 unidades por segundo**, limitada a 100. Durante el subidón del dulce regenera **36 unidades por segundo**.
+- La energía no se regenera en el mismo paso en que se gasta; comienza a recuperarse en el siguiente paso de simulación, sin espera adicional. Regenera **18 unidades por segundo**, limitada a 100, o **36** durante el subidón.
 - Fórmula de regeneración: `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **18** en estado normal y **36** durante el subidón.
-- Usar un dulce añade **55** de energía, limitada también a 100, y la regeneración continúa inmediatamente.
+- Usar un dulce activa el subidón y restaura la energía al máximo (**100**).
 - Los disparos consumen munición, no energía. Un arma de disparo sin munición usa el golpe de puños, que sí cuesta energía.
 
 ### Dulces y Subidón
 
 - El dulce se añade al inventario al tocarlo; se activa manualmente con E.
 - Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo. El HUD lo llama **Subidón**.
-- Usar un dulce añade **55** de energía y activa el subidón; mientras dura, la regeneración sube de **18** a **36 unidades/s**.
-- Velocidad normal: **243 unidades/s**. Dash normal: **690 unidades/s**. Durante el subidón ambos se multiplican por **1.25**: **303.75** y **862.5 unidades/s**, respectivamente.
-- El coste de energía de las acciones que gastan energía se multiplica por **0.38** durante el efecto (reducción del **62%**). Puños cuestan `8 × 0.38 = 3.04`, navaja `11 × 0.38 = 4.18` y dash `23 × 0.38 = 8.74` unidades.
-- El enfriamiento de ataque se multiplica por **0.62** (38% menos espera; equivale a aproximadamente **1.61×** la cadencia si se mantiene el ataque).
+- Usar un dulce restaura la energía a **100** y activa el subidón durante **14 s**. Mientras dura, la regeneración sube de **18** a **36 unidades/s**.
+- Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal: dash **18.4**, puños **6.4** y navaja **8.8**. Así se conserva un gasto visible de energía.
+- Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
 - El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
 - La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento.
 
@@ -104,30 +104,31 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 
 - Se carga al recoger dulces especiales; cada uno aporta **45** puntos a una barra de **100**. Mantener clic derecho activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
 - El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
-- Mientras está activo, la mira selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. El jugador sigue atacando manualmente con clic izquierdo.
+- El autoapuntado es independiente de este efecto y se activa al mantener **Shift**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
 - Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla.
 
 ## Ataque y armas
 
 El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro del alcance y delante del personaje. La comprobación direccional actual es `(dirección al objetivo · dirección de mirada) > -0.05`, es decir, permite un arco frontal ligeramente mayor que 180°.
 
-`rate` es el tiempo base entre ataques, en segundos. Con el subidón, el tiempo es `rate × 0.62`.
+`rate` es el tiempo entre ataques, en segundos. Se mantiene igual durante el subidón.
 
-| Arma | Tipo | Daño | Alcance | Enfriamiento base | Con subidón | Energía |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Puños | Cuerpo a cuerpo | 1 | 43 | 0.34 s | 0.2108 s | 8 (3.04) |
-| Navaja | Cuerpo a cuerpo | 2 | 65 | 0.38 s | 0.2356 s | 11 (4.18) |
-| Pistola | Disparo | 2 | 340 | 0.52 s | 0.3224 s | Sin coste al disparar |
-| Escopeta | Disparo disperso, 5 perdigones | 1 por perdigón | 195 | 0.90 s | 0.558 s | Sin coste al disparar |
-| Bazuca | Explosivo en área | 9 | 520 | 1.05 s | 0.651 s | Sin coste al disparar |
-| Granadas | Explosivo arrojadizo de un uso | 8 | 300 | 0.75 s | 0.465 s | Sin coste al lanzar |
-| Ametralladora | Disparo rápido | 1 | 420 | 0.105 s | 0.065 s | Sin coste al disparar |
+| Arma | Tipo | Daño | Alcance | Enfriamiento | Energía |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Puños | Cuerpo a cuerpo | 1 | 43 | 0.34 s | 8 |
+| Navaja | Cuerpo a cuerpo | 2 | 65 | 0.38 s | 11 |
+| Pistola | Disparo | 2 | 340 | 0.52 s | Sin coste al disparar |
+| Escopeta | Disparo disperso, 5 perdigones | 1 por perdigón | 195 | 0.90 s | Sin coste al disparar |
+| Bazuca | Explosivo en área | 9 | 520 | 1.05 s | Sin coste al disparar |
+| Granadas | Explosivo arrojadizo de un uso | 8 | 300 | 0.75 s | Sin coste al lanzar |
+| Ametralladora | Disparo rápido | 2 | 420 | 0.105 s | Sin coste al disparar |
+| Rayo láser | Proyectil láser | 12 | 900 | 1.10 s | Sin coste al disparar |
 
-Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas y ametralladora tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico; la bazuca y las granadas explotan en área. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s (o 0.2108 s durante el subidón). Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
+Las armas de disparo requieren munición. Pistola, escopeta, bazuca, granadas, ametralladora y rayo láser tienen proyectiles con velocidad y alcance propios. La escopeta lanza cinco perdigones en abanico; la bazuca y las granadas explotan en área. Cada granada consume una carga. Al quedarse sin munición, el ataque cambia al golpe de puños: daño 1, alcance 43, coste 8 y enfriamiento de 0.34 s. Los campos de coste 17 para pistola y 24 para escopeta no se cobran al disparar.
 
-El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas** y una ametralladora **30 balas**. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–7** las seleccionan directamente.
+El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas** y una ametralladora **30 balas**. Cada robot gigante derrotado suelta siempre un rayo láser con **5 disparos**. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–8** las seleccionan directamente.
 
-Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso y alcanzan al jugador a menos de **22 unidades**. Los proyectiles se eliminan al salir de los límites transitables o al agotar su alcance.
+Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso y alcanzan al jugador a menos de **22 unidades**. Las balas policiales lentas que no sean de escopeta (velocidad base de hasta **300**) persisten hasta impactar o salir del mapa. Los perdigones de escopeta y los demás proyectiles se eliminan al salir de los límites transitables o al agotar su alcance.
 
 ## Enemigos, puntaje y dificultad
 
@@ -167,9 +168,9 @@ Los proyectiles del jugador chocan con un enemigo cuando sus centros quedan a me
 | Helicóptero | 4,500 | 16 | 96 | 7,000 | 0.24 s más 0.72 s de aviso | 410 | 1 | 1 |
 | Robot | 9,000 | 34 | 62 | 14,000 | 2.10 s más 0.90 s de aviso | 780 | 2 | 2 |
 
-Los tiempos de disparo de la tabla son base: el intervalo real añade un aleatorio de **0–0.25 s**, antes de aplicar el factor de dificultad. La primera espera de cada policía es aleatoria entre **0.4 y 1.4 s**. Las unidades estándar disparan a **52–430 unidades**; el helicóptero ataca a **160–620** y el robot prepara el láser a **70–900**. Por debajo de 52 puede haber daño de contacto, con enfriamiento de **0.85 s**. El daño recibido activa la invulnerabilidad de 1.1 s del jugador.
+Los tiempos de disparo de la tabla son base: el intervalo real añade un aleatorio de **0–0.25 s**, antes de aplicar el factor de dificultad. La primera espera de cada policía es aleatoria entre **0.4 y 1.4 s**. Las unidades estándar disparan a **52–430 unidades**; el helicóptero ataca a **160–620** y el robot prepara el láser a **70–900**. El láser del robot se extiende desde su posición hasta el borde del mapa y permanece activo brevemente; todo el tramo puede golpear al jugador. Por debajo de 52 puede haber daño de contacto, con enfriamiento de **0.85 s**. El daño recibido activa la invulnerabilidad de 1.1 s del jugador.
 
-La velocidad y la cadencia de ataque de la policía escalan continuamente con el tiempo, el puntaje y el tiempo quieto mediante `1 + log1p(elapsed / 55) × 0.55 + score / 18,000 + stallTime / 45`. Los enemigos terrestres no se superponen entre sí; los aéreos mantienen separación entre sí y pueden cruzarse con unidades terrestres. El helicóptero ignora edificios y vehículos, avisa su disparo con una marca en el suelo y debe atacarse a distancia. Los policías usan el arma que pueden soltar: policía y sargento llevan pistola; soldado y patrulla, escopeta; camioneta y helicóptero, ametralladora; tanque, bazuca. El robot gigante aparece después de desbloquear helicópteros: apunta un rayo láser durante **0.90 s** antes de disparar. La selección ponderada conserva rangos anteriores tras desbloquear otros.
+La velocidad de desplazamiento policial permanece fija según el rango. La cadencia de ataque y la velocidad de los proyectiles escalan continuamente con el tiempo, el puntaje y el tiempo quieto mediante `1 + log1p(elapsed / 55) × 0.55 + score / 18,000 + stallTime / 45`. Los enemigos terrestres no se superponen entre sí; los aéreos mantienen separación entre sí y pueden cruzarse con unidades terrestres. El helicóptero ignora edificios y vehículos, avisa su disparo con una marca en el suelo y debe atacarse a distancia. Los policías usan el arma que pueden soltar: policía y sargento llevan pistola; soldado y patrulla, escopeta; camioneta y helicóptero, ametralladora; tanque, bazuca. El robot gigante aparece después de desbloquear helicópteros: apunta un rayo láser durante **0.90 s** antes de disparar. La selección ponderada conserva rangos anteriores tras desbloquear otros.
 
 ### Puntaje y drops policiales
 

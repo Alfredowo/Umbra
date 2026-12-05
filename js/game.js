@@ -7,7 +7,8 @@ const WEAPONS=[
   {name:'Escopeta',kind:'ranged',range:195,damage:1,rate:.9,ammo:0,projectileSpeed:500,pellets:5,spread:.24},
   {name:'Bazuca',kind:'ranged',range:520,damage:9,rate:1.05,ammo:0,projectileSpeed:420,explosionRadius:58},
   {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:88,fuse:.8},
-  {name:'Ametralladora',kind:'ranged',range:420,damage:1,rate:.105,ammo:0,projectileSpeed:610}
+  {name:'Ametralladora',kind:'ranged',range:420,damage:2,rate:.105,ammo:0,projectileSpeed:610},
+  {name:'Rayo láser',kind:'ranged',range:900,damage:12,rate:1.1,ammo:0,projectileSpeed:780}
 ];
 const POLICE_RANKS=[
   {id:'officer',label:'Policía',minScore:0,hp:3,speed:58,points:250,weaponIndex:2,uniform:'#384c5d',fireRate:1.45,shotSpeed:255,shotDamage:1,contactDamage:1,weight:1},
@@ -20,6 +21,10 @@ const POLICE_RANKS=[
   {id:'mech',label:'Robot',minScore:9000,hp:34,speed:62,points:14000,weaponIndex:null,vehicleType:'mech',fireRate:2.1,shotSpeed:780,shotDamage:2,contactDamage:2,weight:.8}
 ];
 const CANDY_BOOST_DURATION=14;
+const BOOST_ENERGY_COST_MULTIPLIER=.8;
+const AUTO_AIM_SPEED_MULTIPLIER=.85;
+const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
+const MECH_LASER_FILL_DURATION=.35,MECH_LASER_DURATION=.9;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
 const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS;
@@ -33,6 +38,11 @@ function segmentDistance(px,py,x1,y1,x2,y2){
   const dx=x2-x1,dy=y2-y1,len=dx*dx+dy*dy;
   const t=len?clamp(((px-x1)*dx+(py-y1)*dy)/len,0,1):0;
   return Math.hypot(px-(x1+dx*t),py-(y1+dy*t));
+}
+function rayLengthToWorldEdge(x,y,dx,dy){
+  const horizontal=dx>0?(WALK_BOUNDS.width-x)/dx:dx<0?-x/dx:Infinity;
+  const vertical=dy>0?(WALK_BOUNDS.height-y)/dy:dy<0?-y/dy:Infinity;
+  return Math.max(0,Math.min(horizontal,vertical));
 }
 
 function choosePoliceRank(score){
@@ -58,24 +68,24 @@ function makeKid(player,world,minDistance=150,maxDistance=720,house=null){
 }
 
 export function createGame(world){
-  const state={world,active:false,paused:false,over:false,elapsed:0,worldTime:0,focusActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,stallTime:0,stallWarning:false,interceptTimer:0,patrolSpawnTimer:0,
+  const state={world,active:false,paused:false,over:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,stallTime:0,stallWarning:false,interceptTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
-    player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,candy:0,focus:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false],
-      ammo:[0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
+    player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,candy:0,focus:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false],
+      ammo:[0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
   for(let i=0;i<6;i++)state.enemies.push(makeKid(state.player,world,90,420));
   return state;
 }
 
 function tell(s,message){s.toast=message;s.toastTime=1.8}
 function spend(s,cost){
-  const paid=cost*(s.boost>0?.38:1);
+  const paid=cost*(s.boost>0?BOOST_ENERGY_COST_MULTIPLIER:1);
   if(s.player.energy<paid){tell(s,'ENERGÍA INSUFICIENTE');return false}
-  s.player.energy-=paid;return true}
+  s.player.energy-=paid;s.player.energySpentThisStep=true;return true}
 function awakenPolice(s){
   if(s.alerted)return;
   s.alerted=true;s.alertTimer=3.5;
   spawnPolice(s,false,reinforcementSize(s));
-  s.events.push('alert');tell(s,'LA POLICÍA HA SIDO ALERTADA');
+  s.events.push('alert');
 }
 function policeSpawnPoint(s,viewport,rank){
   const radius=actorRadius({kind:'cop',airborne:Boolean(rank.airborne),vehicleType:rank.vehicleType});
@@ -169,20 +179,22 @@ function spawnPolice(s,close=false,count=1){
 }
 function drop(s,type,x,y,extra={}){s.drops.push({type,x,y,...extra,bob:Math.random()*6,life:30})}
 function dropAmmo(s,x,y){
-  const owned=[2,3,4,5,6].filter(index=>s.player.owned[index]);
+  const owned=[2,3,4,5,6,7].filter(index=>s.player.owned[index]);
   const weaponIndex=owned.length?owned[Math.floor(Math.random()*owned.length)]:(Math.random()<.5?2:3);
-  const amount=[0,0,8,5,2,2,30][weaponIndex];
+  const amount=[0,0,8,5,2,2,30,LASER_WEAPON_AMMO][weaponIndex];
   drop(s,'ammo',x,y,{weaponIndex,amount});
 }
 function fireEnemyWeapon(s,e,dx,dy,pressure){
   const weapon=e.weaponIndex,spread=weapon===3 ? .28 : 0,count=weapon===3?5:1;
   const projectileType=weapon===4?'enemyRocket':weapon===3?'enemyPellet':weapon===6?'enemyMachine':'enemyBullet';
+  const slowNonShotgunBullet=weapon!==3&&e.shotSpeed<=300;
+  const remainingRange=slowNonShotgunBullet?undefined:weapon===3?195:weapon===6?(e.airborne?620:420):weapon===2?340:weapon===4?520:undefined;
   s.events.push(e.airborne?'helicopterGun':weapon===2?'enemyPistol':weapon===3?'enemyShotgun':weapon===4?'enemyBazooka':'enemyMachinegun');
   for(let i=0;i<count;i++){
     const offset=count===1?0:(i/(count-1)-.5)*spread,angle=Math.atan2(dy,dx)+offset;
     s.shots.push({x:e.x,y:e.y,vx:Math.cos(angle)*e.shotSpeed*Math.sqrt(pressure),vy:Math.sin(angle)*e.shotSpeed*Math.sqrt(pressure),
       owner:'cop',damage:weapon===3?1:e.shotDamage,projectileType,explosionRadius:weapon===4?58:0,
-      remainingRange:weapon===3?195:weapon===6?(e.airborne?620:420):weapon===2?340:weapon===4?520:undefined});
+      remainingRange});
   }
   e.cool=(e.fireRate+Math.random()*.25)/pressure;
 }
@@ -202,7 +214,8 @@ function hitEnemy(s,e,damage){
   }else{
     const tier=e.tier||0;
     const weaponChance=Math.min(.52,.28+tier*.035),ammoChance=Math.min(.72,.32+tier*.055),healChance=Math.min(.48,.18+tier*.04);
-    if(e.weaponIndex&&Math.random()<weaponChance){const index=e.weaponIndex;drop(s,['','','pistol','shotgun','bazooka','grenade','machinegun'][index],e.x,e.y)}
+    if(e.rankId==='mech')drop(s,'laser',e.x,e.y,{amount:LASER_WEAPON_AMMO});
+    else if(e.weaponIndex&&Math.random()<weaponChance){const index=e.weaponIndex;drop(s,['','','pistol','shotgun','bazooka','grenade','machinegun'][index],e.x,e.y)}
     if(Math.random()<ammoChance)dropAmmo(s,e.x-12,e.y+8);
     if(Math.random()<healChance)drop(s,'medkit',e.x+12,e.y);
     if(Math.random()<Math.min(.3,.1+tier*.025))drop(s,'vest',e.x-10,e.y-12);
@@ -234,16 +247,16 @@ function explode(s,x,y,radius,damage,owner='player'){
 }
 function attack(s){
   const p=s.player,w=WEAPONS[p.weapon];if(p.attackWait>0)return;
-  const rate=w.rate*(s.boost>0?.62:1);
+  const rate=w.rate;
   if(w.kind==='ranged'||w.kind==='throwable'){
     if(p.ammo[p.weapon]<=0){
       const fists=WEAPONS[0];if(!spend(s,fists.cost))return;
-      p.attackWait=fists.rate*(s.boost>0?.62:1);p.attackAnim=.16;p.attackDuration=.16;p.attackWeapon=0;s.events.push('fistAttack');tell(s,'SIN MUNICIÓN · GOLPE');
+      p.attackWait=fists.rate;p.attackAnim=.16;p.attackDuration=.16;p.attackWeapon=0;s.events.push('fistAttack');tell(s,'SIN MUNICIÓN · GOLPE');
       meleeStrike(s,fists);return;
     }
     p.attackWait=rate;p.attackAnim=.16;p.attackDuration=.16;p.attackWeapon=p.weapon;p.ammo[p.weapon]--;
-    s.events.push(['','','pistolShot','shotgunShot','bazookaShot','grenadeThrow','machinegunShot'][p.weapon]||'pistolShot');
-    const projectileType=p.weapon===4?'rocket':p.weapon===5?'grenade':p.weapon===3?'pellet':p.weapon===6?'machine':p.weapon===2?'pistolBullet':'bullet';
+    s.events.push(['','','pistolShot','shotgunShot','bazookaShot','grenadeThrow','machinegunShot','laserShot'][p.weapon]||'pistolShot');
+    const projectileType=p.weapon===7?'laser':p.weapon===4?'rocket':p.weapon===5?'grenade':p.weapon===3?'pellet':p.weapon===6?'machine':p.weapon===2?'pistolBullet':'bullet';
     const count=w.pellets||1,spread=w.spread||0;
     for(let i=0;i<count;i++){
       const offset=count===1?0:(i/(count-1)-.5)*spread,angle=Math.atan2(p.fy,p.fx)+offset,speed=w.projectileSpeed||500;
@@ -266,8 +279,8 @@ function dash(s){
 function useCandy(s){
   const p=s.player;if(s.boost>0){tell(s,'SUBIDÓN YA ACTIVO');return}
   if(!p.candy){tell(s,'NO LLEVAS DULCES');return}
-  p.candy--;p.energy=clamp(p.energy+55,0,100);s.boost=CANDY_BOOST_DURATION;s.events.push('sweet');
-  tell(s,'SUBIDÓN ACTIVADO · ENERGÍA POTENCIADA');
+  p.candy--;p.energy=100;s.boost=CANDY_BOOST_DURATION;s.events.push('sweet');
+  tell(s,'SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO');
 }
 function cycleWeapon(s,direction=1){
   const p=s.player,usable=[];
@@ -307,7 +320,7 @@ function movePlayer(s,dx,dy,dt){
     const len=Math.hypot(dx,dy);if(!len)return;
     dx/=len;dy/=len;p.lastMoveX=dx;p.lastMoveY=dy;
   }
-  const speed=(p.dash>0?690:243)*(s.boost>0?1.25:1);
+  const speed=(p.dash>0?690:243)*(s.boost>0?1.25:1)*(s.autoAimActive?AUTO_AIM_SPEED_MULTIPLIER:1);
   const nx=clamp(p.x+dx*speed*dt,PLAYER_EDGE_RADIUS_X,WALK_BOUNDS.width-PLAYER_EDGE_RADIUS_X);
   const ny=clamp(p.y+dy*speed*dt,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.height-PLAYER_EDGE_RADIUS_Y);
   const extendsPastRightEdge=nx>MAP.width-PLAYER_EDGE_RADIUS_X;
@@ -350,7 +363,7 @@ function updateAutoAim(s,input){
   const p=s.player;
   const aimLength=Math.hypot(input.aimX||0,input.aimY||0);
   if(aimLength){p.fx=input.aimX/aimLength;p.fy=input.aimY/aimLength}
-  if(!s.focusActive){
+  if(!s.autoAimActive){
     s.autoAimTarget=null;
     return;
   }
@@ -366,14 +379,16 @@ function updateAutoAim(s,input){
 
 export function stepGame(s,input,dt){
   if(!s.active||s.paused||s.over)return;
-  const p=s.player,realDt=dt,focusActive=Boolean(input.focus)&&p.focus>0;
+  if(s.focusRequiresRelease&&!input.focus)s.focusRequiresRelease=false;
+  s.autoAimActive=Boolean(input.autoAim);
+  const p=s.player,realDt=dt,focusActive=Boolean(input.focus)&&!s.focusRequiresRelease&&p.focus>0;
   if(focusActive)p.focus=Math.max(0,p.focus-realDt*FOCUS_DRAIN_RATE);
   s.focusActive=focusActive&&p.focus>0;
   const worldDt=realDt*(s.focusActive?FOCUS_TIME_SCALE:1);
   s.worldTime+=worldDt;
   s.events.length=0;s.elapsed+=worldDt;
   p.attackWait=Math.max(0,p.attackWait-realDt);p.attackAnim=Math.max(0,p.attackAnim-realDt);p.dash=Math.max(0,p.dash-realDt);p.invuln=Math.max(0,p.invuln-realDt);
-  p.energy=clamp(p.energy+realDt*(s.boost>0?36:18),0,100);
+  p.energySpentThisStep=false;
   s.boost=Math.max(0,s.boost-realDt);s.toastTime=Math.max(0,s.toastTime-realDt);
   updateAutoAim(s,input);
   const previousPlayerX=p.x,previousPlayerY=p.y;
@@ -382,8 +397,9 @@ export function stepGame(s,input,dt){
   if(input.attack)attack(s);if(input.dash)dash(s);if(input.candy)useCandy(s);
   if(input.swap)cycleWeapon(s,input.swap);if(input.weapon!==undefined)selectWeapon(s,input.weapon);
   if(input.heal)useHealing(s);
+  if(!p.energySpentThisStep)p.energy=clamp(p.energy+realDt*(s.boost>0?36:18),0,100);
 
-  if(!s.alerted&&s.elapsed>=25){awakenPolice(s);tell(s,'LA POLICÍA INVESTIGA LA ZONA')}
+  if(!s.alerted&&s.elapsed>=25)awakenPolice(s);
 
   if(s.enemies.filter(e=>e.kind==='kid').length<Math.max(2,7-Math.floor(s.kills/3))&&Math.random()<worldDt*.65)
     s.enemies.push(makeKid(p,s.world));
@@ -427,24 +443,28 @@ export function stepGame(s,input,dt){
       if(Math.hypot(e.x-oldX,e.y-oldY)<.1)e.patrolWait+=worldDt;
       else e.patrolWait=Math.max(0,e.patrolWait-worldDt);
     }else{
-      const pressure=1+Math.log1p(s.elapsed/55)*.55+p.score/18000+s.stallTime/45,speed=e.speed*pressure;
+      const pressure=1+Math.log1p(s.elapsed/55)*.55+p.score/18000+s.stallTime/45;
       if(e.airborne){
-        if(d>210||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,speed,worldDt,22);
+        if(d>210||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,e.speed,worldDt,22);
         if(e.windup>0){
           e.windup-=worldDt;
           if(e.windup<=0){const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1;fireEnemyWeapon(s,e,tx/len,ty/len,pressure)}
         }else if(d>=160&&d<620&&e.cool<=0){e.targetX=p.x;e.targetY=p.y;e.windup=.72;s.events.push('helicopterLock')}
       }else if(e.vehicleType==='mech'){
-        if(d>38||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,speed,worldDt,38);
+        if(d>38||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,e.speed,worldDt,38);
         if(e.windup>0){
           e.windup-=worldDt;
-          if(e.windup<=0){const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1;s.shots.push({x:e.x,y:e.y,vx:tx/len*e.shotSpeed*Math.sqrt(pressure),vy:ty/len*e.shotSpeed*Math.sqrt(pressure),owner:'cop',damage:e.shotDamage,projectileType:'laser'});e.cool=e.fireRate/pressure;s.events.push('laserShot')}
+          if(e.windup<=0){
+            const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1,dx=tx/len,dy=ty/len;
+            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamProgress:0,remainingTime:MECH_LASER_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser'});
+            e.cool=e.fireRate/pressure;s.events.push('laserShot');
+          }
         }else if(d>=70&&d<900&&e.cool<=0){e.targetX=p.x;e.targetY=p.y;e.windup=.9;s.events.push('laserCharge')}
         if(d<52&&e.cool<=0){hurtPlayer(s,e.contactDamage);e.cool=.85}
       }else{
         const r=e.vehicleType==='tank'?27:e.vehicleType?21:12;
         const weaponRange=e.weaponIndex===2?340:e.weaponIndex===3?195:e.weaponIndex===6?420:430;
-        if(d>36||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,speed,worldDt,r);
+        if(d>36||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,e.speed,worldDt,r);
         if(d<52&&e.cool<=0){hurtPlayer(s,e.contactDamage);e.cool=.85}
         if(d>=52&&d<weaponRange&&e.cool<=0)fireEnemyWeapon(s,e,dx,dy,pressure);
       }
@@ -452,12 +472,21 @@ export function stepGame(s,input,dt){
   }
 
   for(let i=s.shots.length-1;i>=0;i--){
-    const b=s.shots[i],shotDt=b.owner==='player'?realDt:worldDt,oldX=b.x,oldY=b.y;b.x+=b.vx*shotDt;b.y+=b.vy*shotDt;
+    const b=s.shots[i];
+    if(b.projectileType==='laser'&&b.owner==='cop'&&b.beamLength!==undefined){
+      b.remainingTime-=worldDt;b.beamProgress=Math.min(1,b.beamProgress+worldDt/MECH_LASER_FILL_DURATION);
+      const endX=b.x+b.vx*b.beamLength*b.beamProgress,endY=b.y+b.vy*b.beamLength*b.beamProgress;
+      if(segmentDistance(p.x,p.y,b.x,b.y,endX,endY)<22)hurtPlayer(s,b.damage);
+      if(b.remainingTime<=0)s.shots.splice(i,1);
+      continue;
+    }
+    const shotDt=b.owner==='player'?realDt:worldDt,oldX=b.x,oldY=b.y;b.x+=b.vx*shotDt;b.y+=b.vy*shotDt;
     if(b.remainingRange!==undefined){b.remainingRange-=Math.hypot(b.vx,b.vy)*shotDt;if(b.remainingRange<=0){if(b.projectileType==='grenade')explode(s,b.x,b.y,b.explosionRadius,b.damage);s.shots.splice(i,1);continue}}
     if(b.projectileType==='grenade'){b.fuse-=shotDt;if(b.fuse<=0){explode(s,b.x,b.y,b.explosionRadius,b.damage);s.shots.splice(i,1);continue}}
     if(b.x<0||b.y<0||b.x>WALK_BOUNDS.width||b.y>WALK_BOUNDS.height){s.shots.splice(i,1);continue}
     if(b.owner==='player'){
-      const e=s.enemies.find(q=>distance(q,b)<20);
+      const hitRadius=b.projectileType==='laser'?26:20;
+      const e=s.enemies.find(q=>b.projectileType==='laser'?segmentDistance(q.x,q.y,oldX,oldY,b.x,b.y)<hitRadius:distance(q,b)<hitRadius);
       if(e){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage);else hitEnemy(s,e,b.damage);s.shots.splice(i,1)}
     }else if(segmentDistance(p.x,p.y,oldX,oldY,b.x,b.y)<(b.projectileType==='enemyRocket'?30:22)){
       if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,'cop');else hurtPlayer(s,b.damage);
@@ -474,13 +503,14 @@ export function stepGame(s,input,dt){
       if(d.type==='candy'){p.candy++;s.events.push('candyPickup');tell(s,'DULCE GUARDADO')}
       else if(d.type==='focusCandy'){
         p.focus=clamp(p.focus+FOCUS_CANDY_CHARGE,0,FOCUS_METER_MAX);s.events.push('focusCandyPickup');
+        s.focusRequiresRelease=true;
         tell(s,'DULCE ESPECIAL · ULTRA INSTINTO +'+FOCUS_CANDY_CHARGE);
       }
       else if(d.type==='medkit'){p.heals++;s.events.push('medkitPickup');tell(s,'CURACIÓN GUARDADA · +2 CORAZONES')}
       else if(d.type==='vest'){p.armor=VEST_DURABILITY;s.events.push('vestPickup');tell(s,'CHALECO RECOGIDO · 3 IMPACTOS PROTEGIDOS')}
       else if(d.type==='ammo'){p.ammo[d.weaponIndex]+=d.amount;s.events.push('ammoPickup');tell(s,'MUNICIÓN +'+d.amount+' · '+WEAPONS[d.weaponIndex].name.toUpperCase())}
-      else{const index=d.type==='knife'?1:d.type==='pistol'?2:d.type==='shotgun'?3:d.type==='bazooka'?4:d.type==='grenade'?5:d.type==='machinegun'?6:3;
-        const amount=[0,0,8,5,2,2,30][index];p.owned[index]=true;p.ammo[index]+=amount;s.events.push('weaponPickup');
+      else{const index=({knife:1,pistol:2,shotgun:3,bazooka:4,grenade:5,machinegun:6,laser:LASER_WEAPON_INDEX})[d.type]??3;
+        const amount=d.amount??[0,0,8,5,2,2,30,LASER_WEAPON_AMMO][index];p.owned[index]=true;p.ammo[index]+=amount;s.events.push('weaponPickup');
         tell(s,'ARMA RECOGIDA: '+WEAPONS[index].name.toUpperCase()+(WEAPONS[index].kind==='melee'?'':' · '+p.ammo[index]+' CARGAS'))}
       s.drops.splice(i,1);
     }
@@ -490,10 +520,10 @@ export function stepGame(s,input,dt){
 
 export function startGame(s){
   const w=s.world;
-  s.active=true;s.paused=false;s.over=false;s.elapsed=0;s.worldTime=0;s.focusActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.stallTime=0;s.stallWarning=false;s.interceptTimer=0;s.patrolSpawnTimer=0;
+  s.active=true;s.paused=false;s.over=false;s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.stallTime=0;s.stallWarning=false;s.interceptTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.particles.length=0;s.boost=0;
-  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,candy:0,focus:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false],
-    ammo:[0,0,0,0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
+  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,candy:0,focus:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false],
+    ammo:[0,0,0,0,0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
   const halfW=s.viewport.width/2+40,halfH=s.viewport.height/2+40;
   const visible=w.houses.filter(house=>{
     const exit=houseExit(house);
