@@ -20,7 +20,6 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .inventory{left:clamp(14px,3vw,36px);bottom:clamp(78px,10vh,94px);width:min(220px,25vw);border-left-color:#69705a}
 .score-box{position:absolute;top:clamp(14px,3vh,26px);right:clamp(14px,3vw,36px);min-width:140px;padding:12px 14px;background:linear-gradient(135deg,#111725e8,#171522df);border-left:2px solid #8c7757;border-top:1px solid #d9c49a25;box-shadow:0 10px 28px #07091265;text-shadow:0 2px 8px #000}
 .score-box strong{display:block;margin-top:7px;color:#f1cf8c;font:600 29px/1 Arial,sans-serif;letter-spacing:.06em}
-.score-caption{margin-top:7px;color:#e1ded5;font-size:13px;letter-spacing:.1em}
 .eyebrow{font-size:14px;letter-spacing:.12em;color:#f0ece2}
 .hearts{display:flex;gap:7px;padding:10px 0 8px}
 .heart{width:13px;height:13px;background:#a64b50;transform:rotate(45deg);position:relative;margin:3px 3px 4px}
@@ -50,7 +49,7 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .owned-weapon-name{flex:1}
 .owned-weapon-ammo{color:#e2dfd7;font-size:14px}
 .item-row{border-top:1px solid #ffffff22;padding-top:8px}.item-row b{font-weight:500;color:#f0ca83;font-size:18px}
-.clock{position:absolute;top:102px;right:clamp(14px,3vw,36px);font:500 18px Arial,sans-serif;letter-spacing:.08em;text-align:right;color:#f0e3c9;padding-top:5px}
+.clock{position:absolute;top:118px;right:clamp(14px,3vw,36px);font:500 18px Arial,sans-serif;letter-spacing:.08em;text-align:right;color:#f0e3c9;padding-top:5px}
 .clock span{display:block;font:12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#e6dfd0;margin-top:4px}
 .controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:clamp(10px,2vw,26px);flex-wrap:wrap;padding:25px 22px 17px;background:linear-gradient(0deg,#080b14ed,transparent);font-size:12px;letter-spacing:.03em;color:#dfd9ca}
 .controls b{font-size:14px;color:#f1d39d;font-weight:500;margin-right:5px}
