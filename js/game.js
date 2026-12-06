@@ -72,7 +72,7 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
   return {kind:rank.kind||'cop',x:p.x,y:p.y,rankId:rank.id,rankLabel:rank.label,points:rank.points,
     tier:ALL_ENEMY_RANKS.indexOf(rank),weaponIndex:rank.weaponIndex,uniform:rank.uniform,hp:rank.hp,maxHp:rank.hp,speed:rank.speed,vehicleType:rank.vehicleType||null,airborne:Boolean(rank.airborne),intangible:Boolean(rank.intangible),
     fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
-    angle:Math.random()*Math.PI*2,cool:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0};
+    angle:Math.random()*Math.PI*2,cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0};
 }
 function makeKid(player,world,minDistance=150,maxDistance=720,house=null,spawnOffset={x:0,y:0}){
   const exit=house?houseExit(house):randomHouseExit(world,player,minDistance,maxDistance);
@@ -84,7 +84,7 @@ function makeKid(player,world,minDistance=150,maxDistance=720,house=null,spawnOf
 export function createGame(world){
   const state={world,active:false,paused:false,over:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
-    player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,focusReserve:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
+    player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
   for(let i=0;i<6;i++)state.enemies.push(makeKid(state.player,world,90,420));
   return state;
@@ -301,8 +301,8 @@ function fireEnemyWeapon(s,e,dx,dy,pressure=1){
   }
   e.cool=(e.fireRate+Math.random()*.25)/pressure;
 }
-function hitEnemy(s,e,damage){
-  if(e.intangible)return;
+function hitEnemy(s,e,damage,canHitIntangible=false){
+  if(e.intangible&&!canHitIntangible)return;
   e.hp-=damage;s.events.push('enemyHit');
   for(let i=0;i<5;i++)s.particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*90,vy:(Math.random()-.5)*90,life:.35,color:e.kind==='cop'?'#df7567':'#efa958'});
   if(s.alerted===false)awakenPolice(s);
@@ -316,6 +316,7 @@ function hitEnemy(s,e,damage){
     if(Math.random()<.14)drop(s,'knife',e.x+12,e.y);
     tell(s,'+ '+reward+' PUNTOS');
   }else{
+    if(e.rankId==='ufo')drop(s,'waveCharge',e.x,e.y);
     const tier=e.tier||0;
     const weaponChance=Math.min(.52,.28+tier*.035),ammoChance=Math.min(.72,.32+tier*.055),healChance=Math.min(.48,.18+tier*.04);
     if(e.rankId==='mech')drop(s,'laser',e.x,e.y,{amount:LASER_WEAPON_AMMO});
@@ -394,6 +395,14 @@ function useCandy(s){
   if(!p.candy){tell(s,'NO LLEVAS DULCES');return}
   p.candy--;p.energy=100;s.boost=CANDY_BOOST_DURATION;s.events.push('sweet');
   tell(s,'SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO');
+}
+function useUfoWave(s){
+  const p=s.player;
+  if(p.ufoWaves<=0){tell(s,'NO TIENES ONDAS OVNI');return}
+  p.ufoWaves--;
+  const maxRadius=Math.max(Math.hypot(p.x,p.y),Math.hypot(WALK_BOUNDS.width-p.x,p.y),Math.hypot(p.x,WALK_BOUNDS.height-p.y),Math.hypot(WALK_BOUNDS.width-p.x,WALK_BOUNDS.height-p.y));
+  s.shots.push({x:p.x,y:p.y,vx:0,vy:0,owner:'player',projectileType:'ufoWave',radius:0,maxRadius,expansionSpeed:430,hitEnemies:new Set()});
+  s.events.push('ufoWave');tell(s,'ONDA OVNI ACTIVADA');
 }
 function cycleWeapon(s,direction=1){
   const p=s.player,usable=[];
@@ -504,10 +513,6 @@ export function stepGame(s,input,dt){
   const p=s.player,realDt=dt,focusActive=Boolean(input.focus)&&!s.focusRequiresRelease&&p.focus>0;
   if(focusActive){
     p.focus=Math.max(0,p.focus-realDt*FOCUS_DRAIN_RATE);
-    if(p.focus===0&&p.focusReserve>0){
-      const refill=Math.min(FOCUS_CANDY_CHARGE,p.focusReserve);
-      p.focusReserve-=refill;p.focus=refill;
-    }
   }
   s.focusActive=focusActive&&p.focus>0;
   const worldDt=realDt*(s.focusActive?FOCUS_TIME_SCALE:1);
@@ -526,7 +531,7 @@ export function stepGame(s,input,dt){
     else if(p.weapon===8){if(!s.playerFlame&&!s.flameTriggerHeld&&p.attackWait<=0){attack(s);s.flameTriggerHeld=true}}
     else attack(s);
   }
-  if(input.dash)dash(s);if(input.candy)useCandy(s);
+  if(input.dash)dash(s);if(input.candy)useCandy(s);if(input.wave)useUfoWave(s);
   if(input.swap)cycleWeapon(s,input.swap);if(input.weapon!==undefined)selectWeapon(s,input.weapon);
   if(input.heal)useHealing(s);
   if(s.playerLaserBeam&&(!input.attack||p.weapon!==7)){
@@ -641,16 +646,20 @@ export function stepGame(s,input,dt){
     const b=s.shots[i];
     if(b.projectileType==='ufoWave'){
       const previousRadius=b.radius;b.radius=Math.min(b.maxRadius,b.radius+b.expansionSpeed*worldDt);
-      const playerDistance=distance(p,b);
-      if(!b.hitPlayer&&playerDistance+PLAYER_COLLISION_RADIUS>=previousRadius&&playerDistance-PLAYER_COLLISION_RADIUS<=b.radius){
-        b.hitPlayer=true;
-        if(p.dash<=0)hurtPlayer(s,b.damage);
+      if(b.owner==='ufo'){
+        const playerDistance=distance(p,b);
+        if(!b.hitPlayer&&playerDistance+PLAYER_COLLISION_RADIUS>=previousRadius&&playerDistance-PLAYER_COLLISION_RADIUS<=b.radius){
+          b.hitPlayer=true;
+          if(p.dash<=0)hurtPlayer(s,b.damage);
+        }
       }
-      for(const target of s.enemies){
+      for(const target of [...s.enemies]){
         if(target===b.source||target.kind==='kid'||b.hitEnemies.has(target))continue;
         const targetDistance=distance(target,b),radius=actorRadius(target);
         if(targetDistance+radius<previousRadius||targetDistance-radius>b.radius)continue;
-        b.hitEnemies.add(target);pushEnemyAway(s,target,b,48);
+        b.hitEnemies.add(target);
+        if(b.owner==='player'&&target.intangible)hitEnemy(s,target,target.hp,true);
+        else pushEnemyAway(s,target,b,48);
       }
       if(b.radius>=b.maxRadius)s.shots.splice(i,1);
       continue;
@@ -711,11 +720,12 @@ export function stepGame(s,input,dt){
     if(distance(d,p)<27){
       if(d.type==='vest'&&p.armor>=VEST_DURABILITY)continue;
       if(d.type==='candy'){p.candy++;s.events.push('candyPickup');tell(s,'DULCE GUARDADO')}
+      else if(d.type==='waveCharge'){p.ufoWaves++;s.events.push('ufoWavePickup');tell(s,'ONDA OVNI GUARDADA · R PARA USAR')}
       else if(d.type==='focusCandy'){
         const activeCharge=Math.min(FOCUS_CANDY_CHARGE,FOCUS_METER_MAX-p.focus);
-        p.focus+=activeCharge;p.focusReserve+=FOCUS_CANDY_CHARGE-activeCharge;s.events.push('focusCandyPickup');
-        if(activeCharge>0)s.focusRequiresRelease=true;
-        tell(s,activeCharge>0?'DULCE ESPECIAL · ULTRA INSTINTO +'+activeCharge:'DULCE ESPECIAL · RESERVA +'+FOCUS_CANDY_CHARGE);
+        p.focus+=activeCharge;s.events.push('focusCandyPickup');
+        if(activeCharge>0&&!s.focusActive)s.focusRequiresRelease=true;
+        tell(s,activeCharge>0?'DULCE ESPECIAL · ULTRA INSTINTO +'+activeCharge:'ULTRA INSTINTO AL MÁXIMO');
       }
       else if(d.type==='medkit'){p.heals++;s.events.push('medkitPickup');tell(s,'CURACIÓN GUARDADA · +2 CORAZONES')}
       else if(d.type==='vest'){p.armor=VEST_DURABILITY;s.events.push('vestPickup');tell(s,'CHALECO RECOGIDO · 3 IMPACTOS PROTEGIDOS')}
@@ -734,7 +744,7 @@ export function startGame(s){
   const w=s.world;
   s.active=true;s.paused=false;s.over=false;s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;
-  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,focusReserve:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
+  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
     ammo:[0,0,0,0,0,0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
   const halfW=s.viewport.width/2+40,halfH=s.viewport.height/2+40;
   const visible=w.houses.filter(house=>{

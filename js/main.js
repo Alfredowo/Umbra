@@ -9,14 +9,15 @@ const world=createWorld(),state=createGame(world),audio=new AudioSfx();
 const down=new Set(),pressed=new Set();
 const pointer={x:innerWidth/2,y:innerHeight/2};
 let mouseAttack=false,mouseAttackQueued=false,mouseFocus=false,weaponDelta=0;
+function clearHeldInput(){down.clear();pressed.clear();mouseAttack=false;mouseAttackQueued=false;mouseFocus=false;weaponDelta=0}
 const ui={
   startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),
   start:document.querySelector('#start'),restart:document.querySelector('#restart'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),settingsScreen:document.querySelector('#settings-screen'),settingsNav:document.querySelector('#settings-nav'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
   musicVolume:document.querySelector('#music-volume'),effectsVolume:document.querySelector('#effects-volume'),masterVolume:document.querySelector('#master-volume'),
   musicVolumeValue:document.querySelector('#music-volume-value'),effectsVolumeValue:document.querySelector('#effects-volume-value'),masterVolumeValue:document.querySelector('#master-volume-value'),
   hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
-  focusMeter:document.querySelector('#focus-meter'),focusValue:document.querySelector('#focus-value'),focusReserve:document.querySelector('#focus-reserve'),focusFill:document.querySelector('#focus-fill'),focusTrack:document.querySelector('#focus-track'),focusMode:document.querySelector('#focus-mode'),
-  weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),heals:document.querySelector('#heal-count'),armor:document.querySelector('#armor-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
+  focusMeter:document.querySelector('#focus-meter'),focusValue:document.querySelector('#focus-value'),focusFill:document.querySelector('#focus-fill'),focusTrack:document.querySelector('#focus-track'),focusMode:document.querySelector('#focus-mode'),
+  weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),ufoWaves:document.querySelector('#ufo-wave-count'),heals:document.querySelector('#heal-count'),armor:document.querySelector('#armor-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
 };
 let width=innerWidth,height=innerHeight,dpr=1,last=0,weaponListSignature='';
 let settingsButtonHome=null,settingsButtonNextSibling=null,activeSettingsButton=null;
@@ -28,6 +29,7 @@ function resize(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
 function begin(){
+  clearHeldInput();
   audio.unlock();audio.startMusic();startGame(state);ui.startScreen.hidden=true;ui.pause.hidden=true;ui.end.hidden=true;
   ui.settingsScreen.hidden=true;ui.start.hidden=false;ui.openSettings.textContent='AJUSTES';
   gameElement.classList.add('playing');aimCursor.style.left=pointer.x+'px';aimCursor.style.top=pointer.y+'px';
@@ -66,15 +68,15 @@ function updateHud(){
   const boostActive=state.active&&!state.over&&state.boost>0;
   ui.fill.style.filter=boostActive?'brightness(1.45)':'';
   const focusActive=state.active&&!state.over&&state.focusActive&&!state.paused&&p.focus>0;
-  ui.focusMeter.hidden=p.focus<=0&&p.focusReserve<=0;
+  ui.focusMeter.hidden=p.focus<=0;
   ui.focusMeter.classList.toggle('active',focusActive);
   ui.focusValue.textContent=Math.ceil(p.focus)+'%';
-  ui.focusReserve.textContent='RESERVA '+Math.floor(p.focusReserve)+'%';
   ui.focusFill.style.width=(p.focus/FOCUS_METER_MAX*100)+'%';
   ui.focusTrack.setAttribute('aria-valuenow',String(Math.round(p.focus)));
-  ui.focusMode.textContent=focusActive?'ULTRA INSTINTO ACTIVO':p.focus>0?'MANTÉN CLIC DERECHO':p.focusReserve>0?'RESERVA · SE ACTIVA AL AGOTARSE':'RECOGE DULCE ESPECIAL';
+  ui.focusMode.textContent=focusActive?'ULTRA INSTINTO ACTIVO':p.focus>0?'MANTÉN CLIC DERECHO':'RECOGE DULCE ESPECIAL';
   ui.weapon.textContent=WEAPONS[p.weapon].name.toUpperCase();
   ui.candy.textContent=String(p.candy);
+  ui.ufoWaves.textContent=String(p.ufoWaves);
   ui.heals.textContent=String(p.heals);
   ui.armor.textContent=`${p.armor}/3`;
   ui.score.textContent=p.score.toLocaleString('es-MX');
@@ -90,7 +92,7 @@ function actionInput(){
     dx:(down.has('KeyD')?1:0)-(down.has('KeyA')?1:0),
     dy:(down.has('KeyS')?1:0)-(down.has('KeyW')?1:0),
     aimX:pointer.x-width/2,aimY:pointer.y-height/2,
-    attack:mouseAttack||mouseAttackQueued,focus:mouseFocus,autoAim:down.has('ShiftLeft')||down.has('ShiftRight'),dash:pressed.has('Space'),candy:pressed.has('KeyE'),
+    attack:mouseAttack||mouseAttackQueued,focus:mouseFocus,autoAim:down.has('ShiftLeft')||down.has('ShiftRight'),dash:pressed.has('Space'),candy:pressed.has('KeyE'),wave:pressed.has('KeyR'),
     swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].findIndex(code=>pressed.has(code)),
     heal:pressed.has('KeyQ')
   };
@@ -125,6 +127,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!ui.settingsScreen.hidden){closeSettings();return}
   if(e.code==='Escape'&&state.active&&!state.over){
     state.paused=!state.paused;ui.pause.hidden=!state.paused;
+    if(state.paused)clearHeldInput();
     gameElement.classList.toggle('playing',!state.paused);
     if(!state.paused){aimCursor.style.left=pointer.x+'px';aimCursor.style.top=pointer.y+'px'}
     return;
@@ -143,12 +146,13 @@ window.addEventListener('mousedown',e=>{
 });
 window.addEventListener('mouseup',e=>{if(e.button===0)mouseAttack=false;if(e.button===2)mouseFocus=false});
 window.addEventListener('contextmenu',e=>{if(state.active&&!state.paused&&!state.over)e.preventDefault()});
-window.addEventListener('pointercancel',()=>{mouseAttack=false;mouseAttackQueued=false;mouseFocus=false});
+window.addEventListener('pointercancel',clearHeldInput);
 window.addEventListener('wheel',e=>{
   if(!state.active||state.paused||state.over)return;
   weaponDelta+=Math.sign(e.deltaY);e.preventDefault();
 },{passive:false});
-window.addEventListener('blur',()=>{down.clear();mouseAttack=false;mouseAttackQueued=false;mouseFocus=false});
+window.addEventListener('blur',clearHeldInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHeldInput()});
 ui.start.addEventListener('click',begin);
 ui.restart.addEventListener('click',begin);
 ui.openSettings.addEventListener('click',()=>openSettings(ui.openSettings));

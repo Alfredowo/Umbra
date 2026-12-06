@@ -133,7 +133,7 @@ export class AudioSfx{
     if(name==='ufoWave'){this.noise(.2,.045,430,'lowpass');this.tone(110,.25,'sine',.04,-40);return}
     if(name==='specterArrive'){this.tone(310,.52,'sine',.026,-250);this.noise(.32,.016,520,'lowpass');return}
     if(name==='dash'){this.tone(430,.13,'sawtooth',.022,-300);this.noise(.1,.014,2100);return}
-    if(name==='candyPickup'||name==='focusCandyPickup'||name==='sweet'){
+    if(name==='candyPickup'||name==='focusCandyPickup'||name==='ufoWavePickup'||name==='sweet'){
       this.tone(540,.11,'sine',.04,240);setTimeout(()=>this.tone(760,.12,'sine',.032,190),75);return;
     }
     if(name==='weaponPickup'){
