@@ -1,5 +1,5 @@
 export class AudioSfx{
-  constructor(){this.ctx=null;this.enabled=true;this.musicTimer=null;this.musicNodes=[];this.musicGain=null;this.effectsGain=null;this.masterGain=null;this.volumes={music:.7,effects:.8,master:.8};this.musicStep=0;this.noiseBuffer=null;this.lastSfx=Object.create(null)}
+  constructor(){this.ctx=null;this.enabled=true;this.musicTimer=null;this.musicNodes=[];this.musicGain=null;this.effectsGain=null;this.masterGain=null;this.musicSource=null;this.musicStarted=false;this.musicLoadToken=0;this.volumes={music:.7,effects:.8,master:.8};this.musicStep=0;this.noiseBuffer=null;this.lastSfx=Object.create(null)}
   unlock(){
     if(!this.enabled)return;
     if(!this.ctx){
@@ -37,15 +37,34 @@ export class AudioSfx{
     source.connect(filter);filter.connect(gain);gain.connect(this.effectsGain);source.start(t,0,duration);
   }
   startMusic(){
-    this.unlock();if(!this.ctx||this.musicTimer)return;
+    this.unlock();if(!this.ctx||this.musicStarted)return;
+    this.musicStarted=true;
+    const c=this.ctx,token=++this.musicLoadToken;
+    fetch(new URL('../assets/audio/umbral-loop.wav',import.meta.url))
+      .then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.arrayBuffer()})
+      .then(data=>c.decodeAudioData(data))
+      .then(buffer=>{
+        if(token!==this.musicLoadToken||c!==this.ctx)return;
+        const source=c.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(this.musicGain);source.start();this.musicSource=source;
+      })
+      .catch(error=>{
+        if(token!==this.musicLoadToken)return;
+        console.warn('No se pudo cargar assets/audio/umbral-loop.wav; se usará la música sintetizada.',error);
+        this.startProceduralMusic();
+      });
+  }
+  startProceduralMusic(){
+    if(!this.ctx||this.musicTimer)return;
     const c=this.ctx,master=this.musicGain;
-    const pad=c.createGain();pad.gain.value=.8;pad.connect(master);
-    const chords=[[55,65.41,82.41],[46.25,55,69.3],[49,58.27,73.42],[41.2,49,61.74]],pads=[];
-    for(const [freq,type,volume] of [[55,'sine',.028],[65.41,'triangle',.018],[82.41,'sine',.012]]){
-      const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=freq;g.gain.value=volume;
-      o.connect(g);g.connect(pad);o.start();pads.push(o);this.musicNodes.push(o,g);
+    const pad=c.createGain();pad.gain.value=.72;pad.connect(master);
+    const chords=[[55,65.41,82.41],[43.65,55,65.41],[36.71,43.65,55],[41.2,49,61.74]],pads=[];
+    for(const [freq,type,volume] of [[55,'sine',.032],[65.41,'triangle',.014],[82.41,'sine',.009]]){
+      const o=c.createOscillator(),g=c.createGain(),filter=c.createBiquadFilter();
+      o.type=type;o.frequency.value=freq;filter.type='lowpass';filter.frequency.value=540;g.gain.value=volume;
+      o.connect(filter);filter.connect(g);g.connect(pad);o.start();pads.push(o);this.musicNodes.push(o,g,filter);
     }
-    const melody=[293.66,349.23,392,466.16,523.25,466.16,392,349.23,311.13,349.23,392,466.16,523.25,587.33,523.25,466.16];
+    // A sparse A-minor motif leaves room for enemy fire and pickup cues.
+    const melody=[220,null,261.63,null,293.66,null,329.63,null,392,null,329.63,null,293.66,null,261.63,null];
     const playNote=(freq,duration,volume,type,slide=0)=>{
       const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
       o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+duration);
@@ -66,17 +85,17 @@ export class AudioSfx{
     this.musicTimer=setInterval(()=>{
       if(c.state!=='running')return;
       const step=this.musicStep%16,bar=Math.floor(this.musicStep/16)%chords.length,t=c.currentTime;
-      if(step===0)for(let i=0;i<pads.length;i++)pads[i].frequency.setTargetAtTime(chords[bar][i],t,.3);
-      playNote(melody[step],.12,.024,'sawtooth');
-      if(step%4===0)playNote(chords[bar][0]*2,.14,.062,'triangle',-chords[bar][0]*.8);
-      if(step===0||step===8)playNote(125,.13,.09,'sine',-92);
-      if(step===4||step===12)playNoise(.085,.032,1100);
-      if(step%2===0)playNoise(.025,.008,6800);
+      if(step===0)for(let i=0;i<pads.length;i++)pads[i].frequency.setTargetAtTime(chords[bar][i],t,1.1);
+      if(melody[step])playNote(melody[step],.24,.012,'triangle');
+      if(step===0||step===8)playNote(chords[bar][0],.34,.026,'sine',-chords[bar][0]*.16);
+      if(step===12)playNoise(.045,.006,720);
       this.musicStep++;
-    },125);
+    },384.6);
   }
   stopMusic(){
+    this.musicStarted=false;this.musicLoadToken++;
     if(this.musicTimer){clearInterval(this.musicTimer);this.musicTimer=null}
+    if(this.musicSource){try{this.musicSource.stop()}catch{}try{this.musicSource.disconnect()}catch{}this.musicSource=null}
     for(const node of this.musicNodes){try{node.stop?.()}catch{}try{node.disconnect()}catch{}}
     this.musicNodes.length=0;
   }
