@@ -1,6 +1,6 @@
 import {createWorld,MAP} from './world.js';
 import {createGame,stepGame,startGame,WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX} from './game.js';
-import {render} from './renderer.js';
+import {render,WORLD_ZOOM} from './renderer.js';
 import {AudioSfx} from './audio.js';
 
 const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d');
@@ -24,7 +24,7 @@ let settingsButtonHome=null,settingsButtonNextSibling=null,activeSettingsButton=
 
 function resize(){
   dpr=Math.min(2,window.devicePixelRatio||1);width=innerWidth;height=innerHeight;
-  state.viewport={width,height};
+  state.viewport={width:width/WORLD_ZOOM,height:height/WORLD_ZOOM};
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
@@ -91,7 +91,7 @@ function actionInput(){
   return {
     dx:(down.has('KeyD')?1:0)-(down.has('KeyA')?1:0),
     dy:(down.has('KeyS')?1:0)-(down.has('KeyW')?1:0),
-    aimX:pointer.x-width/2,aimY:pointer.y-height/2,
+    aimX:(pointer.x-width/2)/WORLD_ZOOM,aimY:(pointer.y-height/2)/WORLD_ZOOM,
     attack:mouseAttack||mouseAttackQueued,focus:mouseFocus,autoAim:down.has('ShiftLeft')||down.has('ShiftRight'),dash:pressed.has('Space'),candy:pressed.has('KeyE'),wave:pressed.has('KeyR'),
     swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].findIndex(code=>pressed.has(code)),
     heal:pressed.has('KeyQ')
@@ -99,8 +99,8 @@ function actionInput(){
 }
 function updateAimCursor(){
   const target=state.active&&!state.over&&state.autoAimActive&&!state.paused?state.autoAimTarget:null;
-  const x=target?width/2+target.x-state.player.x:pointer.x;
-  const y=target?height/2+target.y-state.player.y:pointer.y;
+  const x=target?width/2+(target.x-state.player.x)*WORLD_ZOOM:pointer.x;
+  const y=target?height/2+(target.y-state.player.y)*WORLD_ZOOM:pointer.y;
   aimCursor.style.left=x+'px';aimCursor.style.top=y+'px';
 }
 function frame(now){

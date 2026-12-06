@@ -8,7 +8,7 @@ const WEAPONS=[
   {name:'Bazuca',kind:'ranged',range:520,damage:9,rate:1.05,ammo:0,projectileSpeed:420,explosionRadius:58},
   {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:140,fuse:.8},
   {name:'Ametralladora',kind:'ranged',range:420,damage:2,rate:.105,ammo:0,projectileSpeed:610},
-  {name:'Rayo láser',kind:'ranged',range:900,damage:12,rate:.9,ammo:0,projectileSpeed:780},
+  {name:'Rayo láser',kind:'ranged',range:900,damage:6,rate:.9,ammo:0,projectileSpeed:780},
   {name:'Lanzallamas',kind:'ranged',range:155,damage:2,rate:.105,ammo:0}
 ];
 const POLICE_RANKS=[
@@ -36,7 +36,7 @@ const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
-const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS;
+const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS,MAX_ACTIVE_MECHS=3;
 const PLAYER_COLLISION_RADIUS=13,PLAYER_WORLD_COLLISION_RADIUS=9,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -202,7 +202,8 @@ function spawnPolice(s,count=1){
   for(let i=0;i<count;i++){
     if(s.enemies.filter(e=>e.kind!=='kid'&&!e.isPatrol).length>=activeLimit)break;
     const firstHelicopter=s.player.score>=4500&&s.helicoptersSpawned===0;
-    const mechReady=s.player.score>=11000&&s.helicoptersSpawned>s.mechsSpawned;
+    const activeMechs=s.enemies.filter(e=>e.rankId==='mech').length;
+    const mechReady=s.player.score>=11000&&s.helicoptersSpawned>s.mechsSpawned&&activeMechs<MAX_ACTIVE_MECHS;
     const ufoReady=s.player.score>=18000&&s.mechsSpawned>0&&s.ufoRespawnTimer<=0&&!s.enemies.some(e=>e.rankId==='ufo');
     const specterReady=s.player.score>=30000&&s.ufosSpawned>0;
     let rankOverride=null;
