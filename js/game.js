@@ -37,7 +37,7 @@ const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
 const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS;
-const PLAYER_COLLISION_RADIUS=13,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
+const PLAYER_COLLISION_RADIUS=13,PLAYER_WORLD_COLLISION_RADIUS=9,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function rotateToward(current,target,maxDelta){
@@ -374,7 +374,7 @@ function attack(s){
     for(let i=0;i<count;i++){
       const offset=count===1?0:(i/(count-1)-.5)*spread,angle=Math.atan2(p.fy,p.fx)+offset,speed=w.projectileSpeed||500;
       s.shots.push({x:p.x+Math.cos(angle)*22,y:p.y+Math.sin(angle)*22,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,owner:'player',damage:w.damage,
-        projectileType,explosionRadius:w.explosionRadius||0,fuse:w.fuse||0,remainingRange:w.range});
+        projectileType,explosionRadius:w.explosionRadius||0,fuse:w.fuse||0,remainingRange:p.weapon===2?undefined:w.range});
     }
     return;
   }
@@ -439,9 +439,9 @@ function movePlayer(s,dx,dy,dt){
   const extendsPastRightEdge=nx>MAP.width-PLAYER_EDGE_RADIUS_X;
   const extendsPastBottomEdge=ny>MAP.height-PLAYER_EDGE_RADIUS_Y;
   if(!(extendsPastRightEdge&&p.y>MAP.height-PLAYER_EDGE_RADIUS_Y)&&
-    !blocked(nx,p.y,PLAYER_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.x=nx;
+    !blocked(nx,p.y,PLAYER_WORLD_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.x=nx;
   if(!(p.x>MAP.width-PLAYER_EDGE_RADIUS_X&&extendsPastBottomEdge)&&
-    !blocked(p.x,ny,PLAYER_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
+    !blocked(p.x,ny,PLAYER_WORLD_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
 }
 function moveActor(s,actor,dx,dy,speed,dt,radius){
   const length=Math.hypot(dx,dy);if(!length)return;

@@ -10,7 +10,6 @@ export function createWorld(){
       buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+150,y:y+145,w:132,h:120,kind:(n%3===0?'shop':'house')});
       buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+322,y:y+320,w:132,h:112,kind:(n%4===0?'shop':'house')});
       trees.push({x:x+468,y:y+174,r:23},{x:x+290,y:y+463,r:24});
-      cars.push({x:x+68,y:y+180,w:44,h:76,angle:0},{x:x+190,y:y+468,w:76,h:44,angle:Math.PI/2});
     }
   }
   return {buildings,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
@@ -18,8 +17,11 @@ export function createWorld(){
 
 export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.height){
   if(x<edgeX||y<edgeY||x>maxX-edgeX||y>maxY-edgeY)return true;
-  for(const b of world.buildings)if(x+r>b.x&&x-r<b.x+b.w&&y+r>b.y&&y-r<b.y+b.h)return true;
-  for(const c of world.cars)if(Math.abs(x-c.x)<c.w*.55+r&&Math.abs(y-c.y)<c.h*.75+r)return true;
+  for(const b of world.buildings){
+    const nearestX=Math.max(b.x,Math.min(x,b.x+b.w)),nearestY=Math.max(b.y,Math.min(y,b.y+b.h));
+    const dx=x-nearestX,dy=y-nearestY;
+    if(dx*dx+dy*dy<r*r)return true;
+  }
   return false;
 }
 

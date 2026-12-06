@@ -12,7 +12,10 @@ Sprites y atlas creados para la dirección visual aprobada: cámara cenital 2D, 
 - `city-props-atlas.png`: atlas 2×2, leído por filas: reja, farol, calabazas y arbustos otoñales.
 - `pickup-atlas.png`: atlas 4×4 con dulces, curación, chaleco, armas y munición en orden de lectura.
 - `flamethrower-fire-atlas.png`: atlas 4×4 con 16 cuadros de una llamarada cónica animada; se orienta según el ataque y escala con su alcance.
-- `civilian-car.png`: coche civil cenital para los vehículos estacionados.
+- `civilian-car.png`: sprite cenital conservado como recurso; los autos civiles estacionados se quitaron del mapa.
 - `night-paving-tile.png`: textura repetible de adoquín y asfalto; se dibuja bajo calles, edificios y actores.
+- `combat-effects-atlas.png`: atlas 4×4, leído por filas. Contiene proyectiles mates de jugador y enemigos, perdigones, trazadoras, cohetes, granada, láser del robot, láser del jugador, onda expansiva del OVNI, corte de navaja, golpe, chispa y explosión. El renderer recorta el espacio transparente de cada celda antes de escalar el sprite.
+- `game-ui-atlas.png`: atlas 4×4 para sombra de sprites, luz ámbar, humo, destello, onda del OVNI y viñeta. La mira, los corazones y las barras del HUD conservan el estilo dibujado en CSS/Canvas.
+- `street-markings-atlas.png`: atlas 2×2 para pavimento, luz, raya de carril y paso peatonal; las marcas de carril y cruces no se muestran en el mapa.
 
-Los atlas transparentes se dibujan con celdas iguales. La iluminación de faroles, el rayo del robot y la onda del OVNI se componen en Canvas sobre las imágenes.
+Los atlas transparentes se dibujan con celdas iguales. Los actores, pickups, proyectiles, avisos de ataque, golpes, cortes y partículas requieren sus sprites; el renderer informa en consola si un archivo no carga y ya no vuelve a dibujarlos con formas de respaldo. El HTML y CSS aún ordenan los paneles y textos del HUD.
