@@ -1,6 +1,6 @@
 # Umbral — dirección visual (borrador)
 
-**Estado:** concepto para revisión; aún no implementado en el juego.
+**Estado:** dirección visual aprobada; los recursos iniciales ya están integrados en el juego.
 
 ![Escena conceptual cenital de combate para Umbral](umbral-combat-concept-draft.png)
 
@@ -45,6 +45,12 @@ Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni 
 3. **Láser del robot:** único rayo brillante con resplandor concentrado.
 4. **Onda del OVNI:** anillo expansivo luminoso; glow limitado al borde de la onda.
 5. **Iluminación ambiental:** lámparas y ventanas pueden proyectar charcos suaves de luz sobre el suelo.
+
+## Recursos ya integrados
+
+El render usa imágenes PNG locales en `assets/sprites/`: textura de adoquín, techos cenitales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hoja animada de policía, niños, alienígena y espectro. El protagonista y los NPCs tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
+
+La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para el láser del robot y la onda del OVNI.
 
 ## Prueba de legibilidad pendiente
 

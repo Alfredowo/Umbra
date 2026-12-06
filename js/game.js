@@ -479,14 +479,6 @@ function pushEnemyAway(s,actor,origin,distanceToPush){
   if(actor.airborne||actor.intangible||!blocked(actor.x,ny,radius,s.world))actor.y=ny;
   actor.angle=Math.atan2(dy,dx);
 }
-function pushPlayerAway(s,origin,distanceToPush){
-  const p=s.player,rawX=p.x-origin.x,rawY=p.y-origin.y,length=Math.hypot(rawX,rawY),angle=length?Math.atan2(rawY,rawX):(origin.angle||0),dx=Math.cos(angle),dy=Math.sin(angle);
-  const nx=clamp(p.x+dx*distanceToPush,PLAYER_EDGE_RADIUS_X,WALK_BOUNDS.width-PLAYER_EDGE_RADIUS_X);
-  const ny=clamp(p.y+dy*distanceToPush,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.height-PLAYER_EDGE_RADIUS_Y);
-  if(!blocked(nx,p.y,PLAYER_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.x=nx;
-  if(!blocked(p.x,ny,PLAYER_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
-}
-
 function updateAutoAim(s,input){
   const p=s.player;
   const aimLength=Math.hypot(input.aimX||0,input.aimY||0);
@@ -652,7 +644,7 @@ export function stepGame(s,input,dt){
       const playerDistance=distance(p,b);
       if(!b.hitPlayer&&playerDistance+PLAYER_COLLISION_RADIUS>=previousRadius&&playerDistance-PLAYER_COLLISION_RADIUS<=b.radius){
         b.hitPlayer=true;
-        if(p.dash<=0){hurtPlayer(s,b.damage);pushPlayerAway(s,b,46)}
+        if(p.dash<=0)hurtPlayer(s,b.damage);
       }
       for(const target of s.enemies){
         if(target===b.source||target.kind==='kid'||b.hitEnemies.has(target))continue;
