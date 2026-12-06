@@ -17,7 +17,7 @@ const ART={
   effects:loadArt('../assets/sprites/combat-effects-atlas.png'),
   ui:loadArt('../assets/sprites/game-ui-atlas.png')
 };
-const WORLD_ZOOM=1.5;
+export const WORLD_ZOOM=1.5;
 function drawAtlas(ctx,image,index,columns,rows,x,y,width,height,rotation=0){
   if(!image.complete||!image.naturalWidth)return false;
   const cellWidth=image.naturalWidth/columns,cellHeight=image.naturalHeight/rows;
@@ -142,17 +142,15 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
     drawAtlas(ctx,ART.hero,row*4+frame,4,4,0,-2,48,48);
   }else if(kind==='kid'){
     const row=Math.abs(monsterVariant)%4,frame=moving?Math.floor(time/125)%4:0;
-    drawAtlas(ctx,ART.monsters,row*4+frame,4,4,0,-2,43,47,angle-Math.PI/2);
+    drawAtlas(ctx,ART.monsters,row*4+frame,4,4,0,-2,43,47);
   }else{
     const actorRow={cop:0,alien:2,specter:3}[kind];
     if(actorRow!==undefined){
       const frame=moving?Math.floor(time/125)%4:0;
       const [spriteW,spriteH]=kind==='specter'?[42,48]:kind==='alien'?[42,47]:[36,44];
-      const rotation=kind==='specter'?0:angle-Math.PI/2;
-      drawAtlas(ctx,ART.actors,actorRow*4+frame,4,4,0,-2,spriteW,spriteH,rotation);
+      drawAtlas(ctx,ART.actors,actorRow*4+frame,4,4,0,-2,spriteW,spriteH);
     }
   }
-  if(kind==='cop'&&!vehicle&&weaponIndex!==null&&weaponIndex!==undefined)drawAtlas(ctx,ART.pickups,5,4,4,8,-4,14,12,angle-Math.PI/2);
   const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-54:vehicleType==='ufo'?-49:vehicleType==='tank'?-51:vehicleType?-47:-24;
   const barColor=kind==='player'?'#778d73':kind==='kid'?'#c59a62':kind==='alien'?'#c47a62':'#b86b67';
   if(kind!=='specter')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?62:vehicleType==='ufo'?60:vehicleType==='tank'?60:vehicle?54:31,barColor);
@@ -168,7 +166,7 @@ function drawFlameCloud(ctx,flame,time){
 function drawProjectile(ctx,b){
   const angle=Math.atan2(b.vy,b.vx),enemy=b.owner==='cop';
   if(b.projectileType==='ufoWave'){
-    const color=b.owner==='player'?'#69d5d2':'#b994e8';
+    const color=b.owner==='player'?'#c86bff':'#b994e8';
     ctx.save();ctx.globalAlpha=.9;ctx.shadowColor=color;ctx.shadowBlur=13;
     ctx.strokeStyle=color;ctx.lineWidth=5;ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.stroke();
     ctx.restore();
@@ -232,7 +230,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
     const aimAngle=Math.atan2(p.fy,p.fx),progress=Math.max(0,Math.min(1,1-p.attackAnim/Math.max(.01,p.attackDuration||.16)));
     if(p.attackWeapon===1){
       const sweep=1-(1-progress)*(1-progress),bladeAngle=aimAngle-1.25+sweep*2.5,trail=Math.sin(Math.PI*progress);
-      ctx.globalAlpha=.9*trail;drawCombatSprite(ctx,12,p.x+Math.cos(bladeAngle)*8,p.y+Math.sin(bladeAngle)*8,74,88,bladeAngle);
+      ctx.globalAlpha=.9*trail;drawCombatSprite(ctx,12,p.x+Math.cos(bladeAngle)*8,p.y+Math.sin(bladeAngle)*8,74/WORLD_ZOOM,88/WORLD_ZOOM,bladeAngle);
     }else if(p.attackWeapon===0){
       drawPunchArc(ctx,p.x+Math.cos(aimAngle)*7,p.y+Math.sin(aimAngle)*7,aimAngle,progress);
     }
