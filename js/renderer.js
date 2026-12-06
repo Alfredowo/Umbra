@@ -152,7 +152,7 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
     }
   }
   const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-54:vehicleType==='ufo'?-49:vehicleType==='tank'?-51:vehicleType?-47:-24;
-  const barColor=kind==='player'?'#778d73':kind==='kid'?'#c59a62':kind==='alien'?'#c47a62':'#b86b67';
+  const barColor=kind==='player'?'#778d73':kind==='alien'?'#c47a62':'#b86b67';
   if(kind!=='specter')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?62:vehicleType==='ufo'?60:vehicleType==='tank'?60:vehicle?54:31,barColor);
   ctx.restore();
 }
@@ -187,6 +187,31 @@ function drawProjectile(ctx,b){
 }
 
 let previousPlayerPosition=null;
+function drawOffscreenIndicators(ctx,width,height,s){
+  if(!s.active||s.over)return;
+  const centerX=width/2,centerY=height/2,margin=28,halfW=Math.max(1,centerX-margin),halfH=Math.max(1,centerY-margin),groups=new Map();
+  for(const actor of s.enemies){
+    if(actor.hide>0)continue;
+    const dx=(actor.x-s.player.x)*WORLD_ZOOM,dy=(actor.y-s.player.y)*WORLD_ZOOM;
+    if(Math.abs(dx)<=halfW&&Math.abs(dy)<=halfH)continue;
+    const scale=Math.min(halfW/Math.max(1,Math.abs(dx)),halfH/Math.max(1,Math.abs(dy)));
+    const x=centerX+dx*scale,y=centerY+dy*scale,type=actor.kind==='kid'?'kid':'enemy';
+    const key=`${type}:${Math.round(x/24)}:${Math.round(y/24)}`;
+    const group=groups.get(key)||{x:0,y:0,dx:0,dy:0,distance:0,count:0,type};
+    group.x+=x;group.y+=y;group.dx+=dx;group.dy+=dy;group.distance+=Math.hypot(actor.x-s.player.x,actor.y-s.player.y);group.count++;groups.set(key,group);
+  }
+  for(const group of groups.values()){
+    const x=group.x/group.count,y=group.y/group.count,angle=Math.atan2(group.dy,group.dx),color='#ff786c';
+    const distance=group.distance/group.count,fade=Math.max(0,Math.min(1,(distance-250)/1500));
+    ctx.save();ctx.globalAlpha=1-fade;ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=color;ctx.shadowColor='#090b12';ctx.shadowBlur=5;
+    ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-5,-5);ctx.lineTo(-3,0);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();
+    if(group.count>1){
+      ctx.shadowBlur=0;ctx.beginPath();ctx.arc(-12,0,7,0,Math.PI*2);ctx.fillStyle='#111522';ctx.fill();
+      ctx.fillStyle=color;ctx.font='bold 9px Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(group.count),-12,0);
+    }
+    ctx.restore();
+  }
+}
 export function render(ctx,width,height,s,world,time,realTime=time){
   const p=s.player,camera={x:p.x,y:p.y};ctx.clearRect(0,0,width,height);
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
@@ -237,4 +262,5 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   }
   ctx.restore();
   ctx.restore();
+  drawOffscreenIndicators(ctx,width,height,s);
 }
