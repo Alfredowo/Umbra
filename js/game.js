@@ -401,7 +401,7 @@ function useUfoWave(s){
   if(p.ufoWaves<=0){tell(s,'NO TIENES ONDAS OVNI');return}
   p.ufoWaves--;
   const maxRadius=Math.max(Math.hypot(p.x,p.y),Math.hypot(WALK_BOUNDS.width-p.x,p.y),Math.hypot(p.x,WALK_BOUNDS.height-p.y),Math.hypot(WALK_BOUNDS.width-p.x,WALK_BOUNDS.height-p.y));
-  s.shots.push({x:p.x,y:p.y,vx:0,vy:0,owner:'player',projectileType:'ufoWave',damage:2,radius:0,maxRadius,expansionSpeed:430,hitEnemies:new Set()});
+  s.shots.push({x:p.x,y:p.y,vx:0,vy:0,owner:'player',projectileType:'ufoWave',damage:2,radius:0,maxRadius,expansionSpeed:620,hitEnemies:new Set()});
   s.events.push('ufoWave');tell(s,'ONDA OVNI ACTIVADA');
 }
 function cycleWeapon(s,direction=1){

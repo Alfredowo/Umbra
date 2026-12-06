@@ -17,6 +17,7 @@ const ART={
   effects:loadArt('../assets/sprites/combat-effects-atlas.png'),
   ui:loadArt('../assets/sprites/game-ui-atlas.png')
 };
+const WORLD_ZOOM=1.5;
 function drawAtlas(ctx,image,index,columns,rows,x,y,width,height,rotation=0){
   if(!image.complete||!image.naturalWidth)return false;
   const cellWidth=image.naturalWidth/columns,cellHeight=image.naturalHeight/rows;
@@ -167,8 +168,9 @@ function drawFlameCloud(ctx,flame,time){
 function drawProjectile(ctx,b){
   const angle=Math.atan2(b.vy,b.vx),enemy=b.owner==='cop';
   if(b.projectileType==='ufoWave'){
-    ctx.save();ctx.globalAlpha=.9;ctx.shadowColor='#b994e8';ctx.shadowBlur=13;
-    ctx.strokeStyle='#b994e8';ctx.lineWidth=5;ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.stroke();
+    const color=b.owner==='player'?'#69d5d2':'#b994e8';
+    ctx.save();ctx.globalAlpha=.9;ctx.shadowColor=color;ctx.shadowBlur=13;
+    ctx.strokeStyle=color;ctx.lineWidth=5;ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.stroke();
     ctx.restore();
     return;
   }
@@ -188,7 +190,9 @@ function drawProjectile(ctx,b){
 
 let previousPlayerPosition=null;
 export function render(ctx,width,height,s,world,time,realTime=time){
-  const p=s.player,camera={x:p.x,y:p.y};ctx.clearRect(0,0,width,height);drawCity(ctx,width,height,s,world,camera,time);
+  const p=s.player,camera={x:p.x,y:p.y};ctx.clearRect(0,0,width,height);
+  ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
+  drawCity(ctx,width,height,s,world,camera,time);
   const playerMoving=Boolean(p.dash>0||previousPlayerPosition&&Math.hypot(p.x-previousPlayerPosition.x,p.y-previousPlayerPosition.y)>.35);
   previousPlayerPosition={x:p.x,y:p.y};
   const moveX=p.lastMoveX??0,moveY=p.lastMoveY??-1,moveAngle=Math.atan2(moveY,moveX);
@@ -233,5 +237,6 @@ export function render(ctx,width,height,s,world,time,realTime=time){
       drawPunchArc(ctx,p.x+Math.cos(aimAngle)*7,p.y+Math.sin(aimAngle)*7,aimAngle,progress);
     }
   }
+  ctx.restore();
   ctx.restore();
 }
