@@ -6,10 +6,10 @@ const WEAPONS=[
   {name:'Pistola',kind:'ranged',cost:17,range:340,damage:2,rate:.52,ammo:0},
   {name:'Escopeta',kind:'ranged',range:195,damage:1,rate:.9,ammo:0,projectileSpeed:500,pellets:5,spread:.24},
   {name:'Bazuca',kind:'ranged',range:520,damage:9,rate:1.05,ammo:0,projectileSpeed:420,explosionRadius:58},
-  {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:112,fuse:.8},
+  {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:140,fuse:.8},
   {name:'Ametralladora',kind:'ranged',range:420,damage:2,rate:.105,ammo:0,projectileSpeed:610},
   {name:'Rayo láser',kind:'ranged',range:900,damage:12,rate:.9,ammo:0,projectileSpeed:780},
-  {name:'Lanzallamas',kind:'ranged',range:155,damage:1,rate:.105,ammo:0}
+  {name:'Lanzallamas',kind:'ranged',range:155,damage:2,rate:.105,ammo:0}
 ];
 const POLICE_RANKS=[
   {id:'officer',label:'Policía',minScore:0,hp:3,speed:58,points:250,weaponIndex:2,uniform:'#384c5d',fireRate:1.45,shotSpeed:255,shotDamage:1,contactDamage:1,weight:2.4},
@@ -226,7 +226,7 @@ function spawnPolice(s,count=1){
 }
 function drop(s,type,x,y,extra={}){s.drops.push({type,x,y,...extra,bob:Math.random()*6,life:30})}
 function dropAmmo(s,x,y){
-  const owned=[2,3,4,5,6,7,8].filter(index=>s.player.owned[index]);
+  const owned=[2,3,4,5,6,8].filter(index=>s.player.owned[index]);
   const weaponIndex=owned.length?owned[Math.floor(Math.random()*owned.length)]:(Math.random()<.5?2:3);
   const amount=[0,0,8,5,2,2,30,LASER_WEAPON_AMMO,60][weaponIndex];
   drop(s,'ammo',x,y,{weaponIndex,amount});
@@ -401,7 +401,7 @@ function useUfoWave(s){
   if(p.ufoWaves<=0){tell(s,'NO TIENES ONDAS OVNI');return}
   p.ufoWaves--;
   const maxRadius=Math.max(Math.hypot(p.x,p.y),Math.hypot(WALK_BOUNDS.width-p.x,p.y),Math.hypot(p.x,WALK_BOUNDS.height-p.y),Math.hypot(WALK_BOUNDS.width-p.x,WALK_BOUNDS.height-p.y));
-  s.shots.push({x:p.x,y:p.y,vx:0,vy:0,owner:'player',projectileType:'ufoWave',radius:0,maxRadius,expansionSpeed:430,hitEnemies:new Set()});
+  s.shots.push({x:p.x,y:p.y,vx:0,vy:0,owner:'player',projectileType:'ufoWave',damage:2,radius:0,maxRadius,expansionSpeed:430,hitEnemies:new Set()});
   s.events.push('ufoWave');tell(s,'ONDA OVNI ACTIVADA');
 }
 function cycleWeapon(s,direction=1){
@@ -654,11 +654,11 @@ export function stepGame(s,input,dt){
         }
       }
       for(const target of [...s.enemies]){
-        if(target===b.source||target.kind==='kid'||b.hitEnemies.has(target))continue;
+        if(target===b.source||b.hitEnemies.has(target)||(b.owner==='ufo'&&target.kind==='kid'))continue;
         const targetDistance=distance(target,b),radius=actorRadius(target);
         if(targetDistance+radius<previousRadius||targetDistance-radius>b.radius)continue;
         b.hitEnemies.add(target);
-        if(b.owner==='player'&&target.intangible)hitEnemy(s,target,target.hp,true);
+        if(b.owner==='player')hitEnemy(s,target,b.damage,target.intangible);
         else pushEnemyAway(s,target,b,48);
       }
       if(b.radius>=b.maxRadius)s.shots.splice(i,1);
@@ -753,7 +753,7 @@ export function startGame(s){
   });
   const blocks=new Map();
   for(const house of visible){const key=house.blockX+':'+house.blockY;if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(house)}
-  const initialKidCount=blocks.size?blocks.size*3:8,candidateBlocks=new Map();
+  const initialKidCount=blocks.size?blocks.size*4:10,candidateBlocks=new Map();
   for(const house of w.houses){
     const exit=houseExit(house),houseDistance=distance({x:exit.homeX,y:exit.homeY},s.player);
     if(houseDistance<=90||houseDistance>=1000||blocked(exit.x,exit.y,10,w))continue;
@@ -781,7 +781,7 @@ export function startGame(s){
   }
   const patrolSectors=Array.from({length:CITY_PATROL_TARGET},(_,index)=>index);
   for(let i=patrolSectors.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[patrolSectors[i],patrolSectors[j]]=[patrolSectors[j],patrolSectors[i]]}
-  for(const sector of patrolSectors.slice(0,CITY_PATROL_TARGET-4))
+  for(const sector of patrolSectors.slice(0,CITY_PATROL_TARGET-8))
     spawnCityPatrol(s,sector%CITY_PATROL_COLUMNS,Math.floor(sector/CITY_PATROL_COLUMNS));
 }
 export {WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX};
