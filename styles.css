@@ -58,6 +58,17 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .boost-indicator[hidden]{display:none}
 .start-screen,.pause-screen,.end-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#111725c9 0%,#0a0e18e8 78%);backdrop-filter:blur(2px);padding:24px}
 .start-screen[hidden],.pause-screen[hidden],.end-screen[hidden]{display:none}
+.test-tools{position:absolute;z-index:8;top:50%;right:18px;transform:translateY(-50%);display:grid;gap:10px;width:min(280px,calc(100vw - 36px));max-height:calc(100vh - 150px);overflow:auto;padding:18px;background:linear-gradient(145deg,#151a28f2,#17151df2);border:1px solid #74634d;box-shadow:0 18px 60px #050812aa;color:#e2ddd2;text-align:left}
+.test-tools[hidden]{display:none}
+.test-tools .eyebrow{margin:0;color:#d5a05e;font-size:9px;letter-spacing:.16em}
+.test-tools h2{margin:0 0 2px;font-size:24px;letter-spacing:.08em}
+.test-tools p:not(.eyebrow){margin:0;color:#bcb5aa;font-size:11px;line-height:1.5}
+.test-tools label{display:flex;justify-content:space-between;margin-top:4px;color:#d2ccbf;font-size:10px;letter-spacing:.1em}
+.test-tools label span{color:#918c84}
+.test-tools select,.test-tools input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #555361;background:#10141e;color:#eee5d7;font:13px Arial,sans-serif;accent-color:#ba8d5b}
+.test-tools select:focus-visible,.test-tools input:focus-visible{outline:1px solid #d5a05e;outline-offset:2px}
+.test-tools .start-button,.test-tools .menu-button{width:100%;padding:10px 14px;font-size:11px}
+.test-tools .test-message{min-height:16px;color:#e8c58b;font-size:10px}
 .title-mark{width:54px;height:54px;border:1px solid #b98d5b;display:grid;place-items:center;color:#e5c58d;background:linear-gradient(145deg,#202638bd,#171522bd);font:36px Georgia,serif;margin:0 0 32px;box-shadow:inset 0 0 0 4px #101522,0 8px 28px #07091275}.title-mark span{transform:none}
 .start-screen .eyebrow,.pause-screen .eyebrow,.end-screen .eyebrow{color:#d5a05e}
 h1,h2{font:500 clamp(54px,9vw,94px)/.95 Arial,sans-serif;letter-spacing:.16em;margin:14px 0 20px;color:#ede3d0;text-shadow:0 5px 24px #050812aa}
@@ -80,6 +91,7 @@ h2{font-size:clamp(42px,7vw,70px)}
 .start-button:disabled{opacity:.48;cursor:wait;filter:saturate(.55)}
 .menu-button{border:1px solid #686575;background:linear-gradient(135deg,#202638,#24212a);color:#e2ddd2;padding:11px 28px;font:500 14px Arial,sans-serif;letter-spacing:.14em;cursor:pointer}
 .menu-button:hover,.menu-button:focus-visible{background:linear-gradient(135deg,#30364a,#382b33);outline:1px solid #b9a986;outline-offset:3px}
+.menu-button:disabled{opacity:.48;cursor:wait;filter:saturate(.55)}
 .settings-screen{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:24px;background:#0d1018ed;backdrop-filter:blur(3px)}
 .settings-screen[hidden]{display:none}
 .settings-panel{width:min(440px,92vw);max-height:78vh;overflow:auto;padding:18px 22px;background:linear-gradient(145deg,#151a28f5,#17151df5);border:1px solid #74634d;box-shadow:0 18px 60px #050812aa;text-align:left}
@@ -95,4 +107,4 @@ h2{font-size:clamp(42px,7vw,70px)}
 .key-bindings>div:not(.key-bindings-title){display:grid;grid-template-columns:minmax(125px,auto) 1fr;align-items:center;gap:10px;font-size:12px;color:#c5c0b6}
 .key-bindings kbd{display:inline-block;width:max-content;max-width:100%;padding:4px 7px;border:1px solid #6b6559;background:#1e2229;color:#f1d39d;font:500 11px Arial,sans-serif;letter-spacing:.04em}
 @keyframes edge-glow{to{opacity:.68;filter:blur(18px)}}
-@media(max-width:760px){.vitals,.inventory{width:min(44vw,176px);padding:9px 10px}.vitals .eyebrow,.inventory .eyebrow{font-size:13px}.energy-label,.item-row{font-size:14px}.inventory{width:min(52vw,210px);bottom:clamp(76px,10vh,88px)}.inventory #weapon{font-size:12px}.score-box{top:14px;left:auto;right:14px;min-width:100px;padding:9px 10px}.score-box strong{font-size:24px}.clock{display:none}.owned-weapons-list{gap:6px}.owned-weapon{gap:5px;font-size:14px}.weapon-shortcut{width:18px;height:18px;font-size:12px}.owned-weapon-ammo{font-size:12px}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:11px}.controls b{font-size:12px}.power-indicators{top:8px;left:50%;transform:translateX(-50%);width:min(210px,52vw)}.settings-screen{padding:14px}.settings-panel{max-height:82vh;padding:14px 16px}.key-bindings{gap:5px}.key-bindings>div:not(.key-bindings-title){font-size:11px}.key-bindings kbd{font-size:10px}}
+@media(max-width:760px){.vitals,.inventory{width:min(44vw,176px);padding:9px 10px}.vitals .eyebrow,.inventory .eyebrow{font-size:13px}.energy-label,.item-row{font-size:14px}.inventory{width:min(52vw,210px);bottom:clamp(76px,10vh,88px)}.inventory #weapon{font-size:12px}.score-box{top:14px;left:auto;right:14px;min-width:100px;padding:9px 10px}.score-box strong{font-size:24px}.clock{display:none}.owned-weapons-list{gap:6px}.owned-weapon{gap:5px;font-size:14px}.weapon-shortcut{width:18px;height:18px;font-size:12px}.owned-weapon-ammo{font-size:12px}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:11px}.controls b{font-size:12px}.power-indicators{top:8px;left:50%;transform:translateX(-50%);width:min(210px,52vw)}.test-tools{top:88px;right:8px;transform:none;width:min(230px,calc(100vw - 16px));max-height:calc(100vh - 230px);gap:7px;padding:12px}.test-tools h2{font-size:19px}.test-tools p:not(.eyebrow){font-size:10px}.settings-screen{padding:14px}.settings-panel{max-height:82vh;padding:14px 16px}.key-bindings{gap:5px}.key-bindings>div:not(.key-bindings-title){font-size:11px}.key-bindings kbd{font-size:10px}}

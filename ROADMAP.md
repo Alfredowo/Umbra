@@ -1,6 +1,10 @@
 # Pendientes de Umbral
 
-Lista de ideas aún no implementadas o validadas. Las propuestas no cambian por sí solas las decisiones vigentes del GDD.
+Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas no cambian por sí solas las decisiones vigentes del GDD.
+
+## Herramientas de desarrollo
+
+- **Sala de pruebas (implementada):** entorno separado de la partida normal para elegir enemigos y generarlos bajo demanda. Permite reiniciar la escena para revisar comportamientos, sprites, ataques y efectos sin desbloquearlos durante una partida. Es una herramienta de desarrollo, no contenido de la versión final.
 
 ## Orden sugerido
 

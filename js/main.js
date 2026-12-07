@@ -1,5 +1,5 @@
 import {createWorld,MAP} from './world.js';
-import {createGame,stepGame,startGame,WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX} from './game.js';
+import {createGame,stepGame,startGame,spawnTestEnemies,TEST_ENEMIES,WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX} from './game.js';
 import {render,WORLD_ZOOM,artReady,onArtProgress} from './renderer.js';
 import {AudioSfx} from './audio.js';
 
@@ -11,14 +11,17 @@ const pointer={x:innerWidth/2,y:innerHeight/2};
 let mouseAttack=false,mouseAttackQueued=false,mouseAutoAim=false,weaponDelta=0;
 function clearHeldInput(){down.clear();pressed.clear();mouseAttack=false;mouseAttackQueued=false;mouseAutoAim=false;weaponDelta=0}
 const ui={
-  startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),
-  start:document.querySelector('#start'),restart:document.querySelector('#restart'),loading:document.querySelector('#assets-loading'),loadingText:document.querySelector('#asset-status'),loadingCount:document.querySelector('#asset-count'),loadingProgress:document.querySelector('#asset-progress'),reloadAssets:document.querySelector('#asset-retry'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),closeSettings:document.querySelector('#close-settings'),settingsScreen:document.querySelector('#settings-screen'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
+  startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),testTools:document.querySelector('#test-tools'),
+  start:document.querySelector('#start'),restart:document.querySelector('#restart'),openTest:document.querySelector('#open-test'),testEnemy:document.querySelector('#test-enemy'),testCount:document.querySelector('#test-count'),spawnTest:document.querySelector('#spawn-test'),resetTest:document.querySelector('#reset-test'),exitTest:document.querySelector('#exit-test'),testMessage:document.querySelector('#test-message'),loading:document.querySelector('#assets-loading'),loadingText:document.querySelector('#asset-status'),loadingCount:document.querySelector('#asset-count'),loadingProgress:document.querySelector('#asset-progress'),reloadAssets:document.querySelector('#asset-retry'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),closeSettings:document.querySelector('#close-settings'),settingsScreen:document.querySelector('#settings-screen'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
   musicVolume:document.querySelector('#music-volume'),effectsVolume:document.querySelector('#effects-volume'),masterVolume:document.querySelector('#master-volume'),
   musicVolumeValue:document.querySelector('#music-volume-value'),effectsVolumeValue:document.querySelector('#effects-volume-value'),masterVolumeValue:document.querySelector('#master-volume-value'),
   hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
   focusMeter:document.querySelector('#focus-meter'),focusValue:document.querySelector('#focus-value'),focusFill:document.querySelector('#focus-fill'),focusTrack:document.querySelector('#focus-track'),focusMode:document.querySelector('#focus-mode'),
   weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),ufoWaves:document.querySelector('#ufo-wave-count'),heals:document.querySelector('#heal-count'),armor:document.querySelector('#armor-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
 };
+for(const enemy of TEST_ENEMIES){
+  const option=document.createElement('option');option.value=enemy.id;option.textContent=enemy.label;ui.testEnemy.append(option);
+}
 let width=innerWidth,height=innerHeight,dpr=1,last=0,weaponListSignature='';
 let resourcesLoaded=false,resourcesFailed=false;
 function openSettings(){ui.settingsScreen.hidden=false}
@@ -35,12 +38,28 @@ function resize(){
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
-function begin(){
+function begin({testMode=false}={}){
   if(!resourcesLoaded)return;
   clearHeldInput();
-  audio.unlock();audio.startMusic();startGame(state);ui.startScreen.hidden=true;ui.pause.hidden=true;ui.end.hidden=true;
+  audio.unlock();audio.startMusic();startGame(state,{testMode});ui.startScreen.hidden=true;ui.pause.hidden=true;ui.end.hidden=true;ui.testTools.hidden=!testMode;
   ui.settingsScreen.hidden=true;ui.start.hidden=false;ui.openSettings.textContent='AJUSTES';
   gameElement.classList.add('playing');aimCursor.style.left=pointer.x+'px';aimCursor.style.top=pointer.y+'px';
+}
+function generateTestEnemies(){
+  const count=Math.max(1,Math.min(8,Math.floor(Number(ui.testCount.value)||1)));
+  ui.testCount.value=String(count);
+  state.events.length=0;
+  const spawned=spawnTestEnemies(state,ui.testEnemy.value,count);
+  for(const event of state.events)audio.play(event);
+  state.events.length=0;
+  ui.testMessage.textContent=spawned===count?`Generados: ${spawned}`:`Generados: ${spawned}. No hubo espacio para más.`;
+}
+function resetTestRoom(){
+  clearHeldInput();startGame(state,{testMode:true});ui.testMessage.textContent='Sala reiniciada.';
+}
+function leaveTestRoom(){
+  clearHeldInput();state.active=false;state.paused=false;state.over=false;state.testMode=false;
+  ui.testTools.hidden=true;ui.startScreen.hidden=false;ui.pause.hidden=true;ui.end.hidden=true;gameElement.classList.remove('playing');
 }
 function updateHud(){
   const p=state.player;
@@ -120,6 +139,7 @@ function frame(now){
 
 window.addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
+  if(e.target.closest?.('input,select,textarea')&&e.code!=='Escape')return;
   if(['Space','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
   if(e.code==='Escape'&&!ui.settingsScreen.hidden){closeSettings();return}
@@ -139,20 +159,26 @@ window.addEventListener('pointermove',e=>{
   aimCursor.style.left=pointer.x+'px';aimCursor.style.top=pointer.y+'px';
 });
 window.addEventListener('mousedown',e=>{
-  if(e.button===0&&!e.target.closest('button')){mouseAttack=true;mouseAttackQueued=state.active&&!state.paused}
-  if(e.button===2&&state.active&&!state.paused&&!state.over)mouseAutoAim=true;
+  const uiControl=e.target.closest?.('button,select,input');
+  if(e.button===0&&!uiControl){mouseAttack=true;mouseAttackQueued=state.active&&!state.paused}
+  if(e.button===2&&!uiControl&&state.active&&!state.paused&&!state.over)mouseAutoAim=true;
 });
 window.addEventListener('mouseup',e=>{if(e.button===0)mouseAttack=false;if(e.button===2)mouseAutoAim=false});
 window.addEventListener('contextmenu',e=>{if(state.active&&!state.paused&&!state.over)e.preventDefault()});
 window.addEventListener('pointercancel',clearHeldInput);
 window.addEventListener('wheel',e=>{
   if(!state.active||state.paused||state.over)return;
+  if(e.target.closest?.('select,input'))return;
   weaponDelta+=Math.sign(e.deltaY);e.preventDefault();
 },{passive:false});
 window.addEventListener('blur',clearHeldInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHeldInput()});
 ui.start.addEventListener('click',begin);
-ui.restart.addEventListener('click',begin);
+ui.restart.addEventListener('click',()=>begin({testMode:state.testMode}));
+ui.openTest.addEventListener('click',()=>begin({testMode:true}));
+ui.spawnTest.addEventListener('click',generateTestEnemies);
+ui.resetTest.addEventListener('click',resetTestRoom);
+ui.exitTest.addEventListener('click',leaveTestRoom);
 ui.openSettings.addEventListener('click',openSettings);
 ui.pauseSettings.addEventListener('click',openSettings);
 ui.closeSettings.addEventListener('click',closeSettings);
@@ -161,7 +187,7 @@ for(const [slider,output,key] of [[ui.musicVolume,ui.musicVolumeValue,'music'],[
   slider.addEventListener('input',()=>{output.value=slider.value+'%';output.textContent=output.value;audio.setVolume(key,Number(slider.value)/100)});
 }
 onArtProgress(updateAssetProgress);
-artReady.then(()=>{resourcesLoaded=true;ui.start.disabled=false;ui.loading.hidden=true}).catch(error=>{
+artReady.then(()=>{resourcesLoaded=true;ui.start.disabled=false;ui.openTest.disabled=false;ui.loading.hidden=true}).catch(error=>{
   resourcesFailed=true;ui.loadingText.textContent='NO SE PUDO CARGAR EL JUEGO';
   ui.loadingCount.textContent='REVISA TU CONEXIÓN Y VUELVE A INTENTAR';ui.reloadAssets.hidden=false;
   console.error('Falló la carga de los recursos visuales.',error);

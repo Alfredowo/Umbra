@@ -10,6 +10,7 @@ En Windows, inicia `start-game.bat`; abre un servidor local y el juego en el nav
 
 - [GDD — visión y decisiones de diseño](GDD.md)
 - [Pendientes priorizados](ROADMAP.md)
+- [Sala de pruebas](docs/test-room.md)
 - [Arquitectura del prototipo](docs/architecture.md)
 - [Reglas, controles y balance](docs/gameplay-and-balance.md)
 - [Progresión, enemigos y recompensas](docs/progression.md)
