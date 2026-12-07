@@ -6,8 +6,11 @@ Sprites y atlas creados para la dirección visual aprobada: cámara cenital 2D, 
 
 - `hero-walk-sheet.png`: atlas 4×4. Filas: frente, izquierda, derecha y espalda. Cada fila contiene cuatro cuadros de caminata; las diagonales usan la fila lateral correspondiente, sin rotar el sprite.
 - `npc-walk-atlas.png`: atlas 4×4. Filas: policía, niño, alienígena y espectro; cuatro cuadros de animación por fila.
+- `soldier-walk-sheet.png`: fila de cuatro cuadros de caminata del soldado con uniforme oliva y escopeta; su silueta es distinta a la del policía.
+- `exosuit-walk-sheet.png`: fila de cuatro cuadros orientados al frente; el soldado visible dentro del armazón abierto avanza con brazos robóticos y piernas mecánicas articuladas.
 - `monster-walk-atlas.png`: atlas 4×4 para los niños que aparecen durante la partida: cuatro monstruos sobrenaturales distintos con cuatro cuadros de caminata cada uno. El juego los dibuja como criaturas reales, aunque conservan su comportamiento actual.
 - `vehicles-atlas.png`: atlas 2×3, leído por filas: patrulla y camioneta; tanque y helicóptero; robot y OVNI.
+- `helicopter-body-sheet.png`: atlas 2×2 del fuselaje del helicóptero sin las palas del rotor; el juego dibuja el rotor en Canvas con giro continuo y desenfoque.
 - `rooftop-atlas.png`: atlas 2×2, leído por filas: techo borgoña, techo azul pizarra, azotea oliva y tienda.
 - `city-props-atlas.png`: atlas 2×2, leído por filas: reja, farol, calabazas y arbustos otoñales.
 - `pickup-atlas.png`: atlas 4×4 con dulces, curación, chaleco, armas y munición en orden de lectura.
@@ -18,4 +21,4 @@ Sprites y atlas creados para la dirección visual aprobada: cámara cenital 2D, 
 - `game-ui-atlas.png`: atlas 4×4 para sombra de sprites, luz ámbar, humo, destello, onda del OVNI y viñeta. La mira, los corazones y las barras del HUD conservan el estilo dibujado en CSS/Canvas.
 - `street-markings-atlas.png`: atlas 2×2 para pavimento, luz, raya de carril y paso peatonal; las marcas de carril y cruces no se muestran en el mapa.
 
-Los atlas transparentes se dibujan con celdas iguales. Los actores, pickups, proyectiles, avisos de ataque, golpes, cortes y partículas requieren sus sprites; el renderer informa en consola si un archivo no carga y ya no vuelve a dibujarlos con formas de respaldo. El HTML y CSS aún ordenan los paneles y textos del HUD.
+Los atlas transparentes se dibujan con celdas iguales. Las nuevas hojas del soldado, exotraje y fuselaje del helicóptero se cargan como PNG desde `assets/sprites/`; las demás hojas optimizadas usan WebP. Los actores, pickups, proyectiles, avisos de ataque, golpes, cortes y partículas requieren sus sprites; el renderer informa en consola si un archivo no carga y ya no vuelve a dibujarlos con formas de respaldo. El HTML y CSS aún ordenan los paneles y textos del HUD.

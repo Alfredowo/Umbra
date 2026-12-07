@@ -50,7 +50,7 @@ Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni 
 
 ## Recursos ya integrados
 
-El render usa imágenes PNG locales en `assets/sprites/`: textura de adoquín, techos cenitales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hoja animada de policía, niños, alienígena y espectro. El protagonista y los NPCs tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
+El render usa imágenes locales en `assets/sprites/`: textura de adoquín, techos cenitales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hojas de policía, soldado, exotraje abierto con el humano visible, niños, alienígena y espectro. El fuselaje del helicóptero se dibuja separado de las palas, que giran continuamente. Los personajes animados tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
 
 La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI.
 

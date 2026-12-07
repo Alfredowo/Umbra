@@ -17,7 +17,9 @@ const ART={
   actors:loadArt('../assets/sprites/optimized/npc-walk-atlas.webp'),
   monsters:loadArt('../assets/sprites/optimized/monster-walk-atlas.webp'),
   robotWalk:loadArt('../assets/sprites/optimized/robot-walk-sheet.webp'),
-  helicopterRotor:loadArt('../assets/sprites/optimized/helicopter-rotor-sheet.webp'),
+  helicopterBody:loadArt('../assets/sprites/helicopter-body-sheet.png'),
+  soldierWalk:loadArt('../assets/sprites/soldier-walk-sheet.png'),
+  exosuitWalk:loadArt('../assets/sprites/exosuit-walk-sheet.png'),
   roofs:loadArt('../assets/sprites/optimized/rooftop-atlas.webp'),
   vehicles:loadArt('../assets/sprites/optimized/vehicles-atlas.webp'),
   fire:loadArt('../assets/sprites/optimized/flamethrower-fire-atlas.webp'),
@@ -36,6 +38,46 @@ function drawAtlas(ctx,image,index,columns,rows,x,y,width,height,rotation=0){
   const smoothing=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;
   ctx.drawImage(image,(index%columns)*cellWidth,Math.floor(index/columns)*cellHeight,cellWidth,cellHeight,-width/2,-height/2,width,height);
   ctx.imageSmoothingEnabled=smoothing;ctx.restore();return true;
+}
+const atlasBoundsCache=new WeakMap();
+function atlasContentBounds(image,index,columns,rows){
+  if(!image.complete||!image.naturalWidth)return null;
+  let imageCache=atlasBoundsCache.get(image);
+  if(!imageCache){imageCache=new Map();atlasBoundsCache.set(image,imageCache)}
+  const key=`${index}:${columns}:${rows}`,cached=imageCache.get(key);
+  if(cached)return cached;
+  const cellWidth=image.naturalWidth/columns,cellHeight=image.naturalHeight/rows;
+  const cellX=(index%columns)*cellWidth,cellY=Math.floor(index/columns)*cellHeight;
+  const canvas=document.createElement('canvas');canvas.width=Math.ceil(cellWidth);canvas.height=Math.ceil(cellHeight);
+  const scan=canvas.getContext('2d',{willReadFrequently:true});
+  scan.drawImage(image,cellX,cellY,cellWidth,cellHeight,0,0,canvas.width,canvas.height);
+  const pixels=scan.getImageData(0,0,canvas.width,canvas.height).data;
+  let left=canvas.width,top=canvas.height,right=-1,bottom=-1;
+  for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+    if(pixels[(y*canvas.width+x)*4+3]<=16)continue;
+    if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;
+  }
+  if(right<left||bottom<top){imageCache.set(key,null);return null}
+  const scaleX=cellWidth/canvas.width,scaleY=cellHeight/canvas.height;
+  const bounds={x:cellX+left*scaleX,y:cellY+top*scaleY,width:(right-left+1)*scaleX,height:(bottom-top+1)*scaleY};
+  imageCache.set(key,bounds);return bounds;
+}
+function drawAtlasFit(ctx,image,index,columns,rows,x,y,maxWidth,maxHeight,rotation=0){
+  const bounds=atlasContentBounds(image,index,columns,rows);
+  if(!bounds)return false;
+  const scale=Math.min(maxWidth/bounds.width,maxHeight/bounds.height),width=bounds.width*scale,height=bounds.height*scale;
+  ctx.save();ctx.translate(x,y);if(rotation)ctx.rotate(rotation);
+  const smoothing=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(image,bounds.x,bounds.y,bounds.width,bounds.height,-width/2,-height/2,width,height);
+  ctx.imageSmoothingEnabled=smoothing;ctx.restore();return true;
+}
+function drawHelicopterRotor(ctx,x,y,rotation,time){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.translate(0,-11);
+  ctx.fillStyle='#777582';ctx.globalAlpha=.2;ctx.beginPath();ctx.ellipse(0,0,22,4,0,0,Math.PI*2);ctx.fill();
+  ctx.rotate((time*.055)%(Math.PI*2));ctx.globalAlpha=.5;ctx.fillStyle='#292835';ctx.fillRect(-22,-1.5,44,3);
+  ctx.globalAlpha=.28;ctx.fillStyle='#b4a9a0';ctx.fillRect(-20,-.5,40,1);
+  ctx.globalAlpha=.95;ctx.fillStyle='#262431';ctx.beginPath();ctx.arc(0,0,2.6,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;ctx.strokeStyle='#928b8e';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,0,1.4,0,Math.PI*2);ctx.stroke();ctx.restore();
 }
 const COMBAT_CROPS=[[131,162,190,192],[127,162,185,192],[124,128,181,224],[125,120,174,229],[109,156,228,178],[101,156,217,178],[53,123,232,206],[52,123,216,205],[109,80,224,209],[37,108,287,181],[61,135,246,155],[42,40,256,252],[126,79,224,205],[52,103,256,189],[142,132,164,154],[55,56,236,215]];
 function drawCombatSprite(ctx,index,x,y,width,height,rotation=0){
@@ -131,19 +173,25 @@ function drawDrop(ctx,d){
   ctx.restore();
 }
 
-function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null,angle=Math.PI/2,moving=true,monsterVariant=0){
+function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null,angle=Math.PI/2,moving=true,monsterVariant=0,rankId=''){
   const vehicle=Boolean(vehicleType);
   ctx.save();ctx.translate(x,y);
-  drawAtlas(ctx,ART.ui,10,4,4,0,8,vehicle?68:30,vehicle?18:13);
+  const shadowWidth=vehicleType==='exosuit'?52:vehicleType==='mech'?78:vehicleType==='helicopter'?76:vehicleType==='ufo'?76:vehicle?68:30;
+  const shadowHeight=vehicleType==='exosuit'?15:vehicleType==='mech'?20:vehicle?18:13;
+  drawAtlas(ctx,ART.ui,10,4,4,0,8,shadowWidth,shadowHeight);
   const vehicleSprite={patrol:0,van:1,tank:2,helicopter:3,exosuit:4,mech:4,ufo:5}[vehicleType];
-  if(vehicleType==='exosuit'||vehicleType==='mech'){
-    const frame=moving?Math.floor(time/135)%4:0,spriteW=vehicleType==='mech'?54:38,spriteH=vehicleType==='mech'?91:73;
-    drawAtlas(ctx,ART.robotWalk,frame,2,2,0,0,spriteW,spriteH);
+  if(vehicleType==='exosuit'){
+    const frame=moving?Math.floor(time/135)%4:0;
+    drawAtlasFit(ctx,ART.exosuitWalk,frame,4,1,0,0,42,64);
+  }else if(vehicleType==='mech'){
+    const frame=moving?Math.floor(time/135)%4:0;
+    drawAtlasFit(ctx,ART.robotWalk,frame,2,2,0,0,64,74);
   }else if(vehicleType==='helicopter'){
-    const frame=Math.floor(time/42)%2,rotation=angle+Math.PI/2;
-    drawAtlas(ctx,ART.helicopterRotor,frame,2,2,0,0,64,64,rotation);
+    const rotation=angle+Math.PI/2;
+    drawAtlas(ctx,ART.helicopterBody,0,2,2,0,0,72,62,rotation);
+    drawHelicopterRotor(ctx,0,0,rotation,time);
   }else if(vehicleSprite!==undefined&&vehicleType!=='specter'){
-    const dimensions={patrol:[53,36],van:[62,41],tank:[59,48],helicopter:[64,55],exosuit:[48,56],mech:[67,70],ufo:[66,45]};
+    const dimensions={patrol:[53,36],van:[62,41],tank:[59,48],helicopter:[64,55],exosuit:[48,56],mech:[67,70],ufo:[73,50]};
     const [baseW,baseH]=dimensions[vehicleType]||[52,42],spriteW=Math.round(baseW*1.3),spriteH=Math.round(baseH*1.3);
     const floatY=vehicleType==='ufo'?Math.sin(time/145)*2:vehicleType==='mech'?Math.sin(time/190):0;
     const rotation=vehicleType==='ufo'?0:angle+Math.PI/2;
@@ -154,6 +202,9 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
   }else if(kind==='kid'){
     const row=Math.abs(monsterVariant)%4,frame=moving?Math.floor(time/125)%4:0;
     drawAtlas(ctx,ART.monsters,row*4+frame,4,4,0,-2,43,47);
+  }else if(kind==='cop'&&rankId==='soldier'){
+    const frame=moving?Math.floor(time/125)%4:0;
+    drawAtlasFit(ctx,ART.soldierWalk,frame,4,1,0,-2,36,44);
   }else{
     const actorRow={cop:0,alien:2,specter:3}[kind];
     if(actorRow!==undefined){
@@ -162,9 +213,9 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
       drawAtlas(ctx,ART.actors,actorRow*4+frame,4,4,0,-2,spriteW,spriteH);
     }
   }
-  const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-54:vehicleType==='ufo'?-49:vehicleType==='tank'?-51:vehicleType?-47:-24;
+  const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-60:vehicleType==='ufo'?-54:vehicleType==='tank'?-51:vehicleType?-47:-24;
   const barColor=kind==='player'?'#778d73':kind==='alien'?'#c47a62':'#b86b67';
-  if(kind!=='specter')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?62:vehicleType==='ufo'?60:vehicleType==='tank'?60:vehicle?54:31,barColor);
+  if(kind!=='specter')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?66:vehicleType==='ufo'?64:vehicleType==='tank'?60:vehicle?54:31,barColor);
   ctx.restore();
 }
 function drawFlameCloud(ctx,flame,time){
@@ -248,7 +299,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
       ctx.globalAlpha=.12+.48*progress;
     }
     const monsterVariant=e.kind==='kid'?Math.abs(Math.floor((e.homeX??e.x)/MAP.block)*3+Math.floor((e.homeY??e.y)/MAP.block)*5)%4:0;
-    drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant);
+    drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant,e.rankId);
     ctx.globalAlpha=1;
   }
   for(const e of s.enemies)if(e.windup>0){
