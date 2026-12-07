@@ -1,0 +1,105 @@
+# Controles, mundo, sistemas y balance
+
+Este documento describe las reglas actuales del prototipo. Los valores son parámetros vigentes, no cifras finales. Si el código y esta documentación difieren, verifica primero la implementación y registra aquí la decisión acordada.
+
+## Controles actuales
+
+| Acción | Control |
+| --- | --- |
+| Moverse | W, A, S, D; diagonales combinando teclas |
+| Apuntar | Posición del mouse |
+| Atacar / disparar | Mantener clic izquierdo; apunta en la dirección del mouse |
+| Autoapuntar | Mantener clic derecho; sigue disponible sin carga de Ultra Instinto |
+| Ultra Instinto | Mantener Shift cuando haya carga |
+| Dash | Espacio; usa la última dirección de movimiento |
+| Consumir dulce | E |
+| Usar onda OVNI (un solo uso por pickup) | R |
+| Cambiar arma | Rueda del mouse o teclas 1–9 |
+| Curarse | Q |
+| Pausar | Escape |
+
+La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques al terminar cada enfriamiento.
+
+## Mapa y cámara
+
+- Tamaño nominal: **5,120 × 3,840 unidades**.
+- Cuadra: **640 × 640 unidades**.
+- Ancho de calle: **132 unidades**.
+- Generación actual: **8 columnas × 6 filas = 48 cuadras**; cada cuadra crea cuatro edificios (tres casas y una tienda) y dos árboles: **192 edificios y 96 árboles**. No se generan autos (`cars` queda vacío).
+- Los edificios miden **132 × 120** o **132 × 112 unidades**. Los árboles tienen radios de **23** o **24 unidades**.
+- Los límites transitables se calculan con `streetEnd(size) = max(size, floor((size - 1) / 640) * 640 + 132)`. En esta configuración quedan en **5,120 × 3,840 unidades**, iguales al tamaño nominal.
+- Las colisiones consideran los edificios mediante límites aproximados a partir de la silueta opaca del techo. Los árboles no bloquean el movimiento. El jugador usa radio **9** para colisionar con edificios y radio **13** para los impactos radiales; sus márgenes laterales en los bordes son **9 × 13**. Para el desplazamiento de policías a pie se usa radio **12**, para vehículos comunes **21** y para el tanque **27**.
+- Al iniciar, cada cuadra genera entre **1 y 3 grupos** de niños (probabilidades **50%**, **35%** y **15%**). Cada grupo contiene **1**, **2** o **3** niños (probabilidades **3%**, **42%** y **55%**), separados radialmente **14 unidades**. Se eligen edificios de cada cuadra sin limitarse a los que están en pantalla. Cada niño visita edificios, espera **2–5 s** y después se desplaza a uno de hasta **6** edificios cercanos (a no más de **1,280 unidades**), excluyendo el actual y el anterior. Su casa asignada se elige entre las casas situadas a **2–4 cuadras** del edificio inicial; si no hay candidatas, se elige la más lejana disponible. Al activarse la alerta regresa a esa casa. La aparición gradual dura **0.55 s**.
+- La policía aparece fuera del rectángulo visible, a **24 unidades** del borde. La dirección de movimiento del jugador determina el lado preferido: **55%** al frente, **20%** a cada flanco y **5%** al lado opuesto; sin movimiento, el lado es aleatorio. Cada punto se valida evitando edificios. El sistema intenta hasta **100** posiciones por punto y hasta **32** puntos para separar a los actores; si no encuentra espacio libre, conserva el mejor candidato. La alerta se activa con el primer golpe que conecta; no se activa automáticamente por tiempo.
+- Para ubicar salidas de nuevos niños, se prefieren edificios entre **150 y 720 unidades** del jugador; si no hay candidatas válidas, se elige entre todos los edificios.
+
+## Jugador y recursos
+
+Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`, es decir, **(2,560; 1,920)** unidades; tiene **5/5 de vida**, **100/100 de energía**, **0 puntos**, **0 dulces**, **0 curaciones**, **0 munición** y solo los puños.
+
+### Vida
+
+- Vida inicial y máxima: **5 unidades**, presentadas como corazones.
+- Los golpes reducen la vida. El jugador no recibe daño durante el dash (**0.19 s**) ni durante **1.1 s** después de recibir un golpe.
+- La partida termina al llegar a **0** de vida. La ficción y la pantalla final lo presentan como que la policía alcanzó al protagonista.
+- Un botiquín guardado restaura hasta **2 unidades**. La curación real es `min(2, vida máxima - vida actual)`, así que no puede superar cinco corazones.
+- Los botiquines se acumulan y solo se consumen al pulsar Q cuando falta vida.
+- Policía y proyectiles hacen normalmente **1** de daño; camioneta hace **1** por proyectil y tanque **2** por contacto y por proyectil. El contacto de policías y vehículos comunes se comprueba a menos de **52 unidades**, con enfriamiento de **0.85 s**; el espectro daña a menos de **35 unidades** cada **1.1 s**. El OVNI ataca con su onda, que hace **2** de daño.
+
+### Energía
+
+- Energía inicial y máxima: **100**.
+- La energía no se regenera en el mismo paso en que se gasta. Tras gastar energía, espera **0.20 s** si conserva energía; al llegar a **0**, la pausa es de **0.80 s**. Después regenera **15 unidades por segundo**, limitada a 100, o **36** durante el subidón.
+- Fórmula de regeneración: tras la pausa de **0.20 s** (o **0.80 s** si se vació), `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **15** en estado normal y **36** durante el subidón. Recuperar de cero a 100 tarda aproximadamente **6.67 s** en estado normal, más la pausa tras el último gasto.
+- Usar un dulce activa el subidón y restaura la energía al máximo (**100**).
+- Los disparos consumen munición, no energía. Un arma de disparo sin munición usa el golpe de puños, que sí cuesta energía.
+
+### Dulces y Subidón
+
+- El dulce se añade al inventario al tocarlo; se activa manualmente con E.
+- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo. El HUD lo llama **Subidón**.
+- Usar un dulce restaura la energía a **100** y activa el subidón durante **14 s**. Mientras dura, la regeneración sube de **15** a **36 unidades/s**.
+- El dash cuesta hasta **23** unidades en modo normal y **18.4** durante el subidón. Si queda energía positiva pero menos que el costo, el dash se permite y consume lo disponible hasta dejar la barra en **0**; con energía en cero no se puede usar. Los puños cuestan **8** normalmente (**6.4** con subidón) y la navaja **11** (**8.8** con subidón).
+- Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
+- Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
+- El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
+- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento.
+
+### Ultra Instinto
+
+- Se carga al recoger dulces especiales; cada uno aporta hasta **45** puntos a una barra de **100**. El exceso se descarta cuando la barra está llena. Mantener **Shift** activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
+- El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
+- El autoapuntado es independiente de este efecto y se activa al mantener **clic derecho**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
+- Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla.
+
+## Ataque y armas
+
+El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro del alcance y delante del personaje. La comprobación direccional actual es `(dirección al objetivo · dirección de mirada) > -0.05`, es decir, permite un arco frontal ligeramente mayor que 180°.
+
+`rate` es el tiempo entre ataques, en segundos. Se mantiene igual durante el subidón.
+
+| Arma | Tipo | Daño | Alcance | Enfriamiento | Energía |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Puños | Cuerpo a cuerpo | 1 | 43 | 0.34 s | 8 |
+| Navaja | Cuerpo a cuerpo | 2 | 65 | 0.38 s | 11 |
+| Pistola | Disparo | 2 | 340 | 0.52 s | Sin coste al disparar |
+| Escopeta | Disparo disperso, 5 perdigones | 1 por perdigón | 195 | 0.90 s | Sin coste al disparar |
+| Bazuca | Explosivo en área | 9 | 520 | 1.05 s | Sin coste al disparar |
+| Granadas | Explosivo arrojadizo de un uso (radio 140) | 8 | 300 | 0.75 s | Sin coste al lanzar |
+| Ametralladora | Disparo rápido | 2 | 420 | 0.105 s | Sin coste al disparar |
+| Rayo láser | Rayo sostenido hasta el borde mientras se mantiene el clic | 6 | Borde del mapa | 1 carga cada 0.90 s | Sin coste al disparar |
+| Lanzallamas | Nube cónica continua mientras se mantiene el clic | 2 por impacto | 130 | 1 unidad cada 0.105 s | Sin coste al disparar |
+
+Las armas de disparo y arrojadizas requieren munición; solo puños y navaja gastan energía al atacar. Pistola, escopeta, bazuca, granadas y ametralladora usan proyectiles; la escopeta lanza cinco perdigones en un abanico de **0.24 rad**. La bazuca explota en un radio de **58** y las granadas en un radio de **140** tras una mecha de **0.8 s**. Las explosiones del jugador dañan a los enemigos dentro del radio con `max(1, round(daño × (1 - distancia / radio)))`.
+
+Mientras se mantiene el clic, el láser del jugador extiende un rayo hasta el borde del mapa durante **0.35 s** y lo conserva hasta soltar el botón o agotar las **5 cargas**. Consume una carga al activarse y otra cada **0.90 s**; cada enemigo alcanzado recibe daño como máximo una vez cada **0.90 s**. El lanzallamas mantiene una sola nube de fuego mientras se sostiene el clic; crece durante **0.28 s**, sigue al jugador y a su mira, y alcanza hasta **130 unidades**. Consume una unidad de combustible cada **0.105 s** (las **60 unidades** duran hasta **6.3 s**) y desaparece al soltar el botón o quedarse sin combustible. El exotraje lanza nubes de **0.78 s** que siguen su movimiento y espera **1.25–1.35 s** antes de la siguiente. Al quedarse sin munición, el siguiente ataque usa los puños: daño **1**, alcance **43**, coste **8** y enfriamiento de **0.34 s**.
+
+El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas**, una ametralladora **30 balas** y un lanzallamas **60 unidades de combustible**. Cada soldado exotraje suelta un lanzallamas; cada robot gigante derrotado suelta siempre un rayo láser con **5 disparos**. Los drops de munición eligen al azar entre los tipos de munición de las armas que ya posee el jugador, excepto el láser. Si aún no posee ninguno de esos tipos, se elige pistola o escopeta con **50%** de probabilidad cada una. Las cantidades son las indicadas arriba. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–9** las seleccionan directamente.
+
+Los proyectiles comunes del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**; los rayos y disparos láser comprueban la distancia al segmento del rayo con radios de **26 unidades** para enemigos y **22** para el jugador. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso: alcanzan al jugador a menos de **22 unidades**, o **30** para cohetes. Las balas policiales lentas que no sean de escopeta (velocidad base de hasta **300**) y las balas de ametralladora persisten hasta impactar o salir del mapa. Los perdigones de escopeta y los demás proyectiles se eliminan al salir de los límites transitables o al agotar su alcance. La pistola del jugador no tiene alcance máximo de proyectil y sus balas persisten hasta impactar o salir del mapa; los **340** de la tabla son el alcance al que dispara la policía con pistola.
+
+## Reloj y actualización
+
+- El reloj de la interfaz inicia a las **23:47** del **31 de octubre**.
+- Avanza **un minuto de juego por cada segundo del tiempo de mundo**: `total = 47 + floor(elapsed)`, `minuto = total mod 60`, `hora = (23 + floor(total / 60)) mod 24`. El tiempo de mundo se ralentiza al **35%** mientras Ultra Instinto está activo.
+- El ciclo de actualización limita cada `Δt` a **0.04 s**: `Δt = min(0.04, (ahora - anterior) / 1000)`. Si un cuadro tarda más de 40 ms, el tiempo excedente no se añade a esa actualización.
