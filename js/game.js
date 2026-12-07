@@ -1,4 +1,4 @@
-import {MAP,WALK_BOUNDS,blocked,houseExit,randomHouseExit,randomOffscreenPoint} from './world.js';
+import {MAP,WALK_BOUNDS,blocked,buildingExit,randomBuildingExit,randomOffscreenPoint} from './world.js';
 
 const WEAPONS=[
   {name:'Puños',kind:'melee',cost:8,range:43,damage:1,rate:.34},
@@ -74,11 +74,30 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
     fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
     angle:Math.random()*Math.PI*2,cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0};
 }
-function makeKid(player,world,minDistance=150,maxDistance=720,house=null,spawnOffset={x:0,y:0}){
-  const exit=house?houseExit(house):randomHouseExit(world,player,minDistance,maxDistance);
-  return {kind:'kid',x:exit.x+spawnOffset.x,y:exit.y+spawnOffset.y,homeX:exit.homeX,homeY:exit.homeY,hp:1,maxHp:1,
-    speed:34,angle:Math.random()*Math.PI*2,cool:.4+Math.random(),homeTimer:36+Math.random()*20,
-    goingHome:false,emerging:.55,hide:0};
+function chooseKidHomeBuilding(world,visitBuilding){
+  const homes=world.houses.length?world.houses:world.buildings;
+  const measured=homes.filter(building=>building!==visitBuilding)
+    .map(building=>({building,distance:distance(buildingExit(building),buildingExit(visitBuilding))}));
+  const distant=measured.filter(candidate=>candidate.distance>=MAP.block*2);
+  const nearbyDistant=distant.filter(candidate=>candidate.distance<=MAP.block*4);
+  const choices=nearbyDistant.length?nearbyDistant:distant;
+  if(choices.length)return choices[Math.floor(Math.random()*choices.length)].building;
+  measured.sort((a,b)=>b.distance-a.distance);
+  return measured[0]?.building||visitBuilding;
+}
+function makeKid(player,world,minDistance=150,maxDistance=720,building=null,spawnOffset={x:0,y:0},homeBuilding=null){
+  const exit=building?buildingExit(building):randomBuildingExit(world,player,minDistance,maxDistance);
+  const home=buildingExit(homeBuilding||chooseKidHomeBuilding(world,exit.building));
+  return {kind:'kid',x:exit.x+spawnOffset.x,y:exit.y+spawnOffset.y,homeBuilding:home.building,homeX:home.homeX,homeY:home.homeY,hp:1,maxHp:1,
+    visitBuilding:exit.building,previousBuilding:null,visitX:exit.x,visitY:exit.y,houseWait:2+Math.random()*3,waitingAtHouse:true,
+    speed:34,angle:Math.random()*Math.PI*2,cool:.4+Math.random(),goingHome:false,emerging:.55,hide:0};
+}
+function nextKidBuilding(world,currentBuilding,previousBuilding){
+  const nearby=world.buildings.filter(building=>building!==currentBuilding&&building!==previousBuilding)
+    .map(building=>({building,distance:distance(buildingExit(building),buildingExit(currentBuilding))}))
+    .filter(candidate=>candidate.distance<=MAP.block*2)
+    .sort((a,b)=>a.distance-b.distance).slice(0,6);
+  return nearby.length?nearby[Math.floor(Math.random()*nearby.length)].building:currentBuilding;
 }
 
 export function createGame(world){
@@ -564,17 +583,21 @@ export function stepGame(s,input,dt){
     const d=distance(e,p)||1,dx=(p.x-e.x)/d,dy=(p.y-e.y)/d,enemySpeed=e.kind==='cop'||e.kind==='alien'?e.speed*pressure:e.speed;e.cool-=worldDt;
     if(e.kind==='kid'){
       e.emerging=Math.max(0,e.emerging-worldDt);
-      e.homeTimer-=worldDt;
-      if(e.homeTimer<=0)e.goingHome=true;
+      if(s.alerted)e.goingHome=true;
       if(e.goingHome){
         const hx=e.homeX-e.x,hy=e.homeY-e.y,homeDistance=Math.hypot(hx,hy);
         if(homeDistance<16){s.enemies.splice(s.enemies.indexOf(e),1);continue}
         moveActor(s,e,hx,hy,e.speed*1.35,worldDt,9);
-      }else if(s.alerted){
-        moveActor(s,e,-dx,-dy,e.speed,worldDt,9);
+      }else if(e.waitingAtHouse){
+        e.houseWait-=worldDt;
+        if(e.houseWait<=0){
+          e.previousBuilding=e.visitBuilding;e.visitBuilding=nextKidBuilding(s.world,e.visitBuilding,e.previousBuilding);
+          const nextExit=buildingExit(e.visitBuilding);e.visitX=nextExit.x;e.visitY=nextExit.y;e.waitingAtHouse=false;
+        }
       }else{
-        e.angle+=(Math.random()-.5)*worldDt;
-        moveActor(s,e,Math.cos(e.angle),Math.sin(e.angle),e.speed*.25,worldDt,9);
+        const houseDx=e.visitX-e.x,houseDy=e.visitY-e.y,visitDistance=Math.hypot(houseDx,houseDy);
+        if(visitDistance<16){e.waitingAtHouse=true;e.houseWait=2+Math.random()*3}
+        else moveActor(s,e,houseDx,houseDy,e.speed,worldDt,9);
       }
     }else if(e.vehicleType==='ufo'){
       e.dashTimer-=worldDt;
@@ -754,10 +777,16 @@ export function startGame(s){
     buildingsByBlock.get(key).push(building);
   }
   for(const buildings of buildingsByBlock.values()){
-    const house=buildings[Math.floor(Math.random()*buildings.length)],rotation=Math.random()*Math.PI*2;
-    for(let i=0;i<2;i++){
-      const angle=rotation+i*Math.PI,offset={x:Math.cos(angle)*14,y:Math.sin(angle)*14};
-      s.enemies.push(makeKid(s.player,w,0,0,house,offset));
+    const firstBuilding=Math.floor(Math.random()*buildings.length),groupRoll=Math.random();
+    const groupCount=Math.min(buildings.length,groupRoll<.5?1:groupRoll<.85?2:3);
+    for(let groupIndex=0;groupIndex<groupCount;groupIndex++){
+      const building=buildings[(firstBuilding+groupIndex)%buildings.length],rotation=Math.random()*Math.PI*2;
+      const homeBuilding=chooseKidHomeBuilding(w,building);
+      const sizeRoll=Math.random(),groupSize=sizeRoll<.03?1:sizeRoll<.45?2:3;
+      for(let i=0;i<groupSize;i++){
+        const angle=rotation+i*Math.PI*2/groupSize,offset={x:Math.cos(angle)*14,y:Math.sin(angle)*14};
+        s.enemies.push(makeKid(s.player,w,0,0,building,offset,homeBuilding));
+      }
     }
   }
   const patrolSectors=Array.from({length:CITY_PATROL_TARGET},(_,index)=>index);
