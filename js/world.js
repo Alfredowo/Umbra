@@ -9,6 +9,21 @@ const ROOF_ALPHA_BOUNDS=[
   [73,71,535,510]
 ];
 const ROOF_CELL_WIDTH=1281/2,ROOF_CELL_HEIGHT=1228/2,BUILDING_SPRITE_PADDING=10;
+const CITY_COLUMNS=Math.ceil(MAP.width/MAP.block),CITY_ROWS=Math.ceil(MAP.height/MAP.block);
+const blockKey=(column,row)=>row*CITY_COLUMNS+column;
+
+function buildingsInBounds(world,left,top,right,bottom){
+  const grid=world.buildingGrid;
+  if(!grid)return world.buildings;
+  const minColumn=Math.max(0,Math.floor(left/MAP.block)),maxColumn=Math.min(CITY_COLUMNS-1,Math.floor(right/MAP.block));
+  const minRow=Math.max(0,Math.floor(top/MAP.block)),maxRow=Math.min(CITY_ROWS-1,Math.floor(bottom/MAP.block));
+  const candidates=[];
+  for(let row=minRow;row<=maxRow;row++)for(let column=minColumn;column<=maxColumn;column++){
+    const bucket=grid.get(blockKey(column,row));
+    if(bucket)candidates.push(...bucket);
+  }
+  return candidates;
+}
 
 function buildingCollisionBounds(x,y,w,h,roofIndex){
   const [left,top,right,bottom]=ROOF_ALPHA_BOUNDS[roofIndex];
@@ -41,12 +56,18 @@ export function createWorld(){
       trees.push({x:x+570,y:y+310,r:23},{x:x+290,y:y+555,r:24});
     }
   }
-  return {buildings,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
+  const buildingGrid=new Map();
+  for(const building of buildings){
+    const key=blockKey(building.blockX,building.blockY);
+    if(!buildingGrid.has(key))buildingGrid.set(key,[]);
+    buildingGrid.get(key).push(building);
+  }
+  return {buildings,buildingGrid,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
 }
 
 export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.height){
   if(x<edgeX||y<edgeY||x>maxX-edgeX||y>maxY-edgeY)return true;
-  for(const b of world.buildings){
+  for(const b of buildingsInBounds(world,x-r,y-r,x+r,y+r)){
     const {left,top,right,bottom}=b.collisionBounds||{left:b.x,top:b.y,right:b.x+b.w,bottom:b.y+b.h};
     const nearestX=Math.max(left,Math.min(x,right)),nearestY=Math.max(top,Math.min(y,bottom));
     const dx=x-nearestX,dy=y-nearestY;
@@ -56,7 +77,9 @@ export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.heig
 }
 
 export function segmentIntersectsBuilding(x1,y1,x2,y2,world,radius=0){
-  for(const building of world.buildings){
+  const left=Math.min(x1,x2)-radius,right=Math.max(x1,x2)+radius;
+  const top=Math.min(y1,y2)-radius,bottom=Math.max(y1,y2)+radius;
+  for(const building of buildingsInBounds(world,left,top,right,bottom)){
     const bounds=building.collisionBounds||{left:building.x,top:building.y,right:building.x+building.w,bottom:building.y+building.h};
     const axes=[
       [x1,x2-x1,bounds.left-radius,bounds.right+radius],
