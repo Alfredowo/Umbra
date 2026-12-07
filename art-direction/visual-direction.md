@@ -33,8 +33,10 @@ Dar a Umbral una identidad nocturna y melancólica con pixel art cuidado, color 
 | Lámparas y ventanas | Ámbar | #d99b53 |
 | Bala común clara | Crema mate | #e7d6ae |
 | Bala común oscura | Cobre mate | #c77955 |
-| Láser del robot | Cian blanco | #9beaff |
-| Onda del OVNI | Ámbar-violeta | #e6a65e / #bd8ee8 |
+| Láser del robot | Cian blanco | #8deaff / #ffffff |
+| Láser del jugador | Turquesa claro | #72d7c4 / #ffffff |
+| Onda del OVNI | Centro blanco y borde violeta | #ffffff / #b994e8 |
+| Onda del jugador | Centro blanco y borde violeta cálido | #ffffff / #c18fe8 |
 
 Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni dejar estelas. Evitar una paleta cyberpunk dominante; el cian queda reservado al láser y como acento muy pequeño.
 
@@ -42,15 +44,15 @@ Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni 
 
 1. **Balas comunes:** formas sólidas, bordes definidos, sin bloom ni estela.
 2. **Destello de disparo:** breve, pequeño y de borde duro; sin halo persistente.
-3. **Láser del robot:** único rayo brillante con resplandor concentrado.
-4. **Onda del OVNI:** anillo expansivo luminoso; glow limitado al borde de la onda.
+3. **Láser:** rayo brillante con núcleo blanco y resplandor concentrado; el robot usa cian, el jugador turquesa, y la carga del robot se indica con una línea punteada.
+4. **Ondas expansivas:** la del OVNI y la del jugador comparten grosor, núcleo blanco y nivel de resplandor; cambia ligeramente el tono violeta del borde.
 5. **Iluminación ambiental:** lámparas y ventanas pueden proyectar charcos suaves de luz sobre el suelo.
 
 ## Recursos ya integrados
 
 El render usa imágenes PNG locales en `assets/sprites/`: textura de adoquín, techos cenitales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hoja animada de policía, niños, alienígena y espectro. El protagonista y los NPCs tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
 
-La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para el láser del robot y la onda del OVNI.
+La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI.
 
 ## Prueba de legibilidad pendiente
 

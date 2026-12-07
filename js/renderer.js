@@ -177,23 +177,32 @@ function drawFlameCloud(ctx,flame,time){
 function drawProjectile(ctx,b){
   const angle=Math.atan2(b.vy,b.vx),enemy=b.owner==='cop';
   if(b.projectileType==='ufoWave'){
-    const color=b.owner==='player'?'#c86bff':'#b994e8';
-    ctx.save();ctx.globalAlpha=.9;ctx.shadowColor=color;ctx.shadowBlur=13;
-    ctx.strokeStyle=color;ctx.lineWidth=5;ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.stroke();
+    const color=b.owner==='player'?'#c18fe8':'#b994e8';
+    ctx.save();ctx.globalAlpha=.95;ctx.shadowColor=color;ctx.shadowBlur=17;
+    ctx.strokeStyle=color;ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.stroke();
+    ctx.shadowBlur=0;ctx.globalAlpha=.94;ctx.strokeStyle='#fff';ctx.lineWidth=1.25;ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.stroke();
     ctx.restore();
     return;
   }
   if(b.projectileType==='laser'){
     const length=b.beamLength!==undefined?b.beamLength*(b.beamProgress??1):83;
     const fade=b.continuous?1:b.remainingTime<.14?Math.max(0,b.remainingTime/.14):1;
-    ctx.save();ctx.globalAlpha=fade;
-    drawCombatSprite(ctx,enemy?9:10,b.x+Math.cos(angle)*length/2,b.y+Math.sin(angle)*length/2,length,enemy?8:4,angle);
+    const color=enemy?'#8deaff':'#72d7c4';
+    ctx.save();ctx.globalAlpha=fade;ctx.translate(b.x,b.y);ctx.rotate(angle);ctx.lineCap='round';ctx.shadowColor=color;ctx.shadowBlur=17;
+    ctx.strokeStyle=color;ctx.lineWidth=enemy?6:4;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
+    ctx.shadowBlur=0;ctx.strokeStyle='#fff';ctx.lineWidth=enemy?2:1.5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
     ctx.restore();return;
   }
-  const sprites={bullet:0,enemyBullet:1,pellet:2,enemyPellet:3,machine:4,enemyMachine:5,rocket:6,enemyRocket:7,grenade:8,pistolBullet:0};
+  if(b.projectileType==='pellet'||b.projectileType==='enemyPellet'){
+    const fill=enemy?'#d58a5d':'#f3e4b2',outline=enemy?'#493239':'#66543a';
+    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=outline;ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(b.x,b.y,3,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.restore();return;
+  }
+  const sprites={bullet:0,enemyBullet:1,machine:4,enemyMachine:5,rocket:6,enemyRocket:7,grenade:8,pistolBullet:0};
   const index=sprites[b.projectileType];
   if(index===undefined){console.error(`No hay sprite configurado para el proyectil: ${b.projectileType}`);return}
-  const dimensions=b.projectileType==='grenade'?[17,17]:b.projectileType.includes('Rocket')||b.projectileType==='rocket'?[26,12]:b.projectileType.includes('Machine')||b.projectileType==='machine'?[20,8]:b.projectileType.includes('Pellet')||b.projectileType==='pellet'?[9,9]:[15,9];
+  const dimensions=b.projectileType==='grenade'?[17,17]:b.projectileType.includes('Rocket')||b.projectileType==='rocket'?[26,12]:b.projectileType.includes('Machine')||b.projectileType==='machine'?[20,8]:[15,9];
   drawCombatSprite(ctx,index,b.x,b.y,dimensions[0],dimensions[1],angle);
 }
 
@@ -249,7 +258,9 @@ export function render(ctx,width,height,s,world,time,realTime=time){
     }else if(e.vehicleType==='mech'){
       const rayEnd=rayEndAtMapEdge(e.x,e.y,e.targetX,e.targetY);
       const length=Math.hypot(rayEnd.x-e.x,rayEnd.y-e.y),angle=Math.atan2(rayEnd.y-e.y,rayEnd.x-e.x);
-      drawCombatSprite(ctx,9,e.x+Math.cos(angle)*length/2,e.y+Math.sin(angle)*length/2,length,8,angle);
+      ctx.save();ctx.translate(e.x,e.y);ctx.rotate(angle);ctx.lineCap='round';ctx.shadowColor='#ff526d';ctx.shadowBlur=15;
+      ctx.strokeStyle='#ff566e';ctx.lineWidth=4;ctx.setLineDash([12,8]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
+      ctx.shadowBlur=0;ctx.strokeStyle='#fff0df';ctx.lineWidth=1.5;ctx.setLineDash([2,9]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();ctx.setLineDash([]);ctx.restore();
     }else{
       const size=42+Math.sin(time/50)*8;drawAtlas(ctx,ART.ui,3,4,4,e.targetX,e.targetY,size,size);
     }
@@ -265,7 +276,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   if(p.attackAnim>0){
     const aimAngle=Math.atan2(p.fy,p.fx),progress=Math.max(0,Math.min(1,1-p.attackAnim/Math.max(.01,p.attackDuration||.16)));
     if(p.attackWeapon===1){
-      const sweep=1-(1-progress)*(1-progress),bladeAngle=aimAngle-1.25+sweep*2.5,trail=Math.sin(Math.PI*progress);
+      const sweep=1-(1-progress)*(1-progress),bladeAngle=aimAngle-.22+sweep*.44,trail=Math.sin(Math.PI*progress);
       ctx.globalAlpha=.9*trail;drawCombatSprite(ctx,12,p.x+Math.cos(bladeAngle)*8,p.y+Math.sin(bladeAngle)*8,74/WORLD_ZOOM,88/WORLD_ZOOM,bladeAngle);
     }else if(p.attackWeapon===0){
       drawPunchArc(ctx,p.x+Math.cos(aimAngle)*7,p.y+Math.sin(aimAngle)*7,aimAngle,progress);
