@@ -74,10 +74,24 @@
       </div>
       <div class="menu-actions">
         <button id="start" class="start-button" disabled>COMENZAR</button>
+        <button id="open-test" class="menu-button" disabled>SALA DE PRUEBAS</button>
         <button id="open-settings" class="menu-button">AJUSTES</button>
       </div>
       <div class="start-hint">UNA NOCHE DE HALLOWEEN</div>
     </section>
+    <aside id="test-tools" class="test-tools" hidden aria-label="Controles de la sala de pruebas">
+      <p class="eyebrow">HERRAMIENTA DE DESARROLLO</p>
+      <h2>SALA DE PRUEBAS</h2>
+      <p>Genera personajes y enemigos cerca del jugador. La progresión normal está desactivada.</p>
+      <label for="test-enemy">PERSONAJE O ENEMIGO</label>
+      <select id="test-enemy"></select>
+      <label for="test-count">CANTIDAD <span>1–8</span></label>
+      <input id="test-count" type="number" min="1" max="8" value="1">
+      <button id="spawn-test" class="start-button">GENERAR</button>
+      <button id="reset-test" class="menu-button">REINICIAR SALA</button>
+      <button id="exit-test" class="menu-button">VOLVER AL MENÚ</button>
+      <p id="test-message" class="test-message" role="status" aria-live="polite"></p>
+    </aside>
     <section class="pause-screen" id="pause-screen" hidden>
       <p class="eyebrow">NOCHE EN PAUSA</p><h2>PAUSA</h2><p>Pulsa ESC para continuar</p>
       <div class="pause-actions"><button id="pause-settings" class="menu-button">AJUSTES</button></div>

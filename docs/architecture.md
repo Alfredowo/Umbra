@@ -13,3 +13,5 @@ El juego es un prototipo local para navegador. Está implementado con Canvas y m
 | js/audio.js | Música y efectos sintetizados. |
 
 El detalle de diseño está en [GDD.md](../GDD.md) y sus documentos enlazados. Para ejecutar el prototipo, consulta el [README](../README.md).
+
+La [sala de pruebas](test-room.md) es una herramienta de desarrollo integrada al menú; usa el mismo mundo y lógica de combate, pero desactiva los spawns y la progresión automáticos.

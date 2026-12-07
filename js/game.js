@@ -27,6 +27,7 @@ const SPECIAL_ENEMY_RANKS=[
   {id:'specter',kind:'specter',label:'Espectro',minScore:30000,hp:1,speed:34,points:0,weaponIndex:null,vehicleType:'specter',intangible:true,contactDamage:1,weight:.2}
 ];
 const ALL_ENEMY_RANKS=[...POLICE_RANKS,...SPECIAL_ENEMY_RANKS];
+const TEST_ENEMIES=[{id:'kid',label:'Niño disfrazado'},...ALL_ENEMY_RANKS.map(({id,label})=>({id,label}))];
 const CANDY_BOOST_DURATION=14;
 const BOOST_ENERGY_COST_MULTIPLIER=.8;
 const EMPTY_ENERGY_REGEN_DELAY=.8;
@@ -101,7 +102,7 @@ function nextKidBuilding(world,currentBuilding,previousBuilding){
 }
 
 export function createGame(world){
-  const state={world,active:false,paused:false,over:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
+  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
@@ -117,8 +118,8 @@ function spend(s,cost,allowPartial=false){
   p.energySpentThisStep=true;p.energyRegenDelay=p.energy===0?EMPTY_ENERGY_REGEN_DELAY:.2;return true}
 function awakenPolice(s){
   if(s.alerted)return;
-  s.alerted=true;s.alertTimer=3.5;
-  spawnPolice(s,reinforcementSize(s));
+  s.alerted=true;s.alertTimer=s.testMode?0:3.5;
+  if(!s.testMode)spawnPolice(s,reinforcementSize(s));
   s.events.push('alert');
 }
 function policeSpawnPoint(s,viewport,rank){
@@ -243,6 +244,47 @@ function spawnPolice(s,count=1){
     s.policeSpawned++;spawned++;
   }
   return spawned>0;
+}
+function testSpawnPoint(s,rank){
+  const viewport=s.viewport,actor={kind:rank.kind||'cop',airborne:Boolean(rank.airborne),vehicleType:rank.vehicleType||null};
+  const helicopter=rank.id==='helicopter',radius=actorRadius(actor);
+  const maxRadius=helicopter?Math.min(320,Math.max(230,viewport.width*.38)):Math.max(100,Math.min(340,viewport.width*.42,viewport.height*.42));
+  const minRadius=helicopter?Math.min(250,maxRadius):Math.min(190,maxRadius*.62);
+  for(let attempt=0;attempt<120;attempt++){
+    const angle=helicopter?(Math.random()<.5?0:Math.PI)+(Math.random()-.5)*.45:Math.random()*Math.PI*2;
+    const distanceFromPlayer=minRadius+Math.random()*(maxRadius-minRadius);
+    const point={x:s.player.x+Math.cos(angle)*distanceFromPlayer,y:s.player.y+Math.sin(angle)*distanceFromPlayer};
+    if(point.x<radius+20||point.y<radius+20||point.x>MAP.width-radius-20||point.y>MAP.height-radius-20)continue;
+    if(!actor.airborne&&rank.id!=='specter'&&blocked(point.x,point.y,radius,s.world))continue;
+    const candidate={...actor,...point};
+    if(s.enemies.some(other=>actorsCrowded(candidate,other)))continue;
+    return point;
+  }
+  return null;
+}
+export function spawnTestEnemies(s,enemyId,count=1){
+  if(!s.testMode||!s.active||s.over)return 0;
+  const amount=clamp(Number.isFinite(count)?Math.floor(count):1,1,8);
+  const kid=enemyId==='kid',rank=ALL_ENEMY_RANKS.find(enemy=>enemy.id===enemyId);
+  if(!kid&&!rank)return 0;
+  let spawned=0;
+  for(let i=0;i<amount;i++){
+    if(kid){
+      const maxDistance=Math.min(320,s.viewport.width*.4,s.viewport.height*.4);
+      s.enemies.push(makeKid(s.player,s.world,80,Math.max(81,maxDistance)));
+      spawned++;continue;
+    }
+    const point=testSpawnPoint(s,rank);
+    if(!point)break;
+    s.enemies.push(makeEnemy(s.player,s.world,0,s.viewport,rank,point));
+    if(rank.id==='helicopter')s.events.push('helicopterArrive');
+    if(rank.id==='exosuit')s.events.push('exosuitArrive');
+    if(rank.id==='mech')s.events.push('mechArrive');
+    if(rank.id==='ufo')s.events.push('ufoArrive');
+    if(rank.id==='specter')s.events.push('specterArrive');
+    spawned++;
+  }
+  return spawned;
 }
 function drop(s,type,x,y,extra={}){s.drops.push({type,x,y,...extra,bob:Math.random()*6,life:30})}
 function dropAmmo(s,x,y){
@@ -567,10 +609,12 @@ export function stepGame(s,input,dt){
     else p.energy=clamp(p.energy+realDt*(s.boost>0?36:15),0,100);
   }
 
-  if(s.enemies.filter(e=>e.kind==='kid').length<Math.max(2,7-Math.floor(s.kills/3))&&Math.random()<worldDt*.65)
-    s.enemies.push(makeKid(p,s.world));
-  updateCityPatrols(s,worldDt);
-  if(s.alerted){
+  if(!s.testMode){
+    if(s.enemies.filter(e=>e.kind==='kid').length<Math.max(2,7-Math.floor(s.kills/3))&&Math.random()<worldDt*.65)
+      s.enemies.push(makeKid(p,s.world));
+    updateCityPatrols(s,worldDt);
+  }
+  if(s.alerted&&!s.testMode){
     s.alertTimer-=worldDt;
     if(s.alertTimer<=0){
       const interval=Math.max(.4,4.5/(1+Math.log1p(s.elapsed/40)*.5+p.score/20000+s.kills/20));
@@ -578,7 +622,7 @@ export function stepGame(s,input,dt){
     }
   }
 
-  const pressure=1+Math.min(.25,Math.log1p(s.elapsed/120)*.06+p.score/90000);
+  const pressure=s.testMode?1:1+Math.min(.25,Math.log1p(s.elapsed/120)*.06+p.score/90000);
   for(const e of [...s.enemies]){
     const d=distance(e,p)||1,dx=(p.x-e.x)/d,dy=(p.y-e.y)/d,enemySpeed=e.kind==='cop'||e.kind==='alien'?e.speed*pressure:e.speed;e.cool-=worldDt;
     if(e.kind==='kid'){
@@ -764,12 +808,15 @@ export function stepGame(s,input,dt){
   for(let i=s.particles.length-1;i>=0;i--){const q=s.particles[i];q.x+=q.vx*worldDt;q.y+=q.vy*worldDt;q.life-=worldDt;if(q.life<=0)s.particles.splice(i,1)}
 }
 
-export function startGame(s){
+export function startGame(s,{testMode=false}={}){
   const w=s.world;
-  s.active=true;s.paused=false;s.over=false;s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
+  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;
-  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
-    ammo:[0,0,0,0,0,0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
+  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,heals:0,score:0,weapon:0,
+    owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],
+    ammo:testMode?WEAPONS.map((_,index)=>index<2?0:99):Array(WEAPONS.length).fill(0),
+    fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
+  if(testMode)return;
   const buildingsByBlock=new Map();
   for(const building of w.buildings){
     const key=building.blockX+':'+building.blockY;
@@ -794,4 +841,4 @@ export function startGame(s){
   for(const sector of patrolSectors.slice(0,CITY_PATROL_TARGET-8))
     spawnCityPatrol(s,sector%CITY_PATROL_COLUMNS,Math.floor(sector/CITY_PATROL_COLUMNS));
 }
-export {WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX};
+export {WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX,TEST_ENEMIES};

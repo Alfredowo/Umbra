@@ -1,0 +1,20 @@
+# Sala de pruebas
+
+Herramienta de desarrollo para inspeccionar enemigos y personajes sin desbloquearlos en una partida normal.
+
+## Uso
+
+1. En el menú principal, elige **Sala de pruebas**.
+2. Selecciona un personaje o enemigo y una cantidad de **1 a 8**.
+3. Pulsa **Generar** para colocarlos cerca del jugador.
+4. Usa **Reiniciar sala** para limpiar la escena y restablecer la partida de prueba, o **Volver al menú** para salir.
+
+WASD, mouse, espacio y las demás acciones funcionan igual que en la partida normal. La sala inicia con las armas disponibles y munición para probarlas.
+
+## Reglas de este modo
+
+- No aparecen niños, patrullas ni refuerzos automáticamente; la dificultad no escala con el tiempo o el puntaje.
+- Los personajes generados usan su comportamiento, ataques, colisiones y drops habituales.
+- Los enemigos terrestres aparecen en espacios transitables cerca del jugador; los aéreos pueden aparecer sobre edificios.
+- El jugador conserva su vida normal y puede perder la prueba. Si ocurre, se puede reiniciar desde la pantalla de fin.
+- La sala usa el mismo mapa y renderer que la partida normal. No altera las reglas del modo de supervivencia.

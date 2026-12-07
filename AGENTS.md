@@ -11,4 +11,5 @@
 
 - La arquitectura del prototipo está resumida en docs/architecture.md.
 - La documentación temática está directamente en docs/.
+- El uso de la sala de pruebas está documentado en docs/test-room.md.
 - La dirección visual está en art-direction/; el inventario de atlas está en assets/sprites/README.md.
