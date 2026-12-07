@@ -75,7 +75,7 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
   return {kind:rank.kind||'cop',x:p.x,y:p.y,rankId:rank.id,rankLabel:rank.label,points:rank.points,
     tier:ALL_ENEMY_RANKS.indexOf(rank),weaponIndex:rank.weaponIndex,uniform:rank.uniform,hp:rank.hp,maxHp:rank.hp,speed:rank.speed,vehicleType:rank.vehicleType||null,airborne:Boolean(rank.airborne),intangible:Boolean(rank.intangible),
     fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
-    angle:Math.random()*Math.PI*2,cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0};
+    angle:Math.random()*Math.PI*2,cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0,helicopterShotCount:0};
 }
 function chooseKidHomeBuilding(world,visitBuilding){
   const homes=world.houses.length?world.houses:world.buildings;
@@ -686,18 +686,32 @@ export function stepGame(s,input,dt){
       else e.patrolWait=Math.max(0,e.patrolWait-worldDt);
     }else{
       if(e.airborne){
-        if(d>210||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,22);
+        const previousAngle=e.angle??Math.atan2(dy,dx),crowded=s.enemies.some(other=>other!==e&&actorsCrowded(e,other));
+        if(d>210||crowded)moveActor(s,e,dx,dy,enemySpeed,worldDt,22);
+        e.angle=rotateToward(previousAngle,Math.atan2(dy,dx),2.4*worldDt);
         if(e.windup>0){
           e.windup-=worldDt;
-          if(e.windup<=0){const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1;fireEnemyWeapon(s,e,tx/len,ty/len,pressure)}
-        }else if(d>=160&&d<620&&e.cool<=0){e.targetX=p.x;e.targetY=p.y;e.windup=.72;s.events.push('helicopterLock')}
+          if(e.windup<=0){
+            const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1;
+            s.shots.push({x:e.x,y:e.y,vx:tx/len*330,vy:ty/len*330,owner:'cop',damage:2,projectileType:'enemyRocket',explosionRadius:58,remainingRange:len});
+            e.cool=(e.fireRate+Math.random()*.25)/pressure+.72;s.events.push('helicopterRocket');
+          }
+        }
+        if(d<620&&e.cool<=0&&e.windup<=0){
+          e.helicopterShotCount++;
+          if(e.helicopterShotCount%4===0){
+            e.targetX=p.x;e.targetY=p.y;e.windup=1.2;s.events.push('helicopterLock');
+          }else{
+            fireEnemyWeapon(s,e,dx,dy,pressure);e.cool+=.72;
+          }
+        }
       }else if(e.vehicleType==='mech'){
         if(d>38||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,38);
         if(e.windup>0){
           e.windup-=worldDt;
           if(e.windup<=0){
             const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1,dx=tx/len,dy=ty/len;
-            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamProgress:0,remainingTime:LASER_BEAM_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser'});
+            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamProgress:0,remainingTime:LASER_BEAM_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser',sourceActor:e,hitTargets:new Set()});
             e.cool=e.fireRate/pressure;s.events.push('laserShot');
           }
         }else if(d>=70&&d<900&&e.cool<=0){e.targetX=p.x;e.targetY=p.y;e.windup=.9;s.events.push('laserCharge')}
@@ -757,6 +771,10 @@ export function stepGame(s,input,dt){
     }
     if(b.projectileType==='laser'&&b.beamLength!==undefined){
       const beamDt=b.owner==='player'?realDt:worldDt;
+      if(b.sourceActor){
+        b.x=b.sourceActor.x;b.y=b.sourceActor.y;
+        b.beamLength=rayLengthToWorldEdge(b.x,b.y,b.vx,b.vy);
+      }
       b.remainingTime-=beamDt;b.beamProgress=Math.min(1,b.beamProgress+beamDt/LASER_BEAM_FILL_DURATION);
       const endX=b.x+b.vx*b.beamLength*b.beamProgress,endY=b.y+b.vy*b.beamLength*b.beamProgress;
       if(b.owner==='cop'){
