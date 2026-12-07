@@ -1,6 +1,6 @@
-# Umbral — dirección visual (borrador)
+# Umbral — dirección visual
 
-**Estado:** dirección visual aprobada; los recursos iniciales ya están integrados en el juego.
+**Estado:** dirección visual aprobada; algunos criterios de legibilidad aún requieren validación dentro del juego.
 
 ![Escena conceptual cenital de combate para Umbral](umbral-combat-concept-draft.png)
 
