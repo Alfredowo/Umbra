@@ -1,15 +1,44 @@
-export const MAP={width:4200,height:3200,street:132,block:520};
+export const MAP={width:5120,height:3840,street:132,block:640};
 const streetEnd=size=>Math.max(size,Math.floor((size-1)/MAP.block)*MAP.block+MAP.street);
 export const WALK_BOUNDS={width:streetEnd(MAP.width),height:streetEnd(MAP.height)};
+// Alpha bounds of the four 2x2 rooftop atlas frames; right and bottom are exclusive.
+const ROOF_ALPHA_BOUNDS=[
+  [104,106,576,558],
+  [69,106,541,555],
+  [106,70,568,507],
+  [73,71,535,510]
+];
+const ROOF_CELL_WIDTH=1281/2,ROOF_CELL_HEIGHT=1228/2,BUILDING_SPRITE_PADDING=10;
+
+function buildingCollisionBounds(x,y,w,h,roofIndex){
+  const [left,top,right,bottom]=ROOF_ALPHA_BOUNDS[roofIndex];
+  const spriteWidth=w+BUILDING_SPRITE_PADDING*2,spriteHeight=h+BUILDING_SPRITE_PADDING*2;
+  return {
+    left:x-BUILDING_SPRITE_PADDING+left/ROOF_CELL_WIDTH*spriteWidth,
+    top:y-BUILDING_SPRITE_PADDING+top/ROOF_CELL_HEIGHT*spriteHeight,
+    right:x-BUILDING_SPRITE_PADDING+right/ROOF_CELL_WIDTH*spriteWidth,
+    bottom:y-BUILDING_SPRITE_PADDING+bottom/ROOF_CELL_HEIGHT*spriteHeight
+  };
+}
 
 export function createWorld(){
   const buildings=[],trees=[],cars=[];
   let n=0;
   for(let y=0;y<MAP.height-480;y+=MAP.block){
     for(let x=0;x<MAP.width-480;x+=MAP.block){
-      buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+150,y:y+145,w:132,h:120,kind:(n%3===0?'shop':'house')});
-      buildings.push({id:n++,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),x:x+322,y:y+320,w:132,h:112,kind:(n%4===0?'shop':'house')});
-      trees.push({x:x+468,y:y+174,r:23},{x:x+290,y:y+463,r:24});
+      const placements=[
+        {x:x+150,y:y+145,w:132,h:120},
+        {x:x+340,y:y+145,w:132,h:120},
+        {x:x+150,y:y+370,w:132,h:112},
+        {x:x+340,y:y+370,w:132,h:112}
+      ];
+      for(let i=0;i<placements.length;i++){
+        const id=n++,roofIndex=i===3?3:id%3,placement=placements[i];
+        buildings.push({id,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),...placement,
+          kind:i===3?'shop':'house',roofIndex,
+          collisionBounds:buildingCollisionBounds(placement.x,placement.y,placement.w,placement.h,roofIndex)});
+      }
+      trees.push({x:x+570,y:y+310,r:23},{x:x+290,y:y+555,r:24});
     }
   }
   return {buildings,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
@@ -18,26 +47,27 @@ export function createWorld(){
 export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.height){
   if(x<edgeX||y<edgeY||x>maxX-edgeX||y>maxY-edgeY)return true;
   for(const b of world.buildings){
-    const nearestX=Math.max(b.x,Math.min(x,b.x+b.w)),nearestY=Math.max(b.y,Math.min(y,b.y+b.h));
+    const {left,top,right,bottom}=b.collisionBounds||{left:b.x,top:b.y,right:b.x+b.w,bottom:b.y+b.h};
+    const nearestX=Math.max(left,Math.min(x,right)),nearestY=Math.max(top,Math.min(y,bottom));
     const dx=x-nearestX,dy=y-nearestY;
     if(dx*dx+dy*dy<r*r)return true;
   }
   return false;
 }
 
-export function randomHouseExit(world,player,minDistance=150,maxDistance=720){
-  const candidates=world.houses.map(house=>houseExit(house)).map(exit=>({
+export function randomBuildingExit(world,player,minDistance=150,maxDistance=720){
+  const candidates=world.buildings.map(building=>buildingExit(building)).map(exit=>({
     ...exit,distance:Math.hypot(exit.homeX-player.x,exit.homeY-player.y)
   })).filter(exit=>exit.distance>minDistance&&exit.distance<maxDistance&&!blocked(exit.x,exit.y,10,world));
-  const options=candidates.length?candidates:world.houses.map(house=>{
-    return {...houseExit(house),distance:0};
+  const options=candidates.length?candidates:world.buildings.map(building=>{
+    return {...buildingExit(building),distance:0};
   });
   return options[Math.floor(Math.random()*options.length)];
 }
 
-export function houseExit(house){
-  const homeX=house.x+house.w/2,homeY=house.y+house.h+17;
-  return {house,homeX,homeY,x:homeX,y:homeY+12};
+export function buildingExit(building){
+  const homeX=building.x+building.w/2,homeY=building.y+building.h+17;
+  return {building,homeX,homeY,x:homeX,y:homeY+12};
 }
 
 export function randomOffscreenPoint(world,player,viewport,preferredDirection=null){

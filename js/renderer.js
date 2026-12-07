@@ -77,7 +77,7 @@ function drawCity(ctx,w,h,s,world,camera,time){
   }
   for(const b of world.buildings){
     if(b.x<left-180||b.x>right+100||b.y<top-150||b.y>bottom+100)continue;
-    const roof=b.kind==='shop'?3:((b.id??0)%3),width=b.w+20,height=b.h+20;
+    const roof=b.roofIndex??(b.kind==='shop'?3:((b.id??0)%3)),width=b.w+20,height=b.h+20;
     drawAtlas(ctx,ART.roofs,roof,2,2,b.x+b.w/2,b.y+b.h/2,width,height);
     if(b.id%3===0)drawAtlas(ctx,ART.props,0,2,2,b.x+b.w/2,b.y-6,86,28);
     if(b.id%5===0)drawAtlas(ctx,ART.props,2,2,2,b.x+b.w+15,b.y+b.h-7,39,31);
@@ -130,7 +130,7 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
     drawAtlas(ctx,ART.robotWalk,frame,2,2,0,0,spriteW,spriteH);
   }else if(vehicleType==='helicopter'){
     const frame=Math.floor(time/42)%2,rotation=angle+Math.PI/2;
-    drawAtlas(ctx,ART.helicopterRotor,frame,2,2,0,0,46,85,rotation);
+    drawAtlas(ctx,ART.helicopterRotor,frame,2,2,0,0,64,64,rotation);
   }else if(vehicleSprite!==undefined&&vehicleType!=='specter'){
     const dimensions={patrol:[53,36],van:[62,41],tank:[59,48],helicopter:[64,55],exosuit:[48,56],mech:[67,70],ufo:[66,45]};
     const [baseW,baseH]=dimensions[vehicleType]||[52,42],spriteW=Math.round(baseW*1.3),spriteH=Math.round(baseH*1.3);
