@@ -46,8 +46,8 @@ La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, c
 | Moverse | W, A, S, D; diagonales combinando teclas |
 | Apuntar | Posición del mouse |
 | Atacar / disparar | Mantener clic izquierdo; apunta en la dirección del mouse |
-| Autoapuntar | Mantener Shift; sigue disponible sin carga de Ultra Instinto |
-| Ultra Instinto | Mantener clic derecho cuando haya carga |
+| Autoapuntar | Mantener clic derecho; sigue disponible sin carga de Ultra Instinto |
+| Ultra Instinto | Mantener Shift cuando haya carga |
 | Dash | Espacio; usa la última dirección de movimiento |
 | Consumir dulce | E |
 | Usar onda OVNI (un solo uso por pickup) | R |
@@ -104,9 +104,9 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 
 ### Ultra Instinto
 
-- Se carga al recoger dulces especiales; cada uno aporta hasta **45** puntos a una barra de **100**. El exceso se descarta cuando la barra está llena. Mantener clic derecho activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
+- Se carga al recoger dulces especiales; cada uno aporta hasta **45** puntos a una barra de **100**. El exceso se descarta cuando la barra está llena. Mantener **Shift** activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
 - El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
-- El autoapuntado es independiente de este efecto y se activa al mantener **Shift**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
+- El autoapuntado es independiente de este efecto y se activa al mantener **clic derecho**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
 - Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla.
 
 ## Ataque y armas

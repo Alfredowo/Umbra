@@ -8,8 +8,8 @@ const gameElement=document.querySelector('#game'),aimCursor=document.querySelect
 const world=createWorld(),state=createGame(world),audio=new AudioSfx();
 const down=new Set(),pressed=new Set();
 const pointer={x:innerWidth/2,y:innerHeight/2};
-let mouseAttack=false,mouseAttackQueued=false,mouseFocus=false,weaponDelta=0;
-function clearHeldInput(){down.clear();pressed.clear();mouseAttack=false;mouseAttackQueued=false;mouseFocus=false;weaponDelta=0}
+let mouseAttack=false,mouseAttackQueued=false,mouseAutoAim=false,weaponDelta=0;
+function clearHeldInput(){down.clear();pressed.clear();mouseAttack=false;mouseAttackQueued=false;mouseAutoAim=false;weaponDelta=0}
 const ui={
   startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),
   start:document.querySelector('#start'),restart:document.querySelector('#restart'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),closeSettings:document.querySelector('#close-settings'),settingsScreen:document.querySelector('#settings-screen'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
@@ -64,7 +64,7 @@ function updateHud(){
   ui.focusValue.textContent=Math.ceil(p.focus)+'%';
   ui.focusFill.style.width=(p.focus/FOCUS_METER_MAX*100)+'%';
   ui.focusTrack.setAttribute('aria-valuenow',String(Math.round(p.focus)));
-  ui.focusMode.textContent=focusActive?'ULTRA INSTINTO ACTIVO':p.focus>0?'MANTÉN CLIC DERECHO':'RECOGE DULCE ESPECIAL';
+  ui.focusMode.textContent=focusActive?'ULTRA INSTINTO ACTIVO':p.focus>0?'MANTÉN SHIFT':'RECOGE DULCE ESPECIAL';
   ui.weapon.textContent=WEAPONS[p.weapon].name.toUpperCase();
   ui.candy.textContent=String(p.candy);
   ui.ufoWaves.textContent=String(p.ufoWaves);
@@ -83,7 +83,7 @@ function actionInput(){
     dx:(down.has('KeyD')?1:0)-(down.has('KeyA')?1:0),
     dy:(down.has('KeyS')?1:0)-(down.has('KeyW')?1:0),
     aimX:(pointer.x-width/2)/WORLD_ZOOM,aimY:(pointer.y-height/2)/WORLD_ZOOM,
-    attack:mouseAttack||mouseAttackQueued,focus:mouseFocus,autoAim:down.has('ShiftLeft')||down.has('ShiftRight'),dash:pressed.has('Space'),candy:pressed.has('KeyE'),wave:pressed.has('KeyR'),
+    attack:mouseAttack||mouseAttackQueued,focus:down.has('ShiftLeft')||down.has('ShiftRight'),autoAim:mouseAutoAim,dash:pressed.has('Space'),candy:pressed.has('KeyE'),wave:pressed.has('KeyR'),
     swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].findIndex(code=>pressed.has(code)),
     heal:pressed.has('KeyQ')
   };
@@ -133,9 +133,9 @@ window.addEventListener('pointermove',e=>{
 });
 window.addEventListener('mousedown',e=>{
   if(e.button===0&&!e.target.closest('button')){mouseAttack=true;mouseAttackQueued=state.active&&!state.paused}
-  if(e.button===2&&state.active&&!state.paused&&!state.over)mouseFocus=true;
+  if(e.button===2&&state.active&&!state.paused&&!state.over)mouseAutoAim=true;
 });
-window.addEventListener('mouseup',e=>{if(e.button===0)mouseAttack=false;if(e.button===2)mouseFocus=false});
+window.addEventListener('mouseup',e=>{if(e.button===0)mouseAttack=false;if(e.button===2)mouseAutoAim=false});
 window.addEventListener('contextmenu',e=>{if(state.active&&!state.paused&&!state.over)e.preventDefault()});
 window.addEventListener('pointercancel',clearHeldInput);
 window.addEventListener('wheel',e=>{
