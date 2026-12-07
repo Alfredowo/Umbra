@@ -11,7 +11,7 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 | Atacar / disparar | Mantener clic izquierdo; apunta en la dirección del mouse |
 | Autoapuntar | Mantener clic derecho; sigue disponible sin carga de Ultra Instinto |
 | Ultra Instinto | Mantener Shift cuando haya carga |
-| Dash | Espacio; usa la última dirección de movimiento |
+| Dash | Espacio; inicia en la última dirección de movimiento y se puede redirigir mientras dura |
 | Consumir dulce | E |
 | Usar onda OVNI (un solo uso por pickup) | R |
 | Cambiar arma | Rueda del mouse o teclas 1–9 |
@@ -98,7 +98,7 @@ Mientras se mantiene el clic, el láser del jugador extiende un rayo brillante h
 
 El jugador empieza con puños. Recoger una pistola añade **8 balas**, una escopeta **5 cartuchos**, una bazuca **2 cohetes**, granadas **2 cargas**, una ametralladora **30 balas** y un lanzallamas **60 unidades de combustible**. Cada soldado exotraje suelta un lanzallamas; cada robot gigante derrotado suelta siempre un rayo láser con **5 disparos**. Los drops de munición eligen al azar entre los tipos de munición de las armas que ya posee el jugador, excepto el láser. Si aún no posee ninguno de esos tipos, se elige pistola o escopeta con **50%** de probabilidad cada una. Las cantidades son las indicadas arriba. Recoger un arma nueva la añade al inventario sin equiparla automáticamente. La rueda cambia entre armas obtenidas; las teclas **1–9** las seleccionan directamente.
 
-Los proyectiles comunes del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**; los rayos y disparos láser comprueban la distancia al segmento del rayo con radios de **26 unidades** para enemigos y **22** para el jugador. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso: alcanzan al jugador a menos de **22 unidades**, o **30** para cohetes. Las balas policiales lentas que no sean de escopeta (velocidad base de hasta **300**) y las balas de ametralladora persisten hasta impactar o salir del mapa. Los perdigones de escopeta y los demás proyectiles se eliminan al salir de los límites transitables o al agotar su alcance. La pistola y la ametralladora del jugador no tienen alcance máximo de proyectil: sus balas persisten hasta impactar o salir del mapa; los **340** y **420** de sus tablas corresponden a su alcance de ataque.
+Los proyectiles comunes del jugador chocan con un enemigo cuando sus centros quedan a menos de **20 unidades**; los rayos y disparos láser comprueban la distancia al segmento del rayo con radios de **26 unidades** para enemigos y **22** para el jugador. Los proyectiles policiales se comprueban contra el segmento recorrido en cada paso: alcanzan al jugador a menos de **22 unidades**, o **30** para cohetes. Las balas de **Policía**, **Soldado**, **Patrulla** y **Camioneta** chocan con los edificios y desaparecen al impactarlos. Las balas del jugador de **Pistola**, **Escopeta** y **Ametralladora** también chocan con los edificios. Las balas policiales lentas que no sean de escopeta (velocidad base de hasta **300**) y las balas de ametralladora persisten hasta impactar un enemigo o edificio, o salir del mapa. Los perdigones de escopeta y los demás proyectiles se eliminan al salir de los límites transitables o al agotar su alcance. La pistola y la ametralladora del jugador no tienen alcance máximo de proyectil: sus balas persisten hasta impactar un enemigo o edificio, o salir del mapa; los **340** y **420** de sus tablas corresponden a su alcance de ataque.
 
 ## Reloj y actualización
 

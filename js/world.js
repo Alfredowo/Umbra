@@ -55,6 +55,26 @@ export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.heig
   return false;
 }
 
+export function segmentIntersectsBuilding(x1,y1,x2,y2,world,radius=0){
+  for(const building of world.buildings){
+    const bounds=building.collisionBounds||{left:building.x,top:building.y,right:building.x+building.w,bottom:building.y+building.h};
+    const axes=[
+      [x1,x2-x1,bounds.left-radius,bounds.right+radius],
+      [y1,y2-y1,bounds.top-radius,bounds.bottom+radius]
+    ];
+    let start=0,end=1,intersects=true;
+    for(const [origin,delta,min,max] of axes){
+      if(Math.abs(delta)<1e-9){if(origin<min||origin>max){intersects=false;break}continue}
+      let near=(min-origin)/delta,far=(max-origin)/delta;
+      if(near>far)[near,far]=[far,near];
+      start=Math.max(start,near);end=Math.min(end,far);
+      if(start>end){intersects=false;break}
+    }
+    if(intersects)return true;
+  }
+  return false;
+}
+
 export function randomBuildingExit(world,player,minDistance=150,maxDistance=720){
   const candidates=world.buildings.map(building=>buildingExit(building)).map(exit=>({
     ...exit,distance:Math.hypot(exit.homeX-player.x,exit.homeY-player.y)

@@ -1,4 +1,4 @@
-import {MAP,WALK_BOUNDS,blocked,buildingExit,randomBuildingExit,randomOffscreenPoint} from './world.js';
+import {MAP,WALK_BOUNDS,blocked,segmentIntersectsBuilding,buildingExit,randomBuildingExit,randomOffscreenPoint} from './world.js';
 
 const WEAPONS=[
   {name:'Puños',kind:'melee',cost:8,range:43,damage:1,rate:.34},
@@ -45,6 +45,8 @@ const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SC
 const VEST_DURABILITY=3;
 const CITY_PATROL_COLUMNS=Math.ceil(MAP.width/MAP.block),CITY_PATROL_ROWS=Math.ceil(MAP.height/MAP.block),MAX_ACTIVE_MECHS=3;
 export const INITIAL_CITY_PATROL_COUNT=6,REINFORCEMENT_SCORE_STEP=500;
+const BUILDING_BLOCKING_BULLET_RANKS=new Set(['officer','soldier','patrol','van']);
+const BUILDING_BLOCKING_PLAYER_WEAPONS=new Set([2,3,6]);
 const PLAYER_COLLISION_RADIUS=13,PLAYER_WORLD_COLLISION_RADIUS=9,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -392,6 +394,7 @@ function fireEnemyWeapon(s,e,dx,dy,pressure=1){
   }
   const weapon=e.weaponIndex,spread=weapon===3?.28:0,count=weapon===3?5:1;
   const projectileType=weapon===4?'enemyRocket':weapon===3?'enemyPellet':weapon===6?'enemyMachine':'enemyBullet';
+  const collidesWithBuildings=BUILDING_BLOCKING_BULLET_RANKS.has(e.rankId);
   const slowNonShotgunBullet=weapon!==3&&e.shotSpeed<=300;
   const remainingRange=slowNonShotgunBullet||weapon===6?undefined:weapon===3?195:weapon===2?340:weapon===4?520:undefined;
   s.events.push(e.airborne?'helicopterGun':weapon===2?'enemyPistol':weapon===3?'enemyShotgun':weapon===4?'enemyBazooka':'enemyMachinegun');
@@ -399,7 +402,7 @@ function fireEnemyWeapon(s,e,dx,dy,pressure=1){
     const offset=count===1?0:(i/(count-1)-.5)*spread,angle=Math.atan2(dy,dx)+offset;
     s.shots.push({x:e.x,y:e.y,vx:Math.cos(angle)*e.shotSpeed*Math.sqrt(pressure),vy:Math.sin(angle)*e.shotSpeed*Math.sqrt(pressure),
       owner:'cop',damage:weapon===3?1:e.shotDamage,projectileType,explosionRadius:weapon===4?58:0,
-      remainingRange});
+      remainingRange,collidesWithBuildings});
   }
   e.cool=(e.fireRate+Math.random()*.25)/pressure;
 }
@@ -476,10 +479,11 @@ function attack(s){
     s.events.push(['','','pistolShot','shotgunShot','bazookaShot','grenadeThrow','machinegunShot','laserShot'][p.weapon]||'pistolShot');
     const projectileType=p.weapon===7?'laser':p.weapon===4?'rocket':p.weapon===5?'grenade':p.weapon===3?'pellet':p.weapon===6?'machine':p.weapon===2?'pistolBullet':'bullet';
     const count=w.pellets||1,spread=w.spread||0;
+    const collidesWithBuildings=BUILDING_BLOCKING_PLAYER_WEAPONS.has(p.weapon);
     for(let i=0;i<count;i++){
       const offset=count===1?0:(i/(count-1)-.5)*spread,angle=Math.atan2(p.fy,p.fx)+offset,speed=w.projectileSpeed||500;
       s.shots.push({x:p.x+Math.cos(angle)*22,y:p.y+Math.sin(angle)*22,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,owner:'player',damage:w.damage,
-        projectileType,explosionRadius:w.explosionRadius||0,fuse:w.fuse||0,remainingRange:p.weapon===2||p.weapon===6?undefined:w.range});
+        projectileType,explosionRadius:w.explosionRadius||0,fuse:w.fuse||0,remainingRange:p.weapon===2||p.weapon===6?undefined:w.range,collidesWithBuildings});
     }
     return;
   }
@@ -541,7 +545,11 @@ function useHealing(s){
 
 function movePlayer(s,dx,dy,dt){
   const p=s.player;
-  if(p.dash>0){dx=p.dashX;dy=p.dashY}
+  if(p.dash>0){
+    const len=Math.hypot(dx,dy);
+    if(len){p.dashX=dx/len;p.dashY=dy/len;p.lastMoveX=p.dashX;p.lastMoveY=p.dashY}
+    dx=p.dashX;dy=p.dashY;
+  }
   else {
     const len=Math.hypot(dx,dy);if(!len)return;
     dx/=len;dy/=len;p.lastMoveX=dx;p.lastMoveY=dy;
@@ -581,7 +589,7 @@ function moveActor(s,actor,dx,dy,speed,dt,radius){
       const minimum=actorRadius(actor)+actorRadius(other),oldDistance=distance(actor,other),newDistance=Math.hypot(nx-other.x,ny-other.y);
       return newDistance<minimum&&newDistance<=oldDistance;
     });
-    if((airborne||actor.intangible||actor.vehicleType==='mech'||!blocked(nx,ny,radius,s.world))&&!collidesWithActor){
+    if((airborne||actor.intangible||!blocked(nx,ny,radius,s.world))&&!collidesWithActor){
       actor.x=nx;actor.y=ny;
       const targetAngle=Math.atan2(dy,dx);
       actor.angle=actor.vehicleType?rotateToward(actor.angle??targetAngle,targetAngle,ENEMY_SPRITE_TURN_RATE*dt):targetAngle;
@@ -831,6 +839,7 @@ export function stepGame(s,input,dt){
     if(b.remainingRange!==undefined){b.remainingRange-=Math.hypot(b.vx,b.vy)*shotDt;if(b.remainingRange<=0){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,b.owner==='player'?'player':'cop');s.shots.splice(i,1);continue}}
     if(b.projectileType==='grenade'){b.fuse-=shotDt;if(b.fuse<=0){explode(s,b.x,b.y,b.explosionRadius,b.damage);s.shots.splice(i,1);continue}}
     if(b.x<0||b.y<0||b.x>WALK_BOUNDS.width||b.y>WALK_BOUNDS.height){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,b.owner==='player'?'player':'cop');s.shots.splice(i,1);continue}
+    if(b.collidesWithBuildings&&segmentIntersectsBuilding(oldX,oldY,b.x,b.y,s.world,2)){s.shots.splice(i,1);continue}
     if(b.owner==='player'){
       const hitRadius=b.projectileType==='laser'?26:20;
       const e=s.enemies.find(q=>!q.intangible&&(b.projectileType==='laser'?segmentDistance(q.x,q.y,oldX,oldY,b.x,b.y)<hitRadius:distance(q,b)<hitRadius));
