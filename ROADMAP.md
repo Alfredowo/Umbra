@@ -24,13 +24,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 - Quitar al sargento por su similitud con el policía y revisar la progresión para compensar el cambio.
 
-### Sprites y animación
-
-- Hacer que las hélices del helicóptero se perciban girando de forma continua, sin distinguir las cuatro palas por separado.
-- Crear un sprite propio para el soldado, distinto del policía.
-- Diseñar para el soldado con exotraje un sprite de persona dentro de un traje mecánico humanoide con brazos y piernas articulados; usar la referencia cinematográfica de la película de Avatar como inspiración general, sin copiar un diseño concreto ni reutilizar el sprite del robot.
-- Suavizar la rotación de los sprites para que no cambien de dirección de forma instantánea cuando el jugador pasa de un lado del enemigo al otro.
-
 ## Criterio para cerrar un pendiente
 
 Anotar la decisión acordada, actualizar el documento de diseño correspondiente y validar el resultado en el juego cuando el cambio afecte la experiencia visual o el balance.

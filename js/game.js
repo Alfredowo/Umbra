@@ -33,6 +33,7 @@ const BOOST_ENERGY_COST_MULTIPLIER=.8;
 const EMPTY_ENERGY_REGEN_DELAY=.8;
 const TEST_CONSUMABLE_COUNT=99;
 const ENEMY_FLAME_TURN_RATE=2.1;
+const ENEMY_SPRITE_TURN_RATE=5.2;
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
@@ -75,7 +76,7 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
   return {kind:rank.kind||'cop',x:p.x,y:p.y,rankId:rank.id,rankLabel:rank.label,points:rank.points,
     tier:ALL_ENEMY_RANKS.indexOf(rank),weaponIndex:rank.weaponIndex,uniform:rank.uniform,hp:rank.hp,maxHp:rank.hp,speed:rank.speed,vehicleType:rank.vehicleType||null,airborne:Boolean(rank.airborne),intangible:Boolean(rank.intangible),
     fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
-    angle:Math.random()*Math.PI*2,cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0,helicopterShotCount:0};
+    angle:Math.atan2(player.y-p.y,player.x-p.x),cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0,helicopterShotCount:0};
 }
 function chooseKidHomeBuilding(world,visitBuilding){
   const homes=world.houses.length?world.houses:world.buildings;
@@ -541,16 +542,13 @@ function moveActor(s,actor,dx,dy,speed,dt,radius){
       const minimum=actorRadius(actor)+actorRadius(other),oldDistance=distance(actor,other),newDistance=Math.hypot(nx-other.x,ny-other.y);
       return newDistance<minimum&&newDistance<=oldDistance;
     });
-    if((airborne||actor.intangible||actor.vehicleType==='mech'||!blocked(nx,ny,radius,s.world))&&!collidesWithActor){actor.x=nx;actor.y=ny;actor.angle=Math.atan2(dy,dx);return}
+    if((airborne||actor.intangible||actor.vehicleType==='mech'||!blocked(nx,ny,radius,s.world))&&!collidesWithActor){
+      actor.x=nx;actor.y=ny;
+      const targetAngle=Math.atan2(dy,dx);
+      actor.angle=actor.vehicleType?rotateToward(actor.angle??targetAngle,targetAngle,ENEMY_SPRITE_TURN_RATE*dt):targetAngle;
+      return;
+    }
   }
-}
-function pushEnemyAway(s,actor,origin,distanceToPush){
-  const rawX=actor.x-origin.x,rawY=actor.y-origin.y,length=Math.hypot(rawX,rawY),angle=length?Math.atan2(rawY,rawX):(origin.angle||0),dx=Math.cos(angle),dy=Math.sin(angle),radius=actorRadius(actor);
-  const nx=clamp(actor.x+dx*distanceToPush,radius,WALK_BOUNDS.width-radius);
-  const ny=clamp(actor.y+dy*distanceToPush,radius,WALK_BOUNDS.height-radius);
-  if(actor.airborne||actor.intangible||!blocked(nx,actor.y,radius,s.world))actor.x=nx;
-  if(actor.airborne||actor.intangible||!blocked(actor.x,ny,radius,s.world))actor.y=ny;
-  actor.angle=Math.atan2(dy,dx);
 }
 function updateAutoAim(s,input){
   const p=s.player;
@@ -743,7 +741,6 @@ export function stepGame(s,input,dt){
         if(targetDistance+radius<previousRadius||targetDistance-radius>b.radius)continue;
         b.hitEnemies.add(target);
         if(b.owner==='player')hitEnemy(s,target,b.damage,target.intangible);
-        else pushEnemyAway(s,target,b,48);
       }
       if(b.radius>=b.maxRadius)s.shots.splice(i,1);
       continue;
