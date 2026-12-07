@@ -10,11 +10,15 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .aim-cursor:before{content:"";position:absolute;inset:6px;border:1px solid #ff2038;border-radius:50%;box-shadow:0 0 6px #ff2038}
 .aim-cursor:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;color:#fff;box-shadow:0 0 5px #ff2038}
 .shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 47%,#070912c7 100%);box-shadow:inset 0 0 0 1px #d7c8a410}
+.map-fog{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
+.map-fog:before,.map-fog:after{content:"";position:absolute;inset:-8%;filter:blur(26px);animation:edge-fog-drift 23s ease-in-out infinite alternate}
+.map-fog:before{background:radial-gradient(ellipse 30% 68% at 0% 42%,rgba(133,151,158,var(--fog-left,.06)),transparent 78%),radial-gradient(ellipse 30% 68% at 100% 57%,rgba(133,151,158,var(--fog-right,.06)),transparent 78%),radial-gradient(ellipse 60% 22% at 46% 0%,rgba(133,151,158,var(--fog-top,.04)),transparent 80%),radial-gradient(ellipse 60% 22% at 54% 100%,rgba(133,151,158,var(--fog-bottom,.04)),transparent 80%)}
+.map-fog:after{inset:-12%;filter:blur(38px);opacity:.55;animation-duration:31s;animation-direction:alternate-reverse;background:radial-gradient(ellipse 35% 74% at 0% 64%,rgba(110,130,140,var(--fog-left,.06)),transparent 78%),radial-gradient(ellipse 35% 74% at 100% 34%,rgba(110,130,140,var(--fog-right,.06)),transparent 78%),radial-gradient(ellipse 66% 28% at 61% 0%,rgba(110,130,140,var(--fog-top,.04)),transparent 80%),radial-gradient(ellipse 66% 28% at 39% 100%,rgba(110,130,140,var(--fog-bottom,.04)),transparent 80%)}
 .sugar-glow,.ultra-glow{position:absolute;inset:-10px;pointer-events:none;filter:blur(12px);opacity:.9;animation:edge-glow 1.5s ease-in-out infinite alternate}
 .sugar-glow{background:linear-gradient(90deg,rgba(216,158,83,.24) 0%,rgba(216,158,83,.08) 5%,transparent 17%,transparent 83%,rgba(216,158,83,.08) 95%,rgba(216,158,83,.24) 100%),linear-gradient(0deg,rgba(216,158,83,.2) 0%,rgba(216,158,83,.07) 7%,transparent 20%,transparent 80%,rgba(216,158,83,.07) 93%,rgba(216,158,83,.2) 100%)}
 .ultra-glow{background:linear-gradient(90deg,rgba(151,120,181,.3) 0%,rgba(151,120,181,.12) 6%,transparent 19%,transparent 81%,rgba(151,120,181,.12) 94%,rgba(151,120,181,.3) 100%),linear-gradient(0deg,rgba(151,120,181,.24) 0%,rgba(151,120,181,.1) 8%,transparent 22%,transparent 78%,rgba(151,120,181,.1) 92%,rgba(151,120,181,.24) 100%)}
 .sugar-glow[hidden],.ultra-glow[hidden]{display:none}
-.hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 8px #000}
+.hud{position:absolute;z-index:3;inset:0;pointer-events:none;text-shadow:0 2px 8px #000}
 .vitals,.inventory{position:absolute;width:215px;padding:12px 14px;background:linear-gradient(135deg,#111725e8,#171522df);border-left:2px solid #b98d5c;border-top:1px solid #d9c49a25;box-shadow:0 10px 28px #07091265;backdrop-filter:blur(4px)}
 .vitals{top:clamp(14px,3vh,26px);left:clamp(14px,3vw,36px)}
 .inventory{left:clamp(14px,3vw,36px);bottom:clamp(78px,10vh,94px);width:min(220px,25vw);border-left-color:#69705a}
@@ -56,7 +60,7 @@ body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .boost-track{height:5px;margin-top:6px;overflow:hidden;border-radius:99px;background:#302a2a}
 .boost-track i{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#9a6545,#d9a55e);transition:width .08s linear}
 .boost-indicator[hidden]{display:none}
-.start-screen,.pause-screen,.end-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#111725c9 0%,#0a0e18e8 78%);backdrop-filter:blur(2px);padding:24px}
+.start-screen,.pause-screen,.end-screen{position:absolute;z-index:5;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#111725c9 0%,#0a0e18e8 78%);backdrop-filter:blur(2px);padding:24px}
 .start-screen[hidden],.pause-screen[hidden],.end-screen[hidden]{display:none}
 .test-tools{position:absolute;z-index:8;top:50%;right:18px;transform:translateY(-50%);display:grid;gap:10px;width:min(280px,calc(100vw - 36px));max-height:calc(100vh - 150px);overflow:auto;padding:18px;background:linear-gradient(145deg,#151a28f2,#17151df2);border:1px solid #74634d;box-shadow:0 18px 60px #050812aa;color:#e2ddd2;text-align:left}
 .test-tools[hidden]{display:none}
@@ -107,4 +111,5 @@ h2{font-size:clamp(42px,7vw,70px)}
 .key-bindings>div:not(.key-bindings-title){display:grid;grid-template-columns:minmax(125px,auto) 1fr;align-items:center;gap:10px;font-size:12px;color:#c5c0b6}
 .key-bindings kbd{display:inline-block;width:max-content;max-width:100%;padding:4px 7px;border:1px solid #6b6559;background:#1e2229;color:#f1d39d;font:500 11px Arial,sans-serif;letter-spacing:.04em}
 @keyframes edge-glow{to{opacity:.68;filter:blur(18px)}}
+@keyframes edge-fog-drift{0%{transform:translate3d(-1.2%,.4%,0) scale(.98)}100%{transform:translate3d(1.2%,-.4%,0) scale(1.04)}}
 @media(max-width:760px){.vitals,.inventory{width:min(44vw,176px);padding:9px 10px}.vitals .eyebrow,.inventory .eyebrow{font-size:13px}.energy-label,.item-row{font-size:14px}.inventory{width:min(52vw,210px);bottom:clamp(76px,10vh,88px)}.inventory #weapon{font-size:12px}.score-box{top:14px;left:auto;right:14px;min-width:100px;padding:9px 10px}.score-box strong{font-size:24px}.clock{display:none}.owned-weapons-list{gap:6px}.owned-weapon{gap:5px;font-size:14px}.weapon-shortcut{width:18px;height:18px;font-size:12px}.owned-weapon-ammo{font-size:12px}.controls{gap:8px 14px;justify-content:center;padding-bottom:12px;font-size:11px}.controls b{font-size:12px}.power-indicators{top:8px;left:50%;transform:translateX(-50%);width:min(210px,52vw)}.test-tools{top:88px;right:8px;transform:none;width:min(230px,calc(100vw - 16px));max-height:calc(100vh - 230px);gap:7px;padding:12px}.test-tools h2{font-size:19px}.test-tools p:not(.eyebrow){font-size:10px}.settings-screen{padding:14px}.settings-panel{max-height:82vh;padding:14px 16px}.key-bindings{gap:5px}.key-bindings>div:not(.key-bindings-title){font-size:11px}.key-bindings kbd{font-size:10px}}

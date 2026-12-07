@@ -36,7 +36,9 @@ const ENEMY_FLAME_TURN_RATE=2.1;
 const ENEMY_SPRITE_TURN_RATE=5.2;
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
-const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
+const LASER_MAX_BEAM_FILL_DURATION=.35,LASER_BEAM_SPEED=Math.max(WALK_BOUNDS.width,WALK_BOUNDS.height)/LASER_MAX_BEAM_FILL_DURATION,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
+const MECH_LASER_LOCK_TIME=.2;
+const MECH_LASER_TRACK_SPEED=260;
 const FLAMETHROWER_FUEL_INTERVAL=.4;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
@@ -61,6 +63,12 @@ function rayLengthToWorldEdge(x,y,dx,dy){
   const vertical=dy>0?(WALK_BOUNDS.height-y)/dy:dy<0?-y/dy:Infinity;
   return Math.max(0,Math.min(horizontal,vertical));
 }
+function advanceLaserBeam(b,dt){
+  if(b.beamFilled)return;
+  b.beamDistance=Math.min(b.beamLength,(b.beamDistance??0)+LASER_BEAM_SPEED*dt);
+  if(b.beamDistance>=b.beamLength)b.beamFilled=true;
+}
+function visibleLaserLength(b){return b.beamFilled?b.beamLength:Math.min(b.beamLength,b.beamDistance??0)}
 
 function choosePoliceRank(score,allowMech=true,allowUfo=false,allowSpecter=false){
   const available=ALL_ENEMY_RANKS.filter(rank=>rank.weight>0&&score>=rank.minScore&&
@@ -106,7 +114,7 @@ function nextKidBuilding(world,currentBuilding,previousBuilding){
 
 export function createGame(world){
   const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
-    enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,viewport:{width:1280,height:720},
+    enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,camera:null,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
   for(let i=0;i<6;i++)state.enemies.push(makeKid(state.player,world,90,420));
@@ -127,21 +135,21 @@ function awakenPolice(s){
 }
 function policeSpawnPoint(s,viewport,rank){
   const radius=actorRadius({kind:'cop',airborne:Boolean(rank.airborne),vehicleType:rank.vehicleType});
-  const direction=s.player.hasMoved?{x:s.player.lastMoveX,y:s.player.lastMoveY}:null;
+  const direction=s.player.hasMoved?{x:s.player.lastMoveX,y:s.player.lastMoveY}:null,viewCenter=s.camera||s.player;
   let bestPoint=null,bestClearance=-Infinity;
   for(let i=0;i<32;i++){
-    const point=randomOffscreenPoint(s.world,s.player,viewport,direction);
+    const point=randomOffscreenPoint(s.world,viewCenter,viewport,direction);
     const clearance=s.enemies.reduce((nearest,other)=>Math.min(nearest,
       distance(point,other)-radius-actorRadius(other)-28),Infinity);
     if(clearance>=0)return point;
     if(clearance>bestClearance){bestPoint=point;bestClearance=clearance}
   }
-  return bestPoint||randomOffscreenPoint(s.world,s.player,viewport,direction);
+  return bestPoint||randomOffscreenPoint(s.world,viewCenter,viewport,direction);
 }
 function specterSpawnPoint(s,viewport){
-  const p=s.player,marginX=Math.min(48,viewport.width*.2),marginY=Math.min(48,viewport.height*.2);
-  const minX=Math.max(0,p.x-viewport.width/2+marginX),maxX=Math.min(WALK_BOUNDS.width,p.x+viewport.width/2-marginX);
-  const minY=Math.max(0,p.y-viewport.height/2+marginY),maxY=Math.min(WALK_BOUNDS.height,p.y+viewport.height/2-marginY);
+  const p=s.player,view=s.camera||p,marginX=Math.min(48,viewport.width*.2),marginY=Math.min(48,viewport.height*.2);
+  const minX=Math.max(0,view.x-viewport.width/2+marginX),maxX=Math.min(WALK_BOUNDS.width,view.x+viewport.width/2-marginX);
+  const minY=Math.max(0,view.y-viewport.height/2+marginY),maxY=Math.min(WALK_BOUNDS.height,view.y+viewport.height/2-marginY);
   const minDistance=Math.min(220,Math.min(viewport.width,viewport.height)*.3);
   let bestPoint=null,bestDistance=-1;
   for(let i=0;i<48;i++){
@@ -429,7 +437,7 @@ function attack(s){
     if(p.weapon===8){flamethrowerAttack(s,p,p.fx,p.fy,'player');return}
     if(p.weapon===7){
       const dx=p.fx,dy=p.fy,x=p.x+dx*22,y=p.y+dy*22;
-      const beam={x,y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(x,y,dx,dy),beamProgress:0,remainingTime:Infinity,ammoTimer:LASER_AMMO_INTERVAL,
+      const beam={x,y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(x,y,dx,dy),beamDistance:0,beamFilled:false,remainingTime:Infinity,ammoTimer:LASER_AMMO_INTERVAL,
         elapsed:0,targetCooldowns:new Map(),continuous:true,owner:'player',damage:w.damage,projectileType:'laser'};
       s.shots.push(beam);s.playerLaserBeam=beam;
       s.events.push('laserShot');return;
@@ -551,14 +559,14 @@ function moveActor(s,actor,dx,dy,speed,dt,radius){
   }
 }
 function updateAutoAim(s,input){
-  const p=s.player;
+  const p=s.player,view=s.camera||p;
   const aimLength=Math.hypot(input.aimX||0,input.aimY||0);
   if(aimLength){p.fx=input.aimX/aimLength;p.fy=input.aimY/aimLength}
   if(!s.autoAimActive){
     s.autoAimTarget=null;
     return;
   }
-  const target=s.enemies.filter(e=>!e.intangible&&!e.hide&&(!e.emerging||e.emerging<=0)&&Math.abs(e.x-p.x)<=s.viewport.width/2&&Math.abs(e.y-p.y)<=s.viewport.height/2)
+  const target=s.enemies.filter(e=>!e.intangible&&!e.hide&&(!e.emerging||e.emerging<=0)&&Math.abs(e.x-view.x)<=s.viewport.width/2&&Math.abs(e.y-view.y)<=s.viewport.height/2)
     .sort((a,b)=>distance(p,a)-distance(p,b))[0]||null;
   s.autoAimTarget=target;
   if(target){const targetDistance=distance(p,target)||1;p.fx=(target.x-p.x)/targetDistance;p.fy=(target.y-p.y)/targetDistance}
@@ -697,7 +705,7 @@ export function stepGame(s,input,dt){
         }
         if(d<620&&e.cool<=0&&e.windup<=0){
           e.helicopterShotCount++;
-          if(e.helicopterShotCount%4===0){
+          if(e.helicopterShotCount%3===0){
             e.targetX=p.x;e.targetY=p.y;e.windup=1.2;s.events.push('helicopterLock');
           }else{
             fireEnemyWeapon(s,e,dx,dy,pressure);e.cool+=.72;
@@ -706,10 +714,15 @@ export function stepGame(s,input,dt){
       }else if(e.vehicleType==='mech'){
         if(d>38||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,38);
         if(e.windup>0){
+          if(e.windup>MECH_LASER_LOCK_TIME){
+            const tx=p.x-e.targetX,ty=p.y-e.targetY,targetDistance=Math.hypot(tx,ty)||1;
+            const trackingStep=Math.min(targetDistance,MECH_LASER_TRACK_SPEED*worldDt);
+            e.targetX+=tx/targetDistance*trackingStep;e.targetY+=ty/targetDistance*trackingStep;
+          }
           e.windup-=worldDt;
           if(e.windup<=0){
             const tx=e.targetX-e.x,ty=e.targetY-e.y,len=Math.hypot(tx,ty)||1,dx=tx/len,dy=ty/len;
-            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamProgress:0,remainingTime:LASER_BEAM_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser',sourceActor:e,hitTargets:new Set()});
+            s.shots.push({x:e.x,y:e.y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(e.x,e.y,dx,dy),beamDistance:0,beamFilled:false,remainingTime:LASER_BEAM_DURATION,owner:'cop',damage:e.shotDamage,projectileType:'laser',sourceActor:e,hitTargets:new Set()});
             e.cool=e.fireRate/pressure;s.events.push('laserShot');
           }
         }else if(d>=70&&d<900&&e.cool<=0){e.targetX=p.x;e.targetY=p.y;e.windup=.9;s.events.push('laserCharge')}
@@ -749,18 +762,19 @@ export function stepGame(s,input,dt){
       if(!input.attack||p.weapon!==7){s.shots.splice(i,1);s.playerLaserBeam=null;continue}
       b.x=p.x+p.fx*22;b.y=p.y+p.fy*22;b.vx=p.fx;b.vy=p.fy;
       b.beamLength=rayLengthToWorldEdge(b.x,b.y,b.vx,b.vy);
-      b.beamProgress=Math.min(1,b.beamProgress+realDt/LASER_BEAM_FILL_DURATION);b.elapsed+=realDt;b.ammoTimer-=realDt;
+      advanceLaserBeam(b,realDt);b.elapsed+=realDt;b.ammoTimer-=realDt;
       let exhausted=false;
       while(b.ammoTimer<=0){
         if(p.ammo[7]<=0){s.shots.splice(i,1);s.playerLaserBeam=null;exhausted=true;break}
         p.ammo[7]--;b.ammoTimer+=LASER_AMMO_INTERVAL;
       }
       if(exhausted)continue;
+      const beamLength=visibleLaserLength(b);
       for(const target of [...s.enemies]){
         if(target.intangible)continue;
         const nextHit=b.targetCooldowns.get(target);
         if(nextHit!==undefined&&b.elapsed<nextHit)continue;
-        if(segmentDistance(target.x,target.y,b.x,b.y,b.x+b.vx*b.beamLength*b.beamProgress,b.y+b.vy*b.beamLength*b.beamProgress)<26){
+        if(segmentDistance(target.x,target.y,b.x,b.y,b.x+b.vx*beamLength,b.y+b.vy*beamLength)<26){
           b.targetCooldowns.set(target,b.elapsed+WEAPONS[7].rate);hitEnemy(s,target,b.damage);
         }
       }
@@ -772,8 +786,8 @@ export function stepGame(s,input,dt){
         b.x=b.sourceActor.x;b.y=b.sourceActor.y;
         b.beamLength=rayLengthToWorldEdge(b.x,b.y,b.vx,b.vy);
       }
-      b.remainingTime-=beamDt;b.beamProgress=Math.min(1,b.beamProgress+beamDt/LASER_BEAM_FILL_DURATION);
-      const endX=b.x+b.vx*b.beamLength*b.beamProgress,endY=b.y+b.vy*b.beamLength*b.beamProgress;
+      b.remainingTime-=beamDt;advanceLaserBeam(b,beamDt);
+      const beamLength=visibleLaserLength(b),endX=b.x+b.vx*beamLength,endY=b.y+b.vy*beamLength;
       if(b.owner==='cop'){
         if(segmentDistance(p.x,p.y,b.x,b.y,endX,endY)<22)hurtPlayer(s,b.damage);
       }else{
@@ -828,7 +842,7 @@ export function stepGame(s,input,dt){
 export function startGame(s,{testMode=false}={}){
   const w=s.world;
   s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
-  s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;
+  s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;s.camera=null;
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],
     ammo:testMode?WEAPONS.map((_,index)=>index<2?0:99):Array(WEAPONS.length).fill(0),

@@ -1,6 +1,6 @@
-import {createWorld,MAP} from './world.js';
+import {createWorld,MAP,WALK_BOUNDS} from './world.js';
 import {createGame,stepGame,startGame,spawnTestEnemies,TEST_ENEMIES,WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX} from './game.js';
-import {render,WORLD_ZOOM,artReady,onArtProgress} from './renderer.js';
+import {render,WORLD_ZOOM,cameraPosition,artReady,onArtProgress} from './renderer.js';
 import {AudioSfx} from './audio.js';
 
 const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d');
@@ -11,7 +11,7 @@ const pointer={x:innerWidth/2,y:innerHeight/2};
 let mouseAttack=false,mouseAttackQueued=false,mouseAutoAim=false,weaponDelta=0;
 function clearHeldInput(){down.clear();pressed.clear();mouseAttack=false;mouseAttackQueued=false;mouseAutoAim=false;weaponDelta=0}
 const ui={
-  startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),testTools:document.querySelector('#test-tools'),
+  startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),testTools:document.querySelector('#test-tools'),mapFog:document.querySelector('#map-fog'),
   start:document.querySelector('#start'),restart:document.querySelector('#restart'),openTest:document.querySelector('#open-test'),testEnemy:document.querySelector('#test-enemy'),testCount:document.querySelector('#test-count'),spawnTest:document.querySelector('#spawn-test'),resetTest:document.querySelector('#reset-test'),exitTest:document.querySelector('#exit-test'),testMessage:document.querySelector('#test-message'),loading:document.querySelector('#assets-loading'),loadingText:document.querySelector('#asset-status'),loadingCount:document.querySelector('#asset-count'),loadingProgress:document.querySelector('#asset-progress'),reloadAssets:document.querySelector('#asset-retry'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),closeSettings:document.querySelector('#close-settings'),settingsScreen:document.querySelector('#settings-screen'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
   musicVolume:document.querySelector('#music-volume'),effectsVolume:document.querySelector('#effects-volume'),masterVolume:document.querySelector('#master-volume'),
   musicVolumeValue:document.querySelector('#music-volume-value'),effectsVolumeValue:document.querySelector('#effects-volume-value'),masterVolumeValue:document.querySelector('#master-volume-value'),
@@ -63,6 +63,11 @@ function leaveTestRoom(){
 }
 function updateHud(){
   const p=state.player;
+  const fogAlpha=(distance,range,strength=.34,base=.04)=>String(base+strength*Math.max(0,Math.min(1,1-distance/range)));
+  ui.mapFog.style.setProperty('--fog-left',fogAlpha(p.x,state.viewport.width*.95,.5,.06));
+  ui.mapFog.style.setProperty('--fog-right',fogAlpha(WALK_BOUNDS.width-p.x,state.viewport.width*.95,.5,.06));
+  ui.mapFog.style.setProperty('--fog-top',fogAlpha(p.y,state.viewport.height*.7));
+  ui.mapFog.style.setProperty('--fog-bottom',fogAlpha(WALK_BOUNDS.height-p.y,state.viewport.height*.7));
   const signature=p.owned.map((owned,index)=>owned?`${index}:${p.ammo[index]}`:'-').join('|')+`|${p.weapon}`;
   if(signature!==weaponListSignature){
     ui.weaponList.replaceChildren();
@@ -105,10 +110,12 @@ function updateHud(){
   ui.clock.innerHTML=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+' <span>31 OCT</span>';
 }
 function actionInput(){
+  const camera=cameraPosition(state.player,width,height);state.camera=camera;
+  const playerScreenX=width/2+(state.player.x-camera.x)*WORLD_ZOOM,playerScreenY=height/2+(state.player.y-camera.y)*WORLD_ZOOM;
   return {
     dx:(down.has('KeyD')?1:0)-(down.has('KeyA')?1:0),
     dy:(down.has('KeyS')?1:0)-(down.has('KeyW')?1:0),
-    aimX:(pointer.x-width/2)/WORLD_ZOOM,aimY:(pointer.y-height/2)/WORLD_ZOOM,
+    aimX:(pointer.x-playerScreenX)/WORLD_ZOOM,aimY:(pointer.y-playerScreenY)/WORLD_ZOOM,
     attack:mouseAttack||mouseAttackQueued,focus:down.has('ShiftLeft')||down.has('ShiftRight'),autoAim:mouseAutoAim,dash:pressed.has('Space'),candy:pressed.has('KeyE'),wave:pressed.has('KeyR'),
     swap:weaponDelta,weapon:['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].findIndex(code=>pressed.has(code)),
     heal:pressed.has('KeyQ')
@@ -116,8 +123,9 @@ function actionInput(){
 }
 function updateAimCursor(){
   const target=state.active&&!state.over&&state.autoAimActive&&!state.paused?state.autoAimTarget:null;
-  const x=target?width/2+(target.x-state.player.x)*WORLD_ZOOM:pointer.x;
-  const y=target?height/2+(target.y-state.player.y)*WORLD_ZOOM:pointer.y;
+  const camera=state.camera||cameraPosition(state.player,width,height);
+  const x=target?width/2+(target.x-camera.x)*WORLD_ZOOM:pointer.x;
+  const y=target?height/2+(target.y-camera.y)*WORLD_ZOOM:pointer.y;
   aimCursor.style.left=x+'px';aimCursor.style.top=y+'px';
 }
 function frame(now){

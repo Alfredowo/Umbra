@@ -54,6 +54,10 @@ El render usa imágenes locales en `assets/sprites/`: textura de adoquín, techo
 
 La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI.
 
+### Cierre del mapa
+
+El último tramo transitable termina en una guarnición baja de concreto, visible como una línea continua con reflectores ámbar espaciados. Al acercarse al límite, la cámara deja de seguir al jugador y mantiene la guarnición al **75%** de la pantalla en los lados derecho e inferior (al **25%** en los lados opuestos), dejando visible el exterior. La cuadrícula de cuadras y calles conserva su tamaño y alineación hasta este perímetro rectangular. La calle existente se prolonga por fuera de los lados derecho e inferior; arriba e izquierda, la primera calle de la cuadrícula ya llega al límite y no se duplica. Después continúa el pavimento exterior. Se eliminan las azoteas añadidas más allá del mapa. Una niebla azul grisácea visible entra desde los bordes de la pantalla y se refuerza en el lado cuyo límite del mapa está más cerca; se dibuja sobre el escenario y debajo del HUD, sin cubrir al jugador ni los ataques.
+
 ## Prueba de legibilidad pendiente
 
 Validar en la ventana real del juego con un bloque de ciudad, el protagonista, dos policías, el robot y el OVNI; añadir balas comunes, el láser y la onda a la vez. La prueba debe mantener separables las trayectorias y siluetas cuando aumenta la densidad de combate.
