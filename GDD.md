@@ -1,7 +1,7 @@
 # Umbral — documento de diseño (GDD)
 
 **Estado:** documento central de visión y decisiones de diseño.
-**Última revisión:** 6 de diciembre de 2026.
+**Última revisión:** 7 de diciembre de 2026.
 
 Este GDD resume la intención de Umbral y enlaza los documentos especializados. Los valores y reglas detallados viven junto a su tema para que puedan actualizarse sin duplicar el diseño.
 
@@ -51,7 +51,7 @@ La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, c
 ## Decisiones que deben preservarse
 
 - Movimiento top-down con cámara que acompaña al jugador y movimiento en ocho direcciones.
-- Los policías aparecen tras la primera agresión conectada y entran desde fuera de cámara.
+- Seis policías a pie recorren la ciudad desde el inicio. La alerta hace perseguir al jugador a los policías cercanos; la cobertura crece hasta tres policías por cuadra conforme aumenta el puntaje.
 - Los niños salen de casas y la población se repone mientras el jugador siga vivo.
 - Vida por unidades tipo corazones y energía regenerable tipo barra de acción.
 - Dulces y curaciones se guardan y se usan a decisión del jugador; la munición se muestra.

@@ -11,22 +11,23 @@ const WEAPONS=[
   {name:'Rayo láser',kind:'ranged',range:900,damage:6,rate:.9,ammo:0,projectileSpeed:780},
   {name:'Lanzallamas',kind:'ranged',range:155,damage:2,rate:.105,ammo:0}
 ];
+export const KID_POINTS=50;
 const POLICE_RANKS=[
   {id:'officer',label:'Policía',minScore:0,hp:3,speed:58,points:250,weaponIndex:2,uniform:'#384c5d',fireRate:1.45,shotSpeed:255,shotDamage:1,contactDamage:1,weight:2.4},
-  {id:'sergeant',label:'Sargento',minScore:250,hp:4,speed:66,points:450,weaponIndex:2,uniform:'#384452',fireRate:1.25,shotSpeed:275,shotDamage:1,contactDamage:1,weight:2},
-  {id:'soldier',label:'Soldado',minScore:700,hp:6,speed:74,points:800,weaponIndex:3,uniform:'#4c5140',fireRate:1.05,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.7},
-  {id:'patrol',label:'Patrulla',minScore:1200,hp:8,speed:92,points:1300,weaponIndex:2,vehicleType:'patrol',fireRate:1.2,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.4},
-  {id:'van',label:'Camioneta',minScore:2000,hp:11,speed:108,points:2200,weaponIndex:6,vehicleType:'van',fireRate:.32,shotSpeed:370,shotDamage:1,contactDamage:1,weight:1.2},
-  {id:'tank',label:'Tanque',minScore:3200,hp:18,speed:82,points:4200,weaponIndex:4,vehicleType:'tank',fireRate:1.65,shotSpeed:370,shotDamage:2,contactDamage:2,weight:1},
-  {id:'helicopter',label:'Helicóptero',minScore:4500,hp:16,speed:96,points:7000,weaponIndex:6,vehicleType:'helicopter',airborne:true,fireRate:.24,shotSpeed:410,shotDamage:1,contactDamage:1,weight:.8},
-  {id:'exosuit',label:'Soldado exotraje',minScore:7000,hp:22,speed:74,points:9000,weaponIndex:8,vehicleType:'exosuit',fireRate:1.25,shotSpeed:270,shotDamage:1,contactDamage:2,weight:.6},
-  {id:'mech',label:'Robot',minScore:11000,hp:34,speed:62,points:14000,weaponIndex:null,vehicleType:'mech',fireRate:2.1,shotSpeed:780,shotDamage:2,contactDamage:2,weight:.4}
+  {id:'soldier',label:'Soldado',minScore:1500,hp:6,speed:74,points:600,weaponIndex:3,uniform:'#4c5140',fireRate:1.05,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.7},
+  {id:'patrol',label:'Patrulla',minScore:4000,hp:8,speed:92,points:1300,weaponIndex:2,vehicleType:'patrol',fireRate:1.2,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.4},
+  {id:'van',label:'Camioneta',minScore:7000,hp:11,speed:108,points:2200,weaponIndex:6,vehicleType:'van',fireRate:.32,shotSpeed:370,shotDamage:1,contactDamage:1,weight:1.2},
+  {id:'tank',label:'Tanque',minScore:11000,hp:18,speed:82,points:4200,weaponIndex:4,vehicleType:'tank',fireRate:1.65,shotSpeed:370,shotDamage:2,contactDamage:2,weight:1},
+  {id:'helicopter',label:'Helicóptero',minScore:16000,hp:16,speed:96,points:7000,weaponIndex:6,vehicleType:'helicopter',airborne:true,fireRate:.24,shotSpeed:410,shotDamage:1,contactDamage:1,weight:.8},
+  {id:'exosuit',label:'Soldado exotraje',minScore:24000,hp:22,speed:74,points:9000,weaponIndex:8,vehicleType:'exosuit',fireRate:1.25,shotSpeed:270,shotDamage:1,contactDamage:2,weight:.6},
+  {id:'mech',label:'Robot',minScore:35000,hp:34,speed:62,points:14000,weaponIndex:null,vehicleType:'mech',fireRate:2.1,shotSpeed:780,shotDamage:2,contactDamage:2,weight:.4}
 ];
 const SPECIAL_ENEMY_RANKS=[
-  {id:'ufo',kind:'alien',label:'OVNI',minScore:18000,hp:30,speed:250,points:20000,weaponIndex:null,vehicleType:'ufo',airborne:true,fireRate:5,shotDamage:2,contactDamage:1},
-  {id:'specter',kind:'specter',label:'Espectro',minScore:30000,hp:1,speed:34,points:0,weaponIndex:null,vehicleType:'specter',intangible:true,contactDamage:1,weight:.2}
+  {id:'ufo',kind:'alien',label:'OVNI',minScore:50000,hp:30,speed:250,points:20000,weaponIndex:null,vehicleType:'ufo',airborne:true,fireRate:5,shotDamage:2,contactDamage:1},
+  {id:'specter',kind:'specter',label:'Espectro',minScore:70000,hp:1,speed:34,points:0,weaponIndex:null,vehicleType:'specter',intangible:true,contactDamage:1,weight:.2}
 ];
-const ALL_ENEMY_RANKS=[...POLICE_RANKS,...SPECIAL_ENEMY_RANKS];
+export const ENEMY_RANKS=[...POLICE_RANKS,...SPECIAL_ENEMY_RANKS];
+const ALL_ENEMY_RANKS=ENEMY_RANKS;
 const TEST_ENEMIES=[{id:'kid',label:'Niño disfrazado'},...ALL_ENEMY_RANKS.map(({id,label})=>({id,label}))];
 const CANDY_BOOST_DURATION=14;
 const BOOST_ENERGY_COST_MULTIPLIER=.8;
@@ -42,7 +43,8 @@ const MECH_LASER_TRACK_SPEED=260;
 const FLAMETHROWER_FUEL_INTERVAL=.4;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
-const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS,MAX_ACTIVE_MECHS=3;
+const CITY_PATROL_COLUMNS=Math.ceil(MAP.width/MAP.block),CITY_PATROL_ROWS=Math.ceil(MAP.height/MAP.block),MAX_ACTIVE_MECHS=3;
+export const INITIAL_CITY_PATROL_COUNT=6,REINFORCEMENT_SCORE_STEP=500;
 const PLAYER_COLLISION_RADIUS=13,PLAYER_WORLD_COLLISION_RADIUS=9,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -70,9 +72,22 @@ function advanceLaserBeam(b,dt){
 }
 function visibleLaserLength(b){return b.beamFilled?b.beamLength:Math.min(b.beamLength,b.beamDistance??0)}
 
-function choosePoliceRank(score,allowMech=true,allowUfo=false,allowSpecter=false){
-  const available=ALL_ENEMY_RANKS.filter(rank=>rank.weight>0&&score>=rank.minScore&&
+export function getAvailableEnemyRanks(score,allowMech=true,allowUfo=false,allowSpecter=false){
+  return ALL_ENEMY_RANKS.filter(rank=>rank.weight>0&&score>=rank.minScore&&
     (allowMech||rank.id!=='mech')&&(allowUfo||rank.id!=='ufo')&&(allowSpecter||rank.id!=='specter'));
+}
+export const shouldCallReinforcement=(score,nextScore)=>score>=nextScore;
+export const activePoliceLimit=score=>Math.min(60,INITIAL_CITY_PATROL_COUNT+Math.floor(score/REINFORCEMENT_SCORE_STEP));
+export const shouldPursuePolice=(currentlyPursuing,distanceToPlayer)=>distanceToPlayer<=(currentlyPursuing?MAP.block*3:MAP.block*2);
+export function getCityPatrolQuota(score){
+  return score>=15000?3:score>=5000?2:score>=2500?1:0;
+}
+export function getCityPatrolTarget(score){
+  const quota=getCityPatrolQuota(score);
+  return quota?CITY_PATROL_COLUMNS*CITY_PATROL_ROWS*quota:score>=1500?24:INITIAL_CITY_PATROL_COUNT;
+}
+function choosePoliceRank(score,allowMech=true,allowUfo=false,allowSpecter=false){
+  const available=getAvailableEnemyRanks(score,allowMech,allowUfo,allowSpecter);
   const weightTotal=available.reduce((total,rank)=>total+rank.weight,0);
   let roll=Math.random()*weightTotal;
   for(const rank of available){roll-=rank.weight;if(roll<=0)return rank}
@@ -83,7 +98,7 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
   const rank=rankOverride||choosePoliceRank(score);
   return {kind:rank.kind||'cop',x:p.x,y:p.y,rankId:rank.id,rankLabel:rank.label,points:rank.points,
     tier:ALL_ENEMY_RANKS.indexOf(rank),weaponIndex:rank.weaponIndex,uniform:rank.uniform,hp:rank.hp,maxHp:rank.hp,speed:rank.speed,vehicleType:rank.vehicleType||null,airborne:Boolean(rank.airborne),intangible:Boolean(rank.intangible),
-    fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
+    fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,pursuing:!isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
     angle:Math.atan2(player.y-p.y,player.x-p.x),cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0,helicopterShotCount:0};
 }
 function chooseKidHomeBuilding(world,visitBuilding){
@@ -97,12 +112,20 @@ function chooseKidHomeBuilding(world,visitBuilding){
   measured.sort((a,b)=>b.distance-a.distance);
   return measured[0]?.building||visitBuilding;
 }
-function makeKid(player,world,minDistance=150,maxDistance=720,building=null,spawnOffset={x:0,y:0},homeBuilding=null){
+export function createKidMonsterVariants(count){
+  const variants=[0,1,2,3];
+  for(let i=variants.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [variants[i],variants[j]]=[variants[j],variants[i]];
+  }
+  return variants.slice(0,count);
+}
+function makeKid(player,world,minDistance=150,maxDistance=720,building=null,spawnOffset={x:0,y:0},homeBuilding=null,monsterVariant=null){
   const exit=building?buildingExit(building):randomBuildingExit(world,player,minDistance,maxDistance);
   const home=buildingExit(homeBuilding||chooseKidHomeBuilding(world,exit.building));
   return {kind:'kid',x:exit.x+spawnOffset.x,y:exit.y+spawnOffset.y,homeBuilding:home.building,homeX:home.homeX,homeY:home.homeY,hp:1,maxHp:1,
     visitBuilding:exit.building,previousBuilding:null,visitX:exit.x,visitY:exit.y,houseWait:2+Math.random()*3,waitingAtHouse:true,
-    speed:34,angle:Math.random()*Math.PI*2,cool:.4+Math.random(),goingHome:false,emerging:.55,hide:0};
+    monsterVariant:monsterVariant??Math.floor(Math.random()*4),speed:34,angle:Math.random()*Math.PI*2,cool:.4+Math.random(),goingHome:false,emerging:.55,hide:0};
 }
 function nextKidBuilding(world,currentBuilding,previousBuilding){
   const nearby=world.buildings.filter(building=>building!==currentBuilding&&building!==previousBuilding)
@@ -113,7 +136,7 @@ function nextKidBuilding(world,currentBuilding,previousBuilding){
 }
 
 export function createGame(world){
-  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,alertTimer:0,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
+  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,nextReinforcementScore:REINFORCEMENT_SCORE_STEP,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,camera:null,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
@@ -127,10 +150,9 @@ function spend(s,cost,allowPartial=false){
   if(p.energy<=0||(!allowPartial&&p.energy<paid)){tell(s,'ENERGÍA INSUFICIENTE');return false}
   p.energy=Math.max(0,p.energy-(allowPartial?Math.min(p.energy,paid):paid));
   p.energySpentThisStep=true;p.energyRegenDelay=p.energy===0?EMPTY_ENERGY_REGEN_DELAY:.2;return true}
-function awakenPolice(s){
+export function awakenPolice(s){
   if(s.alerted)return;
-  s.alerted=true;s.alertTimer=s.testMode?0:3.5;
-  if(!s.testMode)spawnPolice(s,reinforcementSize(s));
+  s.alerted=true;
   s.events.push('alert');
 }
 function policeSpawnPoint(s,viewport,rank){
@@ -167,9 +189,9 @@ function choosePatrolRank(score){
   return available[available.length-1];
 }
 function patrolWaypoint(s,actor){
-  const radius=actorRadius(actor),column=actor.patrolColumn??Math.min(CITY_PATROL_COLUMNS-1,Math.floor(actor.x/MAP.width*CITY_PATROL_COLUMNS)),row=actor.patrolRow??Math.min(CITY_PATROL_ROWS-1,Math.floor(actor.y/MAP.height*CITY_PATROL_ROWS));
-  const minX=MAP.width*column/CITY_PATROL_COLUMNS,maxX=MAP.width*(column+1)/CITY_PATROL_COLUMNS;
-  const minY=MAP.height*row/CITY_PATROL_ROWS,maxY=MAP.height*(row+1)/CITY_PATROL_ROWS;
+  const radius=actorRadius(actor),column=actor.patrolColumn??Math.min(CITY_PATROL_COLUMNS-1,Math.floor(actor.x/MAP.block)),row=actor.patrolRow??Math.min(CITY_PATROL_ROWS-1,Math.floor(actor.y/MAP.block));
+  const minX=column*MAP.block,maxX=Math.min(MAP.width,(column+1)*MAP.block);
+  const minY=row*MAP.block,maxY=Math.min(MAP.height,(row+1)*MAP.block);
   let best=null,bestDistance=-Infinity;
   for(let i=0;i<48;i++){
     const point={x:minX+radius+Math.random()*Math.max(0,maxX-minX-radius*2),y:minY+radius+Math.random()*Math.max(0,maxY-minY-radius*2)};
@@ -181,8 +203,8 @@ function patrolWaypoint(s,actor){
 }
 function spawnCityPatrol(s,column,row){
   const rank=choosePatrolRank(s.player.score),radius=actorRadius({kind:'cop',airborne:false,vehicleType:rank.vehicleType});
-  const minX=MAP.width*column/CITY_PATROL_COLUMNS,maxX=MAP.width*(column+1)/CITY_PATROL_COLUMNS;
-  const minY=MAP.height*row/CITY_PATROL_ROWS,maxY=MAP.height*(row+1)/CITY_PATROL_ROWS;
+  const minX=column*MAP.block,maxX=Math.min(MAP.width,(column+1)*MAP.block);
+  const minY=row*MAP.block,maxY=Math.min(MAP.height,(row+1)*MAP.block);
   let best=null,bestClearance=-Infinity;
   for(let i=0;i<80;i++){
     const point={x:minX+Math.random()*(maxX-minX),y:minY+Math.random()*(maxY-minY)};
@@ -201,42 +223,49 @@ function spawnCityPatrol(s,column,row){
   s.enemies.push(patrol);s.policeSpawned++;
   return true;
 }
-function updateCityPatrols(s,dt){
-  const patrols=s.enemies.filter(e=>e.kind==='cop'&&e.isPatrol);
-  const patrolsPerSector=1+Math.min(3,Math.floor(s.player.score/50000));
-  const patrolTarget=CITY_PATROL_TARGET*patrolsPerSector;
-  if(patrols.length>=patrolTarget){s.patrolSpawnTimer=0;return}
-  s.patrolSpawnTimer=Math.max(0,s.patrolSpawnTimer-dt);
-  if(s.patrolSpawnTimer>0)return;
+function cityPatrolOccupancy(s){
   const occupancy=Array(CITY_PATROL_COLUMNS*CITY_PATROL_ROWS).fill(0);
-  for(const patrol of patrols){
-    const column=Math.min(CITY_PATROL_COLUMNS-1,Math.floor(patrol.x/MAP.width*CITY_PATROL_COLUMNS));
-    const row=Math.min(CITY_PATROL_ROWS-1,Math.floor(patrol.y/MAP.height*CITY_PATROL_ROWS));
+  for(const patrol of s.enemies){
+    if(patrol.kind!=='cop'||!patrol.isPatrol)continue;
+    const column=clamp(patrol.patrolColumn??Math.floor(patrol.x/MAP.block),0,CITY_PATROL_COLUMNS-1);
+    const row=clamp(patrol.patrolRow??Math.floor(patrol.y/MAP.block),0,CITY_PATROL_ROWS-1);
     occupancy[row*CITY_PATROL_COLUMNS+column]++;
   }
-  const underfilled=occupancy.map((count,index)=>count<patrolsPerSector?index:-1).filter(index=>index>=0);
-  if(underfilled.length===0){s.patrolSpawnTimer=.5;return}
-  const minimum=Math.min(...underfilled.map(index=>occupancy[index]));
-  const sectors=underfilled.filter(index=>occupancy[index]===minimum);
+  return occupancy;
+}
+function assignPatrolBlock(s,actor){
+  const occupancy=cityPatrolOccupancy(s),minimum=Math.min(...occupancy);
+  const sectors=occupancy.map((count,index)=>count===minimum?index:-1).filter(index=>index>=0);
+  const sector=sectors[Math.floor(Math.random()*sectors.length)];
+  actor.isPatrol=true;actor.pursuing=false;actor.patrolColumn=sector%CITY_PATROL_COLUMNS;actor.patrolRow=Math.floor(sector/CITY_PATROL_COLUMNS);
+  actor.patrolTarget=patrolWaypoint(s,actor);actor.patrolWait=0;
+}
+function updateCityPatrols(s,dt){
+  const patrols=s.enemies.filter(e=>e.kind==='cop'&&e.isPatrol);
+  const target=getCityPatrolTarget(s.player.score),quota=getCityPatrolQuota(s.player.score);
+  const occupancy=cityPatrolOccupancy(s);
+  if(quota===0&&patrols.length>=target){s.patrolSpawnTimer=0;return}
+  const underQuota=occupancy.filter(count=>count<quota),minimum=underQuota.length?Math.min(...underQuota):Math.min(...occupancy);
+  const sectors=quota>0?occupancy.map((count,index)=>count<quota&&count===minimum?index:-1).filter(index=>index>=0):occupancy.map((count,index)=>count===minimum?index:-1).filter(index=>index>=0);
+  if(quota>0&&sectors.length===0){s.patrolSpawnTimer=0;return}
+  s.patrolSpawnTimer=Math.max(0,s.patrolSpawnTimer-dt);
+  if(s.patrolSpawnTimer>0)return;
   const sector=sectors[Math.floor(Math.random()*sectors.length)];
   if(spawnCityPatrol(s,sector%CITY_PATROL_COLUMNS,Math.floor(sector/CITY_PATROL_COLUMNS)))
-    s.patrolSpawnTimer=Math.max(.5,2.5/(1+s.player.score/50000));
+    s.patrolSpawnTimer=Math.max(.45,1.5/(1+s.player.score/15000));
   else s.patrolSpawnTimer=.5;
 }
-function reinforcementSize(s){
-  return Math.min(16,1+Math.floor(s.elapsed/120)+Math.floor(s.kills/5)+Math.floor(s.player.score/12000));
-}
 function spawnPolice(s,count=1){
-  const activeLimit=Math.min(60,10+Math.floor(Math.sqrt((s.elapsed+s.player.score/75)/15))+Math.floor(s.kills/6)+Math.floor(s.player.score/20000));
+  const activeLimit=activePoliceLimit(s.player.score);
   const viewport=s.viewport;
   let spawned=0;
   for(let i=0;i<count;i++){
     if(s.enemies.filter(e=>e.kind!=='kid'&&!e.isPatrol).length>=activeLimit)break;
-    const firstHelicopter=s.player.score>=4500&&s.helicoptersSpawned===0;
+    const firstHelicopter=s.player.score>=ALL_ENEMY_RANKS.find(rank=>rank.id==='helicopter').minScore&&s.helicoptersSpawned===0;
     const activeMechs=s.enemies.filter(e=>e.rankId==='mech').length;
-    const mechReady=s.player.score>=11000&&s.helicoptersSpawned>s.mechsSpawned&&activeMechs<MAX_ACTIVE_MECHS;
-    const ufoReady=s.player.score>=18000&&s.mechsSpawned>0&&s.ufoRespawnTimer<=0&&!s.enemies.some(e=>e.rankId==='ufo');
-    const specterReady=s.player.score>=30000&&s.ufosSpawned>0;
+    const mechReady=s.player.score>=ALL_ENEMY_RANKS.find(rank=>rank.id==='mech').minScore&&s.helicoptersSpawned>s.mechsSpawned&&activeMechs<MAX_ACTIVE_MECHS;
+    const ufoReady=s.player.score>=ALL_ENEMY_RANKS.find(rank=>rank.id==='ufo').minScore&&s.mechsSpawned>0&&s.ufoRespawnTimer<=0&&!s.enemies.some(e=>e.rankId==='ufo');
+    const specterReady=s.player.score>=ALL_ENEMY_RANKS.find(rank=>rank.id==='specter').minScore&&s.ufosSpawned>0;
     let rankOverride=null;
     if(firstHelicopter)rankOverride=POLICE_RANKS.find(rank=>rank.id==='helicopter');
     else if(mechReady&&s.mechsSpawned===0)rankOverride=POLICE_RANKS.find(rank=>rank.id==='mech');
@@ -381,8 +410,10 @@ function hitEnemy(s,e,damage,canHitIntangible=false){
   if(s.alerted===false)awakenPolice(s);
   if(e.hp>0)return;
   if(e.rankId==='ufo')s.ufoRespawnTimer=25;
-  const reward=e.kind==='kid'?100:e.points;
+  const reward=e.kind==='kid'?KID_POINTS:e.points;
   s.player.score+=reward;s.kills++;
+  if(s.alerted&&shouldCallReinforcement(s.player.score,s.nextReinforcementScore)&&spawnPolice(s,1))
+    s.nextReinforcementScore=s.player.score+REINFORCEMENT_SCORE_STEP;
   s.events.push('enemyDown');
   if(e.kind==='kid'){
     if(Math.random()<.8)drop(s,Math.random()<.15?'focusCandy':'candy',e.x,e.y);
@@ -622,17 +653,14 @@ export function stepGame(s,input,dt){
       s.enemies.push(makeKid(p,s.world));
     updateCityPatrols(s,worldDt);
   }
-  if(s.alerted&&!s.testMode){
-    s.alertTimer-=worldDt;
-    if(s.alertTimer<=0){
-      const interval=Math.max(.4,4.5/(1+Math.log1p(s.elapsed/40)*.5+p.score/20000+s.kills/20));
-      s.alertTimer=spawnPolice(s,reinforcementSize(s))?interval:1.5;
-    }
-  }
-
   const pressure=s.testMode?1:1+Math.min(.25,Math.log1p(s.elapsed/120)*.06+p.score/90000);
   for(const e of [...s.enemies]){
     const d=distance(e,p)||1,dx=(p.x-e.x)/d,dy=(p.y-e.y)/d,enemySpeed=e.kind==='cop'||e.kind==='alien'?e.speed*pressure:e.speed;e.cool-=worldDt;
+    if(e.kind==='cop'&&s.alerted){
+      const pursuing=shouldPursuePolice(e.pursuing,d);
+      if(e.pursuing&&!pursuing&&!e.isPatrol)assignPatrolBlock(s,e);
+      else e.pursuing=pursuing;
+    }
     if(e.kind==='kid'){
       e.emerging=Math.max(0,e.emerging-worldDt);
       if(s.alerted)e.goingHome=true;
@@ -684,7 +712,7 @@ export function stepGame(s,input,dt){
         if(d>24)moveActor(s,e,dx,dy,e.speed,worldDt,13);
         if(d<35&&e.cool<=0){hurtPlayer(s,e.contactDamage);e.cool=1.1}
       }
-    }else if(e.isPatrol&&(!s.alerted||d>520)){
+    }else if(e.isPatrol&&!e.pursuing){
       if(!e.patrolTarget||distance(e,e.patrolTarget)<48||e.patrolWait>1.5){e.patrolTarget=patrolWaypoint(s,e);e.patrolWait=0}
       const tx=e.patrolTarget.x-e.x,ty=e.patrolTarget.y-e.y,oldX=e.x,oldY=e.y;
       moveActor(s,e,tx,ty,enemySpeed,worldDt,actorRadius(e));
@@ -841,7 +869,7 @@ export function stepGame(s,input,dt){
 
 export function startGame(s,{testMode=false}={}){
   const w=s.world;
-  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
+  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.nextReinforcementScore=REINFORCEMENT_SCORE_STEP;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;s.camera=null;
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],
@@ -861,15 +889,16 @@ export function startGame(s,{testMode=false}={}){
       const building=buildings[(firstBuilding+groupIndex)%buildings.length],rotation=Math.random()*Math.PI*2;
       const homeBuilding=chooseKidHomeBuilding(w,building);
       const sizeRoll=Math.random(),groupSize=sizeRoll<.03?1:sizeRoll<.45?2:3;
+      const monsterVariants=createKidMonsterVariants(groupSize);
       for(let i=0;i<groupSize;i++){
         const angle=rotation+i*Math.PI*2/groupSize,offset={x:Math.cos(angle)*14,y:Math.sin(angle)*14};
-        s.enemies.push(makeKid(s.player,w,0,0,building,offset,homeBuilding));
+        s.enemies.push(makeKid(s.player,w,0,0,building,offset,homeBuilding,monsterVariants[i]));
       }
     }
   }
-  const patrolSectors=Array.from({length:CITY_PATROL_TARGET},(_,index)=>index);
+  const patrolSectors=Array.from({length:CITY_PATROL_COLUMNS*CITY_PATROL_ROWS},(_,index)=>index);
   for(let i=patrolSectors.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[patrolSectors[i],patrolSectors[j]]=[patrolSectors[j],patrolSectors[i]]}
-  for(const sector of patrolSectors.slice(0,CITY_PATROL_TARGET-8))
+  for(const sector of patrolSectors.slice(0,INITIAL_CITY_PATROL_COUNT))
     spawnCityPatrol(s,sector%CITY_PATROL_COLUMNS,Math.floor(sector/CITY_PATROL_COLUMNS));
 }
 export {WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX,TEST_ENEMIES};
