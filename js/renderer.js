@@ -1,22 +1,33 @@
 import {MAP} from './world.js';
 
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
-function loadArt(path){const image=new Image();image.onerror=()=>console.error(`No se pudo cargar el recurso visual: ${path}`);image.src=new URL(path,import.meta.url).href;return image}
+let loadedArt=0,artProgressListener=()=>{};
+const artLoads=[];
+function loadArt(path){
+  const image=new Image();
+  const loaded=new Promise((resolve,reject)=>{
+    image.onload=()=>{loadedArt++;artProgressListener(loadedArt,artLoads.length);resolve()};
+    image.onerror=()=>{loadedArt++;artProgressListener(loadedArt,artLoads.length);const error=new Error(`No se pudo cargar el recurso visual: ${path}`);console.error(error);reject(error)};
+  });
+  artLoads.push(loaded);image.src=new URL(path,import.meta.url).href;return image;
+}
 const ART={
-  paving:loadArt('../assets/sprites/night-paving-tile.png'),
-  hero:loadArt('../assets/sprites/hero-walk-sheet.png'),
-  actors:loadArt('../assets/sprites/npc-walk-atlas.png'),
-  monsters:loadArt('../assets/sprites/monster-walk-atlas.png'),
-  robotWalk:loadArt('../assets/sprites/robot-walk-sheet.png'),
-  helicopterRotor:loadArt('../assets/sprites/helicopter-rotor-sheet.png'),
-  roofs:loadArt('../assets/sprites/rooftop-atlas.png'),
-  vehicles:loadArt('../assets/sprites/vehicles-atlas.png'),
-  fire:loadArt('../assets/sprites/flamethrower-fire-atlas.png'),
-  props:loadArt('../assets/sprites/city-props-atlas.png'),
-  pickups:loadArt('../assets/sprites/pickup-atlas.png'),
-  effects:loadArt('../assets/sprites/combat-effects-atlas.png'),
-  ui:loadArt('../assets/sprites/game-ui-atlas.png')
+  paving:loadArt('../assets/sprites/optimized/night-paving-tile.webp'),
+  hero:loadArt('../assets/sprites/optimized/hero-walk-sheet.webp'),
+  actors:loadArt('../assets/sprites/optimized/npc-walk-atlas.webp'),
+  monsters:loadArt('../assets/sprites/optimized/monster-walk-atlas.webp'),
+  robotWalk:loadArt('../assets/sprites/optimized/robot-walk-sheet.webp'),
+  helicopterRotor:loadArt('../assets/sprites/optimized/helicopter-rotor-sheet.webp'),
+  roofs:loadArt('../assets/sprites/optimized/rooftop-atlas.webp'),
+  vehicles:loadArt('../assets/sprites/optimized/vehicles-atlas.webp'),
+  fire:loadArt('../assets/sprites/optimized/flamethrower-fire-atlas.webp'),
+  props:loadArt('../assets/sprites/optimized/city-props-atlas.webp'),
+  pickups:loadArt('../assets/sprites/optimized/pickup-atlas.webp'),
+  effects:loadArt('../assets/sprites/optimized/combat-effects-atlas.webp'),
+  ui:loadArt('../assets/sprites/optimized/game-ui-atlas.webp')
 };
+export const artReady=Promise.all(artLoads);
+export function onArtProgress(listener){artProgressListener=listener;listener(loadedArt,artLoads.length)}
 export const WORLD_ZOOM=1.5;
 function drawAtlas(ctx,image,index,columns,rows,x,y,width,height,rotation=0){
   if(!image.complete||!image.naturalWidth)return false;

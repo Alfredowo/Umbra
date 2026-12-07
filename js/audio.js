@@ -40,7 +40,7 @@ export class AudioSfx{
     this.unlock();if(!this.ctx||this.musicStarted)return;
     this.musicStarted=true;
     const c=this.ctx,token=++this.musicLoadToken;
-    fetch(new URL('../assets/audio/umbral-loop.wav',import.meta.url))
+    fetch(new URL('../assets/audio/umbral-loop.mp3',import.meta.url))
       .then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.arrayBuffer()})
       .then(data=>c.decodeAudioData(data))
       .then(buffer=>{
