@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ENEMY_RANKS, KID_POINTS, getAvailableEnemyRanks, createKidMonsterVariants, createGame, startGame, stepGame, awakenPolice, INITIAL_CITY_PATROL_COUNT, REINFORCEMENT_SCORE_STEP, shouldCallReinforcement, activePoliceLimit, getCityPatrolQuota, getCityPatrolTarget, shouldPursuePolice} from '../js/game.js';
-import {MAP, blocked} from '../js/world.js';
+import {MAP, blocked, segmentIntersectsBuilding} from '../js/world.js';
 import {createWorld} from '../js/world.js';
 
 test('children give fewer points than police',()=>{
@@ -142,4 +142,25 @@ test('player pistol, shotgun and machine-gun bullets stop at houses',()=>{
     assert.ok(state.events.includes(weapon.event),`${weapon.event} should fire during the test`);
     assert.equal(state.shots.length,0,`${weapon.event} bullets should stop at the house`);
   }
+});
+
+test('building spatial lookup matches the full-map collision checks',()=>{
+  const world=createWorld(),fallbackWorld={buildings:world.buildings};
+  for(const building of world.buildings){
+    const bounds=building.collisionBounds,centerX=(bounds.left+bounds.right)/2,centerY=(bounds.top+bounds.bottom)/2;
+    assert.equal(blocked(centerX,centerY,1,world),blocked(centerX,centerY,1,fallbackWorld));
+    assert.equal(segmentIntersectsBuilding(bounds.left-5,centerY,bounds.right+5,centerY,world,2),
+      segmentIntersectsBuilding(bounds.left-5,centerY,bounds.right+5,centerY,fallbackWorld,2));
+  }
+});
+
+test('auto-aim keeps selecting the nearest visible enemy',()=>{
+  const state=createGame(createWorld());
+  startGame(state,{testMode:true});
+  const near={kind:'kid',x:state.player.x+100,y:state.player.y,hp:1,maxHp:1,speed:34,emerging:0,hide:0,intangible:false,waitingAtHouse:true,houseWait:5};
+  const far={...near,x:state.player.x+200};
+  state.enemies.push(far,near);
+  stepGame(state,{autoAim:true},.01);
+  assert.equal(state.autoAimTarget,near);
+  assert.ok(state.player.fx>.99);
 });

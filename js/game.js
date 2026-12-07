@@ -138,7 +138,7 @@ function nextKidBuilding(world,currentBuilding,previousBuilding){
 }
 
 export function createGame(world){
-  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,kills:0,alerted:false,nextReinforcementScore:REINFORCEMENT_SCORE_STEP,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
+  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,actorSpatialIndex:null,kills:0,alerted:false,nextReinforcementScore:REINFORCEMENT_SCORE_STEP,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,camera:null,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
@@ -440,7 +440,7 @@ function hitEnemy(s,e,damage,canHitIntangible=false){
     }else if(Math.random()<Math.min(.65,.12+tier*.09))drop(s,'candy',e.x,e.y+14);
     tell(s,'+ '+reward+' · '+e.rankLabel.toUpperCase());
   }
-  const i=s.enemies.indexOf(e);if(i!==-1)s.enemies.splice(i,1);
+  removeEnemy(s,e);
 }
 
 function meleeStrike(s,weapon){
@@ -564,17 +564,62 @@ function movePlayer(s,dx,dy,dt){
   if(!(p.x>MAP.width-PLAYER_EDGE_RADIUS_X&&extendsPastBottomEdge)&&
     !blocked(p.x,ny,PLAYER_WORLD_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
 }
+const ACTOR_SPATIAL_CELL_SIZE=160,MAX_ACTOR_COLLISION_DISTANCE=actorRadius({vehicleType:'mech'})*2;
+const actorCellKey=(x,y)=>`${Math.floor(x/ACTOR_SPATIAL_CELL_SIZE)}:${Math.floor(y/ACTOR_SPATIAL_CELL_SIZE)}`;
+function addActorToSpatialIndex(index,actor){
+  const key=actorCellKey(actor.x,actor.y),bucket=index.buckets.get(key)||[];
+  bucket.push(actor);index.buckets.set(key,bucket);index.cellByActor.set(actor,key);
+}
+function createActorSpatialIndex(actors){
+  const index={buckets:new Map(),cellByActor:new Map(),orderByActor:new Map(),active:new Set(actors)};
+  actors.forEach((actor,order)=>{index.orderByActor.set(actor,order);addActorToSpatialIndex(index,actor)});
+  return index;
+}
+function actorsNear(s,x,y,radius){
+  const index=s.actorSpatialIndex;
+  if(!index)return s.enemies;
+  const minColumn=Math.floor((x-radius)/ACTOR_SPATIAL_CELL_SIZE),maxColumn=Math.floor((x+radius)/ACTOR_SPATIAL_CELL_SIZE);
+  const minRow=Math.floor((y-radius)/ACTOR_SPATIAL_CELL_SIZE),maxRow=Math.floor((y+radius)/ACTOR_SPATIAL_CELL_SIZE),nearby=[];
+  for(let row=minRow;row<=maxRow;row++)for(let column=minColumn;column<=maxColumn;column++){
+    for(const actor of index.buckets.get(`${column}:${row}`)||[])if(index.active.has(actor))nearby.push(actor);
+  }
+  nearby.sort((a,b)=>index.orderByActor.get(a)-index.orderByActor.get(b));
+  return nearby;
+}
+function updateActorSpatialIndex(s,actor,oldX,oldY){
+  const index=s.actorSpatialIndex;if(!index)return;
+  const oldKey=actorCellKey(oldX,oldY),newKey=actorCellKey(actor.x,actor.y);
+  if(oldKey===newKey)return;
+  const oldBucket=index.buckets.get(oldKey),oldIndex=oldBucket?.indexOf(actor)??-1;
+  if(oldIndex>=0)oldBucket.splice(oldIndex,1);
+  if(oldBucket&&!oldBucket.length)index.buckets.delete(oldKey);
+  addActorToSpatialIndex(index,actor);
+}
+function removeEnemy(s,actor){
+  const enemyIndex=s.enemies.indexOf(actor);
+  if(enemyIndex<0)return false;
+  s.enemies.splice(enemyIndex,1);
+  const index=s.actorSpatialIndex;
+  if(index){
+    index.active.delete(actor);
+    const key=index.cellByActor.get(actor),bucket=index.buckets.get(key),bucketIndex=bucket?.indexOf(actor)??-1;
+    if(bucketIndex>=0)bucket.splice(bucketIndex,1);
+    if(bucket&&!bucket.length)index.buckets.delete(key);
+    index.cellByActor.delete(actor);
+  }
+  return true;
+}
 function moveActor(s,actor,dx,dy,speed,dt,radius){
   const length=Math.hypot(dx,dy);if(!length)return;
   dx/=length;dy/=length;
   const airborne=Boolean(actor.airborne),classMatches=e=>!actor.intangible&&!e.intangible&&actorGroup(e)===actorGroup(actor);
   let pushX=0,pushY=0;
-  for(const other of s.enemies){
+  for(const other of actorsNear(s,actor.x,actor.y,MAX_ACTOR_COLLISION_DISTANCE)){
     if(other===actor||!classMatches(other))continue;
     const awayX=actor.x-other.x,awayY=actor.y-other.y,distance=Math.hypot(awayX,awayY)||.001,minDistance=actorRadius(actor)+actorRadius(other);
     if(distance<minDistance){
       const strength=(minDistance-distance)/minDistance;
-      if(distance<1){const sign=s.enemies.indexOf(actor)<s.enemies.indexOf(other)?-1:1;pushX+=sign;pushY+=.35*sign}
+      if(distance<1){const order=index=>s.actorSpatialIndex?.orderByActor.get(index)??s.enemies.indexOf(index),sign=order(actor)<order(other)?-1:1;pushX+=sign;pushY+=.35*sign}
       else{pushX+=awayX/distance*strength;pushY+=awayY/distance*strength}
     }
   }
@@ -584,13 +629,13 @@ function moveActor(s,actor,dx,dy,speed,dt,radius){
   if(pushX||pushY)options.unshift([pushX,pushY]);
   for(const [ox,oy] of options){
     const d=Math.hypot(ox,oy)||1,nx=actor.x+ox/d*speed*dt,ny=actor.y+oy/d*speed*dt;
-    const collidesWithActor=s.enemies.some(other=>{
+    const collidesWithActor=actorsNear(s,nx,ny,MAX_ACTOR_COLLISION_DISTANCE).some(other=>{
       if(other===actor||!classMatches(other))return false;
       const minimum=actorRadius(actor)+actorRadius(other),oldDistance=distance(actor,other),newDistance=Math.hypot(nx-other.x,ny-other.y);
       return newDistance<minimum&&newDistance<=oldDistance;
     });
     if((airborne||actor.intangible||!blocked(nx,ny,radius,s.world))&&!collidesWithActor){
-      actor.x=nx;actor.y=ny;
+      const oldX=actor.x,oldY=actor.y;actor.x=nx;actor.y=ny;updateActorSpatialIndex(s,actor,oldX,oldY);
       const targetAngle=Math.atan2(dy,dx);
       actor.angle=actor.vehicleType?rotateToward(actor.angle??targetAngle,targetAngle,ENEMY_SPRITE_TURN_RATE*dt):targetAngle;
       return;
@@ -605,8 +650,12 @@ function updateAutoAim(s,input){
     s.autoAimTarget=null;
     return;
   }
-  const target=s.enemies.filter(e=>!e.intangible&&!e.hide&&(!e.emerging||e.emerging<=0)&&Math.abs(e.x-view.x)<=s.viewport.width/2&&Math.abs(e.y-view.y)<=s.viewport.height/2)
-    .sort((a,b)=>distance(p,a)-distance(p,b))[0]||null;
+  let target=null,targetDistance=Infinity;
+  for(const enemy of s.enemies){
+    if(enemy.intangible||enemy.hide||enemy.emerging>0||Math.abs(enemy.x-view.x)>s.viewport.width/2||Math.abs(enemy.y-view.y)>s.viewport.height/2)continue;
+    const candidateDistance=distance(p,enemy);
+    if(candidateDistance<targetDistance){target=enemy;targetDistance=candidateDistance}
+  }
   s.autoAimTarget=target;
   if(target){const targetDistance=distance(p,target)||1;p.fx=(target.x-p.x)/targetDistance;p.fy=(target.y-p.y)/targetDistance}
   else{
@@ -661,6 +710,7 @@ export function stepGame(s,input,dt){
       s.enemies.push(makeKid(p,s.world));
     updateCityPatrols(s,worldDt);
   }
+  s.actorSpatialIndex=createActorSpatialIndex(s.enemies);
   const pressure=s.testMode?1:1+Math.min(.25,Math.log1p(s.elapsed/120)*.06+p.score/90000);
   for(const e of [...s.enemies]){
     const d=distance(e,p)||1,dx=(p.x-e.x)/d,dy=(p.y-e.y)/d,enemySpeed=e.kind==='cop'||e.kind==='alien'?e.speed*pressure:e.speed;e.cool-=worldDt;
@@ -674,7 +724,7 @@ export function stepGame(s,input,dt){
       if(s.alerted)e.goingHome=true;
       if(e.goingHome){
         const hx=e.homeX-e.x,hy=e.homeY-e.y,homeDistance=Math.hypot(hx,hy);
-        if(homeDistance<16){s.enemies.splice(s.enemies.indexOf(e),1);continue}
+        if(homeDistance<16){removeEnemy(s,e);continue}
         moveActor(s,e,hx,hy,e.speed*1.35,worldDt,9);
       }else if(e.waitingAtHouse){
         e.houseWait-=worldDt;
@@ -728,7 +778,7 @@ export function stepGame(s,input,dt){
       else e.patrolWait=Math.max(0,e.patrolWait-worldDt);
     }else{
       if(e.airborne){
-        const previousAngle=e.angle??Math.atan2(dy,dx),crowded=s.enemies.some(other=>other!==e&&actorsCrowded(e,other));
+        const previousAngle=e.angle??Math.atan2(dy,dx),crowded=actorsNear(s,e.x,e.y,MAX_ACTOR_COLLISION_DISTANCE).some(other=>other!==e&&actorsCrowded(e,other));
         if(d>210||crowded)moveActor(s,e,dx,dy,enemySpeed,worldDt,22);
         e.angle=rotateToward(previousAngle,Math.atan2(dy,dx),2.4*worldDt);
         if(e.windup>0){
@@ -748,7 +798,7 @@ export function stepGame(s,input,dt){
           }
         }
       }else if(e.vehicleType==='mech'){
-        if(d>38||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,38);
+        if(d>38||actorsNear(s,e.x,e.y,MAX_ACTOR_COLLISION_DISTANCE).some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,38);
         if(e.windup>0){
           if(e.windup>MECH_LASER_LOCK_TIME){
             const tx=p.x-e.targetX,ty=p.y-e.targetY,targetDistance=Math.hypot(tx,ty)||1;
@@ -766,13 +816,14 @@ export function stepGame(s,input,dt){
       }else{
         const r=e.vehicleType==='tank'?27:e.vehicleType?21:12;
         const weaponRange=e.weaponIndex===2?340:e.weaponIndex===3?195:e.weaponIndex===6?420:e.weaponIndex===8?155:430;
-        if(d>36||s.enemies.some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,r);
+        if(d>36||actorsNear(s,e.x,e.y,MAX_ACTOR_COLLISION_DISTANCE).some(other=>other!==e&&actorsCrowded(e,other)))moveActor(s,e,dx,dy,enemySpeed,worldDt,r);
         if(d<52&&e.cool<=0){hurtPlayer(s,e.contactDamage);e.cool=.85}
         if(d>=52&&d<weaponRange&&e.cool<=0)fireEnemyWeapon(s,e,dx,dy,pressure);
       }
     }
   }
 
+  s.actorSpatialIndex=null;
   for(let i=s.shots.length-1;i>=0;i--){
     const b=s.shots[i];
     if(b.projectileType==='ufoWave'){
@@ -878,7 +929,7 @@ export function stepGame(s,input,dt){
 
 export function startGame(s,{testMode=false}={}){
   const w=s.world;
-  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.nextReinforcementScore=REINFORCEMENT_SCORE_STEP;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
+  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.actorSpatialIndex=null;s.kills=0;s.alerted=false;s.nextReinforcementScore=REINFORCEMENT_SCORE_STEP;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;s.camera=null;
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],

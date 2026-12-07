@@ -285,6 +285,33 @@ function drawProjectile(ctx,b){
   drawCombatSprite(ctx,index,b.x,b.y,dimensions[0],dimensions[1],angle);
 }
 
+function worldViewBounds(camera,width,height,padding=0){
+  const halfWidth=width/(2*WORLD_ZOOM),halfHeight=height/(2*WORLD_ZOOM);
+  return{left:camera.x-halfWidth-padding,right:camera.x+halfWidth+padding,top:camera.y-halfHeight-padding,bottom:camera.y+halfHeight+padding};
+}
+function worldPointVisible(x,y,view,padding=0){
+  return x+padding>=view.left&&x-padding<=view.right&&y+padding>=view.top&&y-padding<=view.bottom;
+}
+function segmentIntersectsView(x1,y1,x2,y2,view){
+  const dx=x2-x1,dy=y2-y1,p=[-dx,dx,-dy,dy],q=[x1-view.left,view.right-x1,y1-view.top,view.bottom-y1];
+  let start=0,end=1;
+  for(let i=0;i<4;i++){
+    if(Math.abs(p[i])<1e-9){if(q[i]<0)return false;continue}
+    const t=q[i]/p[i];
+    if(p[i]<0)start=Math.max(start,t);else end=Math.min(end,t);
+    if(start>end)return false;
+  }
+  return true;
+}
+function projectileVisible(b,view){
+  if(b.projectileType==='ufoWave')return worldPointVisible(b.x,b.y,view,b.radius||0);
+  if(b.projectileType==='laser'&&b.beamLength!==undefined){
+    const length=b.beamFilled?b.beamLength:Math.min(b.beamLength,b.beamDistance??0);
+    return segmentIntersectsView(b.x,b.y,b.x+b.vx*length,b.y+b.vy*length,view);
+  }
+  return worldPointVisible(b.x,b.y,view,32);
+}
+
 let previousPlayerPosition=null;
 function drawOffscreenIndicators(ctx,width,height,s,camera){
   if(!s.active||s.over)return;
@@ -313,6 +340,7 @@ function drawOffscreenIndicators(ctx,width,height,s,camera){
 }
 export function render(ctx,width,height,s,world,time,realTime=time){
   const p=s.player,camera=cameraPosition(p,width,height);ctx.clearRect(0,0,width,height);
+  const view=worldViewBounds(camera,width,height);
   s.camera=camera;
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
   drawCity(ctx,width,height,s,world,camera,time);
@@ -320,8 +348,8 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   previousPlayerPosition={x:p.x,y:p.y};
   const moveX=p.lastMoveX??0,moveY=p.lastMoveY??-1,moveAngle=Math.atan2(moveY,moveX);
   ctx.save();ctx.translate(width/2-camera.x,height/2-camera.y);
-  for(const d of s.drops)drawDrop(ctx,d);
-  for(const e of s.enemies)if(e.hide<=0){
+  for(const d of s.drops)if(worldPointVisible(d.x,d.y,view,32))drawDrop(ctx,d);
+  for(const e of s.enemies)if(e.hide<=0&&worldPointVisible(e.x,e.y,view,90)){
     if(e.kind==='kid'&&e.emerging>0)ctx.globalAlpha=.62+.38*(1-e.emerging/.55);
     if(e.kind==='specter'&&e.emerging>0){
       const progress=1-e.emerging/.9;ctx.save();ctx.globalAlpha=.45*(1-progress);drawCombatSprite(ctx,11,e.x,e.y+8,28+progress*40,17+progress*11);ctx.restore();
@@ -331,7 +359,12 @@ export function render(ctx,width,height,s,world,time,realTime=time){
     drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant,e.rankId);
     ctx.globalAlpha=1;
   }
-  for(const e of s.enemies)if(e.windup>0){
+  for(const e of s.enemies){
+    if(e.windup<=0)continue;
+    if(e.vehicleType==='mech'){
+      const rayEnd=rayEndAtMapEdge(e.x,e.y,e.targetX,e.targetY);
+      if(!segmentIntersectsView(e.x,e.y,rayEnd.x,rayEnd.y,view))continue;
+    }else if(e.vehicleType==='ufo'?!worldPointVisible(e.x,e.y,view,50):!worldPointVisible(e.targetX,e.targetY,view,50))continue;
     const pulse=.35+.35*(.5+.5*Math.sin(time/45));ctx.save();ctx.globalAlpha=pulse;
     if(e.vehicleType==='ufo'){
       const diameter=84+Math.sin(time/45)*10;drawCombatSprite(ctx,11,e.x,e.y,diameter,diameter);
@@ -346,9 +379,9 @@ export function render(ctx,width,height,s,world,time,realTime=time){
     }
     ctx.restore();
   }
-  for(const flame of s.flames)drawFlameCloud(ctx,flame,time);
-  for(const b of s.shots)drawProjectile(ctx,b);
-  for(const q of s.particles){ctx.globalAlpha=Math.min(1,q.life*3);drawCombatSprite(ctx,q.life>.42?14:15,q.x,q.y,q.life>.42?8:16,q.life>.42?8:16)}ctx.globalAlpha=1;
+  for(const flame of s.flames)if(worldPointVisible(flame.x,flame.y,view,flame.range+20))drawFlameCloud(ctx,flame,time);
+  for(const b of s.shots)if(projectileVisible(b,view))drawProjectile(ctx,b);
+  for(const q of s.particles)if(worldPointVisible(q.x,q.y,view,16)){ctx.globalAlpha=Math.min(1,q.life*3);drawCombatSprite(ctx,q.life>.42?14:15,q.x,q.y,q.life>.42?8:16,q.life>.42?8:16)}ctx.globalAlpha=1;
   if(Math.floor(realTime/150)%8<5||s.player.invuln===0){
     drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving);
     if(p.dash>0){const dashX=p.dashX??moveX,dashY=p.dashY??moveY,dashAngle=Math.atan2(dashY,dashX);ctx.globalAlpha=.24;drawPerson(ctx,p.x-dashX*23,p.y-dashY*23,'player',dashX,dashY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,dashAngle,playerMoving);ctx.globalAlpha=1}
