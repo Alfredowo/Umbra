@@ -12,7 +12,7 @@ let mouseAttack=false,mouseAttackQueued=false,mouseFocus=false,weaponDelta=0;
 function clearHeldInput(){down.clear();pressed.clear();mouseAttack=false;mouseAttackQueued=false;mouseFocus=false;weaponDelta=0}
 const ui={
   startScreen:document.querySelector('#start-screen'),pause:document.querySelector('#pause-screen'),end:document.querySelector('#end-screen'),
-  start:document.querySelector('#start'),restart:document.querySelector('#restart'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),settingsScreen:document.querySelector('#settings-screen'),settingsNav:document.querySelector('#settings-nav'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
+  start:document.querySelector('#start'),restart:document.querySelector('#restart'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),closeSettings:document.querySelector('#close-settings'),settingsScreen:document.querySelector('#settings-screen'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
   musicVolume:document.querySelector('#music-volume'),effectsVolume:document.querySelector('#effects-volume'),masterVolume:document.querySelector('#master-volume'),
   musicVolumeValue:document.querySelector('#music-volume-value'),effectsVolumeValue:document.querySelector('#effects-volume-value'),masterVolumeValue:document.querySelector('#master-volume-value'),
   hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
@@ -20,7 +20,8 @@ const ui={
   weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),ufoWaves:document.querySelector('#ufo-wave-count'),heals:document.querySelector('#heal-count'),armor:document.querySelector('#armor-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
 };
 let width=innerWidth,height=innerHeight,dpr=1,last=0,weaponListSignature='';
-let settingsButtonHome=null,settingsButtonNextSibling=null,activeSettingsButton=null;
+function openSettings(){ui.settingsScreen.hidden=false}
+function closeSettings(){ui.settingsScreen.hidden=true}
 
 function resize(){
   dpr=Math.min(2,window.devicePixelRatio||1);width=innerWidth;height=innerHeight;
@@ -33,16 +34,6 @@ function begin(){
   audio.unlock();audio.startMusic();startGame(state);ui.startScreen.hidden=true;ui.pause.hidden=true;ui.end.hidden=true;
   ui.settingsScreen.hidden=true;ui.start.hidden=false;ui.openSettings.textContent='AJUSTES';
   gameElement.classList.add('playing');aimCursor.style.left=pointer.x+'px';aimCursor.style.top=pointer.y+'px';
-}
-function openSettings(button){
-  activeSettingsButton=button;settingsButtonHome=button.parentNode;settingsButtonNextSibling=button.nextSibling;
-  button.textContent='VOLVER';ui.settingsNav.append(button);ui.settingsScreen.hidden=false;
-}
-function closeSettings(){
-  if(!activeSettingsButton)return;
-  ui.settingsScreen.hidden=true;activeSettingsButton.textContent='AJUSTES';
-  settingsButtonHome.insertBefore(activeSettingsButton,settingsButtonNextSibling);
-  settingsButtonHome=null;settingsButtonNextSibling=null;activeSettingsButton=null;
 }
 function updateHud(){
   const p=state.player;
@@ -155,9 +146,9 @@ window.addEventListener('blur',clearHeldInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHeldInput()});
 ui.start.addEventListener('click',begin);
 ui.restart.addEventListener('click',begin);
-ui.openSettings.addEventListener('click',()=>openSettings(ui.openSettings));
-ui.pauseSettings.addEventListener('click',()=>openSettings(ui.pauseSettings));
-ui.settingsNav.addEventListener('click',closeSettings);
+ui.openSettings.addEventListener('click',openSettings);
+ui.pauseSettings.addEventListener('click',openSettings);
+ui.closeSettings.addEventListener('click',closeSettings);
 for(const [slider,output,key] of [[ui.musicVolume,ui.musicVolumeValue,'music'],[ui.effectsVolume,ui.effectsVolumeValue,'effects'],[ui.masterVolume,ui.masterVolumeValue,'master']]){
   slider.addEventListener('input',()=>{output.value=slider.value+'%';output.textContent=output.value;audio.setVolume(key,Number(slider.value)/100)});
 }
