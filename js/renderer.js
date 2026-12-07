@@ -1,4 +1,4 @@
-import {MAP} from './world.js';
+import {MAP,WALK_BOUNDS} from './world.js';
 
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 let loadedArt=0,artProgressListener=()=>{};
@@ -31,6 +31,13 @@ const ART={
 export const artReady=Promise.all(artLoads);
 export function onArtProgress(listener){artProgressListener=listener;listener(loadedArt,artLoads.length)}
 export const WORLD_ZOOM=1.5;
+export function cameraPosition(player,width,height){
+  const axis=(position,bound,viewSize)=>{
+    const halfView=viewSize/(2*WORLD_ZOOM),margin=halfView*.5,minimum=halfView-margin,maximum=bound-halfView+margin;
+    return minimum>maximum?bound/2:Math.max(minimum,Math.min(maximum,position));
+  };
+  return{x:axis(player.x,WALK_BOUNDS.width,width),y:axis(player.y,WALK_BOUNDS.height,height)};
+}
 function drawAtlas(ctx,image,index,columns,rows,x,y,width,height,rotation=0){
   if(!image.complete||!image.naturalWidth)return false;
   const cellWidth=image.naturalWidth/columns,cellHeight=image.naturalHeight/rows;
@@ -108,14 +115,32 @@ function drawPaving(ctx,left,right,top,bottom){
   const image=ART.paving;if(!image.complete||!image.naturalWidth)return;
   const tile=256,startX=Math.floor(left/tile)*tile,startY=Math.floor(top/tile)*tile;
   for(let x=startX;x<right;x+=tile)for(let y=startY;y<bottom;y+=tile){
-    if(x>=0&&y>=0&&x<MAP.width&&y<MAP.height)ctx.drawImage(image,x,y,tile,tile);
+    ctx.drawImage(image,x,y,tile,tile);
   }
+}
+function drawMapBoundary(ctx){
+  const {width,height}=WALK_BOUNDS;
+  // A fine curb line and amber reflectors mark the boundary without an outer dark band.
+  ctx.save();
+  ctx.strokeStyle='#77726d';ctx.lineWidth=5;ctx.strokeRect(0,0,width,height);
+  ctx.strokeStyle='#d4a44c';ctx.lineWidth=2;ctx.setLineDash([20,34]);ctx.strokeRect(3,3,width-6,height-6);ctx.setLineDash([]);
+  ctx.restore();
+}
+function drawExteriorStreet(ctx){
+  const {width,height}=WALK_BOUNDS,road=MAP.street,asphalt='#171d2bce',edge='#8b74645c',shadow='#1117229c';
+  // The grid already has perimeter streets at x/y=0; extend only the opposite edges.
+  rect(ctx,0,height,width+road,road,asphalt);
+  rect(ctx,width,0,road,height+road,asphalt);
+  rect(ctx,0,height+road-3,width+road,3,edge);rect(ctx,0,height+road-8,width+road,2,shadow);
+  rect(ctx,width+road-3,0,3,height+road,edge);rect(ctx,width+road-8,0,2,height+road,shadow);
 }
 function drawCity(ctx,w,h,s,world,camera,time){
   ctx.save();ctx.translate(Math.round(w/2-camera.x),Math.round(h/2-camera.y));
   const left=camera.x-w/2-200,right=camera.x+w/2+200,top=camera.y-h/2-200,bottom=camera.y+h/2+200;
   const step=MAP.block;
+  rect(ctx,left,top,right-left,bottom-top,'#151b25');
   rect(ctx,0,0,MAP.width,MAP.height,'#171a2a');drawPaving(ctx,left,right,top,bottom);
+  ctx.save();ctx.beginPath();ctx.rect(0,0,WALK_BOUNDS.width,WALK_BOUNDS.height);ctx.clip();
   for(let x=Math.floor(left/step)*step;x<right;x+=step){
     rect(ctx,x,0,MAP.street,MAP.height,'#171d2bce');
     rect(ctx,x+MAP.street,0,3,MAP.height,'#8b74645c');rect(ctx,x+MAP.street+5,0,2,MAP.height,'#1117229c');
@@ -144,6 +169,9 @@ function drawCity(ctx,w,h,s,world,camera,time){
     drawAtlas(ctx,ART.ui,11,4,4,x+18,y+20,92,92);
     drawAtlas(ctx,ART.props,1,2,2,x+18,y+20,24,32);
   }
+  ctx.restore();
+  drawExteriorStreet(ctx);
+  drawMapBoundary(ctx);
   ctx.restore();
 }
 
@@ -215,7 +243,7 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
   }
   const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-60:vehicleType==='ufo'?-54:vehicleType==='tank'?-51:vehicleType?-47:-24;
   const barColor=kind==='player'?'#778d73':kind==='alien'?'#c47a62':'#b86b67';
-  if(kind!=='specter')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?66:vehicleType==='ufo'?64:vehicleType==='tank'?60:vehicle?54:31,barColor);
+  if(kind!=='specter'&&kind!=='player')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?66:vehicleType==='ufo'?64:vehicleType==='tank'?60:vehicle?54:31,barColor);
   ctx.restore();
 }
 function drawFlameCloud(ctx,flame,time){
@@ -236,7 +264,7 @@ function drawProjectile(ctx,b){
     return;
   }
   if(b.projectileType==='laser'){
-    const length=b.beamLength!==undefined?b.beamLength*(b.beamProgress??1):83;
+    const length=b.beamLength!==undefined?(b.beamFilled?b.beamLength:Math.min(b.beamLength,b.beamDistance??0)):83;
     const fade=b.continuous?1:b.remainingTime<.14?Math.max(0,b.remainingTime/.14):1;
     const color=enemy?'#8deaff':'#72d7c4';
     ctx.save();ctx.globalAlpha=fade;ctx.translate(b.x,b.y);ctx.rotate(angle);ctx.lineCap='round';ctx.shadowColor=color;ctx.shadowBlur=17;
@@ -258,12 +286,12 @@ function drawProjectile(ctx,b){
 }
 
 let previousPlayerPosition=null;
-function drawOffscreenIndicators(ctx,width,height,s){
+function drawOffscreenIndicators(ctx,width,height,s,camera){
   if(!s.active||s.over)return;
   const centerX=width/2,centerY=height/2,margin=28,halfW=Math.max(1,centerX-margin),halfH=Math.max(1,centerY-margin),groups=new Map();
   for(const actor of s.enemies){
     if(actor.hide>0)continue;
-    const dx=(actor.x-s.player.x)*WORLD_ZOOM,dy=(actor.y-s.player.y)*WORLD_ZOOM;
+    const dx=(actor.x-camera.x)*WORLD_ZOOM,dy=(actor.y-camera.y)*WORLD_ZOOM;
     if(Math.abs(dx)<=halfW&&Math.abs(dy)<=halfH)continue;
     const scale=Math.min(halfW/Math.max(1,Math.abs(dx)),halfH/Math.max(1,Math.abs(dy)));
     const x=centerX+dx*scale,y=centerY+dy*scale,type=actor.kind==='kid'?'kid':'enemy';
@@ -284,7 +312,8 @@ function drawOffscreenIndicators(ctx,width,height,s){
   }
 }
 export function render(ctx,width,height,s,world,time,realTime=time){
-  const p=s.player,camera={x:p.x,y:p.y};ctx.clearRect(0,0,width,height);
+  const p=s.player,camera=cameraPosition(p,width,height);ctx.clearRect(0,0,width,height);
+  s.camera=camera;
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
   drawCity(ctx,width,height,s,world,camera,time);
   const playerMoving=Boolean(p.dash>0||previousPlayerPosition&&Math.hypot(p.x-previousPlayerPosition.x,p.y-previousPlayerPosition.y)>.35);
@@ -335,5 +364,5 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   }
   ctx.restore();
   ctx.restore();
-  drawOffscreenIndicators(ctx,width,height,s);
+  drawOffscreenIndicators(ctx,width,height,s,camera);
 }
