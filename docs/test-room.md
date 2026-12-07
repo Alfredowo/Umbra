@@ -9,7 +9,7 @@ Herramienta de desarrollo para inspeccionar enemigos y personajes sin desbloquea
 3. Pulsa **Generar** para colocarlos cerca del jugador.
 4. Usa **Reiniciar sala** para limpiar la escena y restablecer la partida de prueba, o **Volver al menú** para salir.
 
-WASD, mouse, espacio y las demás acciones funcionan igual que en la partida normal. La sala inicia con las armas disponibles y munición para probarlas.
+WASD, mouse, espacio y las demás acciones funcionan igual que en la partida normal. La sala inicia con las armas disponibles, **99** unidades de munición para cada arma de fuego, **99** dulces, **99** ondas OVNI y **99** curaciones. Ultra Instinto empieza cargado al **100%** y se activa al mantener **Shift**. Los demás recursos se consumen con sus controles normales.
 
 ## Reglas de este modo
 

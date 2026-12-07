@@ -4,7 +4,7 @@ const WEAPONS=[
   {name:'Puños',kind:'melee',cost:8,range:43,damage:1,rate:.34},
   {name:'Navaja',kind:'melee',cost:11,range:65,damage:2,rate:.38},
   {name:'Pistola',kind:'ranged',cost:17,range:340,damage:2,rate:.52,ammo:0},
-  {name:'Escopeta',kind:'ranged',range:195,damage:1,rate:.9,ammo:0,projectileSpeed:500,pellets:5,spread:.24},
+  {name:'Escopeta',kind:'ranged',range:195,damage:1,rate:.9,ammo:0,projectileSpeed:500,pellets:5,spread:.56},
   {name:'Bazuca',kind:'ranged',range:520,damage:9,rate:1.05,ammo:0,projectileSpeed:420,explosionRadius:58},
   {name:'Granadas',kind:'throwable',range:300,damage:8,rate:.75,ammo:0,projectileSpeed:360,explosionRadius:140,fuse:.8},
   {name:'Ametralladora',kind:'ranged',range:420,damage:2,rate:.105,ammo:0,projectileSpeed:610},
@@ -15,7 +15,7 @@ const POLICE_RANKS=[
   {id:'officer',label:'Policía',minScore:0,hp:3,speed:58,points:250,weaponIndex:2,uniform:'#384c5d',fireRate:1.45,shotSpeed:255,shotDamage:1,contactDamage:1,weight:2.4},
   {id:'sergeant',label:'Sargento',minScore:250,hp:4,speed:66,points:450,weaponIndex:2,uniform:'#384452',fireRate:1.25,shotSpeed:275,shotDamage:1,contactDamage:1,weight:2},
   {id:'soldier',label:'Soldado',minScore:700,hp:6,speed:74,points:800,weaponIndex:3,uniform:'#4c5140',fireRate:1.05,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.7},
-  {id:'patrol',label:'Patrulla',minScore:1200,hp:8,speed:92,points:1300,weaponIndex:3,vehicleType:'patrol',fireRate:1.2,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.4},
+  {id:'patrol',label:'Patrulla',minScore:1200,hp:8,speed:92,points:1300,weaponIndex:2,vehicleType:'patrol',fireRate:1.2,shotSpeed:300,shotDamage:1,contactDamage:1,weight:1.4},
   {id:'van',label:'Camioneta',minScore:2000,hp:11,speed:108,points:2200,weaponIndex:6,vehicleType:'van',fireRate:.32,shotSpeed:370,shotDamage:1,contactDamage:1,weight:1.2},
   {id:'tank',label:'Tanque',minScore:3200,hp:18,speed:82,points:4200,weaponIndex:4,vehicleType:'tank',fireRate:1.65,shotSpeed:370,shotDamage:2,contactDamage:2,weight:1},
   {id:'helicopter',label:'Helicóptero',minScore:4500,hp:16,speed:96,points:7000,weaponIndex:6,vehicleType:'helicopter',airborne:true,fireRate:.24,shotSpeed:410,shotDamage:1,contactDamage:1,weight:.8},
@@ -31,10 +31,12 @@ const TEST_ENEMIES=[{id:'kid',label:'Niño disfrazado'},...ALL_ENEMY_RANKS.map((
 const CANDY_BOOST_DURATION=14;
 const BOOST_ENERGY_COST_MULTIPLIER=.8;
 const EMPTY_ENERGY_REGEN_DELAY=.8;
+const TEST_CONSUMABLE_COUNT=99;
 const ENEMY_FLAME_TURN_RATE=2.1;
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
-const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9;
+const LASER_BEAM_FILL_DURATION=.35,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
+const FLAMETHROWER_FUEL_INTERVAL=.4;
 const FOCUS_METER_MAX=100,FOCUS_CANDY_CHARGE=45,FOCUS_DRAIN_RATE=8,FOCUS_TIME_SCALE=.35;
 const VEST_DURABILITY=3;
 const CITY_PATROL_COLUMNS=6,CITY_PATROL_ROWS=4,CITY_PATROL_TARGET=CITY_PATROL_COLUMNS*CITY_PATROL_ROWS,MAX_ACTIVE_MECHS=3;
@@ -296,8 +298,8 @@ function dropAmmo(s,x,y){
 function flamethrowerAttack(s,source,dx,dy,owner){
   const length=Math.hypot(dx,dy)||1;dx/=length;dy/=length;
   const continuous=owner==='player',initialAngle=owner==='enemy'&&Number.isFinite(source.angle)?source.angle:Math.atan2(dy,dx),flame={x:source.x+dx*18,y:source.y+dy*18,originX:source.x,originY:source.y,dirX:Math.cos(initialAngle),dirY:Math.sin(initialAngle),
-    angle:initialAngle,range:112,damageRange:130,spread:.58,life:continuous?Infinity:.78,maxLife:continuous?Infinity:.78,growthDuration:.28,
-    age:0,continuous,sourceActor:owner==='enemy'?source:null,fuelTimer:WEAPONS[8].rate,damage:continuous?WEAPONS[8].damage:source.shotDamage,owner,
+    angle:initialAngle,range:112,damageRange:130,spread:.58,life:continuous?Infinity:.78,maxLife:continuous?Infinity:.78,growthDuration:.15,
+    age:0,continuous,sourceActor:owner==='enemy'?source:null,fuelTimer:FLAMETHROWER_FUEL_INTERVAL,damage:continuous?WEAPONS[8].damage:source.shotDamage,owner,
     hitTargets:continuous?new Map():new Set(),hitPlayer:false};
   s.flames.push(flame);
   if(continuous)s.playerFlame=flame;
@@ -312,7 +314,7 @@ function advanceFlames(s,realDt,worldDt){
       flame.fuelTimer-=dt;
       while(flame.fuelTimer<=0){
         if(s.player.ammo[8]<=0){s.flames.splice(i,1);s.playerFlame=null;break}
-        s.player.ammo[8]--;flame.fuelTimer+=WEAPONS[8].rate;
+        s.player.ammo[8]--;flame.fuelTimer+=FLAMETHROWER_FUEL_INTERVAL;
       }
       if(s.playerFlame!==flame)continue;
     }else if(flame.sourceActor){
@@ -426,7 +428,7 @@ function attack(s){
     if(p.weapon===8){flamethrowerAttack(s,p,p.fx,p.fy,'player');return}
     if(p.weapon===7){
       const dx=p.fx,dy=p.fy,x=p.x+dx*22,y=p.y+dy*22;
-      const beam={x,y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(x,y,dx,dy),beamProgress:0,remainingTime:Infinity,ammoTimer:rate,
+      const beam={x,y,vx:dx,vy:dy,beamLength:rayLengthToWorldEdge(x,y,dx,dy),beamProgress:0,remainingTime:Infinity,ammoTimer:LASER_AMMO_INTERVAL,
         elapsed:0,targetCooldowns:new Map(),continuous:true,owner:'player',damage:w.damage,projectileType:'laser'};
       s.shots.push(beam);s.playerLaserBeam=beam;
       s.events.push('laserShot');return;
@@ -437,7 +439,7 @@ function attack(s){
     for(let i=0;i<count;i++){
       const offset=count===1?0:(i/(count-1)-.5)*spread,angle=Math.atan2(p.fy,p.fx)+offset,speed=w.projectileSpeed||500;
       s.shots.push({x:p.x+Math.cos(angle)*22,y:p.y+Math.sin(angle)*22,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,owner:'player',damage:w.damage,
-        projectileType,explosionRadius:w.explosionRadius||0,fuse:w.fuse||0,remainingRange:p.weapon===2?undefined:w.range});
+        projectileType,explosionRadius:w.explosionRadius||0,fuse:w.fuse||0,remainingRange:p.weapon===2||p.weapon===6?undefined:w.range});
     }
     return;
   }
@@ -740,7 +742,7 @@ export function stepGame(s,input,dt){
       let exhausted=false;
       while(b.ammoTimer<=0){
         if(p.ammo[7]<=0){s.shots.splice(i,1);s.playerLaserBeam=null;exhausted=true;break}
-        p.ammo[7]--;b.ammoTimer+=WEAPONS[7].rate;
+        p.ammo[7]--;b.ammoTimer+=LASER_AMMO_INTERVAL;
       }
       if(exhausted)continue;
       for(const target of [...s.enemies]){
@@ -769,9 +771,9 @@ export function stepGame(s,input,dt){
       continue;
     }
     const shotDt=b.owner==='player'?realDt:worldDt,oldX=b.x,oldY=b.y;b.x+=b.vx*shotDt;b.y+=b.vy*shotDt;
-    if(b.remainingRange!==undefined){b.remainingRange-=Math.hypot(b.vx,b.vy)*shotDt;if(b.remainingRange<=0){if(b.projectileType==='grenade')explode(s,b.x,b.y,b.explosionRadius,b.damage);s.shots.splice(i,1);continue}}
+    if(b.remainingRange!==undefined){b.remainingRange-=Math.hypot(b.vx,b.vy)*shotDt;if(b.remainingRange<=0){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,b.owner==='player'?'player':'cop');s.shots.splice(i,1);continue}}
     if(b.projectileType==='grenade'){b.fuse-=shotDt;if(b.fuse<=0){explode(s,b.x,b.y,b.explosionRadius,b.damage);s.shots.splice(i,1);continue}}
-    if(b.x<0||b.y<0||b.x>WALK_BOUNDS.width||b.y>WALK_BOUNDS.height){s.shots.splice(i,1);continue}
+    if(b.x<0||b.y<0||b.x>WALK_BOUNDS.width||b.y>WALK_BOUNDS.height){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,b.owner==='player'?'player':'cop');s.shots.splice(i,1);continue}
     if(b.owner==='player'){
       const hitRadius=b.projectileType==='laser'?26:20;
       const e=s.enemies.find(q=>!q.intangible&&(b.projectileType==='laser'?segmentDistance(q.x,q.y,oldX,oldY,b.x,b.y)<hitRadius:distance(q,b)<hitRadius));
@@ -812,7 +814,7 @@ export function startGame(s,{testMode=false}={}){
   const w=s.world;
   s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.kills=0;s.alerted=false;s.alertTimer=0;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;
-  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,heals:0,score:0,weapon:0,
+  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],
     ammo:testMode?WEAPONS.map((_,index)=>index<2?0:99):Array(WEAPONS.length).fill(0),
     fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
