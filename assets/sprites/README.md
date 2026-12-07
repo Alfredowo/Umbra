@@ -8,7 +8,7 @@ Sprites y atlas creados para la dirección visual aprobada: cámara cenital 2D, 
 - `npc-walk-atlas.png`: atlas 4×4. Filas: policía, niño, alienígena y espectro; cuatro cuadros de animación por fila.
 - `soldier-walk-sheet.png`: fila de cuatro cuadros de caminata del soldado con uniforme oliva y escopeta; su silueta es distinta a la del policía.
 - `exosuit-walk-sheet.png`: fila de cuatro cuadros orientados al frente; el soldado visible dentro del armazón abierto avanza con brazos robóticos y piernas mecánicas articuladas.
-- `monster-walk-atlas.png`: atlas 4×4 para los niños que aparecen durante la partida: cuatro monstruos sobrenaturales distintos con cuatro cuadros de caminata cada uno. El juego los dibuja como criaturas reales, aunque conservan su comportamiento actual.
+- `monster-walk-atlas.png`: atlas 4×4 para los niños que aparecen durante la partida: cuatro monstruos sobrenaturales distintos con cuatro cuadros de caminata cada uno. La variante se asigna por niño y no se repite dentro de un mismo grupo; el juego los dibuja como criaturas reales, aunque conservan su comportamiento actual.
 - `vehicles-atlas.png`: atlas 2×3, leído por filas: patrulla y camioneta; tanque y helicóptero; robot y OVNI.
 - `helicopter-body-sheet.png`: atlas 2×2 del fuselaje del helicóptero sin las palas del rotor; el juego dibuja el rotor en Canvas con giro continuo y desenfoque.
 - `rooftop-atlas.png`: atlas 2×2, leído por filas: techo borgoña, techo azul pizarra, azotea oliva y tienda.

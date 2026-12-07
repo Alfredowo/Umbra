@@ -327,7 +327,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
       const progress=1-e.emerging/.9;ctx.save();ctx.globalAlpha=.45*(1-progress);drawCombatSprite(ctx,11,e.x,e.y+8,28+progress*40,17+progress*11);ctx.restore();
       ctx.globalAlpha=.12+.48*progress;
     }
-    const monsterVariant=e.kind==='kid'?Math.abs(Math.floor((e.homeX??e.x)/MAP.block)*3+Math.floor((e.homeY??e.y)/MAP.block)*5)%4:0;
+    const monsterVariant=e.kind==='kid'?(e.monsterVariant??0):0;
     drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant,e.rankId);
     ctx.globalAlpha=1;
   }
