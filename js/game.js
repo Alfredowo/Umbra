@@ -747,37 +747,17 @@ export function startGame(s){
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,heals:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
     ammo:[0,0,0,0,0,0,0,0,0],fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0};
-  const halfW=s.viewport.width/2+40,halfH=s.viewport.height/2+40;
-  const visible=w.houses.filter(house=>{
-    const exit=houseExit(house);
-    return Math.abs(exit.x-s.player.x)<=halfW&&Math.abs(exit.y-s.player.y)<=halfH&&!blocked(exit.x,exit.y,10,w);
-  });
-  const blocks=new Map();
-  for(const house of visible){const key=house.blockX+':'+house.blockY;if(!blocks.has(key))blocks.set(key,[]);blocks.get(key).push(house)}
-  const initialKidCount=blocks.size?blocks.size*4:10,candidateBlocks=new Map();
-  for(const house of w.houses){
-    const exit=houseExit(house),houseDistance=distance({x:exit.homeX,y:exit.homeY},s.player);
-    if(houseDistance<=90||houseDistance>=1000||blocked(exit.x,exit.y,10,w))continue;
-    const key=house.blockX+':'+house.blockY;
-    if(!candidateBlocks.has(key))candidateBlocks.set(key,[]);
-    candidateBlocks.get(key).push(house);
+  const buildingsByBlock=new Map();
+  for(const building of w.buildings){
+    const key=building.blockX+':'+building.blockY;
+    if(!buildingsByBlock.has(key))buildingsByBlock.set(key,[]);
+    buildingsByBlock.get(key).push(building);
   }
-  const candidateGroups=[...candidateBlocks.values()];
-  for(let i=candidateGroups.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [candidateGroups[i],candidateGroups[j]]=[candidateGroups[j],candidateGroups[i]];
-  }
-  const groupSizes=[];let remainingKids=initialKidCount;
-  while(remainingKids>0){
-    const size=remainingKids<=3?remainingKids:remainingKids===4?2:Math.random()<.5?2:3;
-    groupSizes.push(size);remainingKids-=size;
-  }
-  for(let groupIndex=0;groupIndex<groupSizes.length;groupIndex++){
-    const size=groupSizes[groupIndex],houses=candidateGroups.length?candidateGroups[groupIndex%candidateGroups.length]:null;
-    const house=houses?.[Math.floor(Math.random()*houses.length)]||null,rotation=Math.random()*Math.PI*2;
-    for(let i=0;i<size;i++){
-      const angle=rotation+i*Math.PI*2/size,offset={x:Math.cos(angle)*14,y:Math.sin(angle)*14};
-      s.enemies.push(house?makeKid(s.player,w,0,0,house,offset):makeKid(s.player,w,90,1000));
+  for(const buildings of buildingsByBlock.values()){
+    const house=buildings[Math.floor(Math.random()*buildings.length)],rotation=Math.random()*Math.PI*2;
+    for(let i=0;i<2;i++){
+      const angle=rotation+i*Math.PI,offset={x:Math.cos(angle)*14,y:Math.sin(angle)*14};
+      s.enemies.push(makeKid(s.player,w,0,0,house,offset));
     }
   }
   const patrolSectors=Array.from({length:CITY_PATROL_TARGET},(_,index)=>index);
