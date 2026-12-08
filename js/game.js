@@ -40,6 +40,7 @@ const ALIEN_TROOP_COUNT=3,ALIEN_TROOP_SPAWN_PROTECTION=1,ALIEN_PROJECTILE_LIFETI
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_MAX_BEAM_FILL_DURATION=.35,LASER_BEAM_SPEED=Math.max(WALK_BOUNDS.width,WALK_BOUNDS.height)/LASER_MAX_BEAM_FILL_DURATION,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
+const REALITY_FLASH_CHANCE=.5,REALITY_FLASH_DURATION=.75;
 const MECH_LASER_LOCK_TIME=.2;
 const MECH_LASER_TRACK_SPEED=260;
 const FLAMETHROWER_FUEL_INTERVAL=.4;
@@ -131,6 +132,18 @@ export function createKidMonsterVariants(count){
   }
   return variants.slice(0,count);
 }
+export function realityFlashChildLimit(visibleChildCount,random=Math.random){
+  const count=Math.max(0,Math.floor(visibleChildCount));
+  if(count===0)return 0;
+  if(count===1)return 1;
+  const maximum=Math.floor(count/2),totalWeight=maximum*(maximum+1)/2;
+  let roll=random()*totalWeight;
+  for(let revealCount=1;revealCount<=maximum;revealCount++){
+    roll-=revealCount;
+    if(roll<0)return revealCount;
+  }
+  return maximum;
+}
 function makeKid(player,world,minDistance=150,maxDistance=720,building=null,spawnOffset={x:0,y:0},homeBuilding=null,monsterVariant=null){
   const exit=building?buildingExit(building):randomBuildingExit(world,player,minDistance,maxDistance);
   const home=buildingExit(homeBuilding||chooseKidHomeBuilding(world,exit.building));
@@ -147,7 +160,7 @@ function nextKidBuilding(world,currentBuilding,previousBuilding){
 }
 
 export function createGame(world){
-  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,autoAimActive:false,autoAimTarget:null,actorSpatialIndex:null,kills:0,alerted:false,nextReinforcementScore:REINFORCEMENT_SCORE_STEP,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
+  const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,realityFlashSpent:0,realityFlashTrigger:null,realityFlashTimer:0,realityFlashDuration:0,realityFlashActive:false,realityFlashKids:null,autoAimActive:false,autoAimTarget:null,actorSpatialIndex:null,kills:0,alerted:false,nextReinforcementScore:REINFORCEMENT_SCORE_STEP,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,camera:null,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
       ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0}};
@@ -677,11 +690,22 @@ export function stepGame(s,input,dt){
   if(!s.active||s.paused||s.over)return;
   if(s.focusRequiresRelease&&!input.focus)s.focusRequiresRelease=false;
   s.autoAimActive=Boolean(input.autoAim);
-  const p=s.player,realDt=dt,focusActive=Boolean(input.focus)&&!s.focusRequiresRelease&&p.focus>0;
+  const p=s.player,realDt=dt,focusBefore=p.focus,focusActive=Boolean(input.focus)&&!s.focusRequiresRelease&&p.focus>0;
   if(focusActive){
     p.focus=Math.max(0,p.focus-realDt*FOCUS_DRAIN_RATE);
   }
   s.focusActive=focusActive&&p.focus>0;
+  s.realityFlashTimer=Math.max(0,s.realityFlashTimer-realDt);
+  if(s.focusActive&&s.realityFlashTrigger===null){
+    s.realityFlashTrigger=Math.random()<REALITY_FLASH_CHANCE ? .01+Math.random()*(FOCUS_METER_MAX-.01) : -1;
+  }
+  const realityFlashSpentBefore=s.realityFlashSpent,realityFocusSpent=focusActive?focusBefore-p.focus:0;
+  const totalRealityFlashSpent=realityFlashSpentBefore+realityFocusSpent;
+  if(s.focusActive&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger)
+    s.realityFlashTimer=REALITY_FLASH_DURATION;s.realityFlashDuration=REALITY_FLASH_DURATION;
+  s.realityFlashSpent=totalRealityFlashSpent;
+  if(s.realityFlashSpent>=FOCUS_METER_MAX-1e-8){s.realityFlashSpent=Math.max(0,s.realityFlashSpent-FOCUS_METER_MAX);s.realityFlashTrigger=null}
+  s.realityFlashActive=s.focusActive&&s.realityFlashTimer>0;
   const worldDt=realDt*(s.focusActive?FOCUS_TIME_SCALE:1);
   s.worldTime+=worldDt;
   s.events.length=0;s.elapsed+=worldDt;s.ufoRespawnTimer=Math.max(0,s.ufoRespawnTimer-worldDt);
@@ -953,7 +977,7 @@ export function stepGame(s,input,dt){
 
 export function startGame(s,{testMode=false}={}){
   const w=s.world;
-  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.autoAimActive=false;s.autoAimTarget=null;s.actorSpatialIndex=null;s.kills=0;s.alerted=false;s.nextReinforcementScore=REINFORCEMENT_SCORE_STEP;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
+  s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.realityFlashSpent=0;s.realityFlashTrigger=null;s.realityFlashTimer=0;s.realityFlashDuration=0;s.realityFlashActive=false;s.realityFlashKids=null;s.autoAimActive=false;s.autoAimTarget=null;s.actorSpatialIndex=null;s.kills=0;s.alerted=false;s.nextReinforcementScore=REINFORCEMENT_SCORE_STEP;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;s.camera=null;
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX} from '../js/game.js';
+import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, realityFlashChildLimit} from '../js/game.js';
 import {MAP, WALK_BOUNDS, createWorld} from '../js/world.js';
 
 function newTestGame(){
@@ -84,6 +84,38 @@ test('Ultra Instinto drains focus and slows world time while player time stays n
   assert.equal(state.elapsed,.175);
   assert.equal(state.worldTime,.175);
   assert.equal(p.energy,57.5);
+});
+
+test('Ultra Instinto allows at most one reality flash per 100 focus spent, and sometimes none',()=>{
+  const originalRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const noFlashState=newTestGame();
+    noFlashState.player.focus=45;
+    for(let i=0;i<125;i++)stepGame(noFlashState,{focus:true},.1);
+    assert.equal(noFlashState.realityFlashActive,false);
+
+    Math.random=()=>.005;
+    const oneFlashState=newTestGame();
+    let flashStarts=0,wasFlashing=false;
+    for(let i=0;i<125;i++){
+      stepGame(oneFlashState,{focus:true},.1);
+      if(oneFlashState.realityFlashActive&&!wasFlashing)flashStarts++;
+      wasFlashing=oneFlashState.realityFlashActive;
+    }
+    assert.equal(flashStarts,1);
+  }finally{
+    Math.random=originalRandom;
+  }
+});
+
+test('reality flashes favor changing half of the visible children without exceeding half',()=>{
+  assert.equal(realityFlashChildLimit(0,()=>.5),0);
+  assert.equal(realityFlashChildLimit(1,()=>.5),1);
+  assert.equal(realityFlashChildLimit(6,()=>.01),1);
+  assert.equal(realityFlashChildLimit(6,()=>.2),2);
+  assert.equal(realityFlashChildLimit(6,()=>.5),3);
+  assert.equal(realityFlashChildLimit(8,()=>.99),4);
 });
 
 test('a focus candy requires releasing the control before Ultra Instinto activates',()=>{
