@@ -133,7 +133,7 @@ function frame(now){
   const dt=Math.min(.04,(now-last)/1000||0);last=now;
   if(state.active&&!state.paused){
     const input=actionInput();stepGame(state,input,dt);mouseAttackQueued=false;
-    for(const event of state.events)audio.play(event);
+    for(const event of state.events)audio.play(event,event==='realityFlashGlitch'?state.realityFlashDuration:undefined);
     if(state.over){
       ui.endCopy.textContent='Resististe '+Math.floor(state.elapsed)+' segundos.';
       ui.finalScore.textContent=state.player.score.toLocaleString('es-MX');

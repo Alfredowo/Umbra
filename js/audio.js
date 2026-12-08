@@ -1,5 +1,5 @@
 export class AudioSfx{
-  constructor(){this.ctx=null;this.enabled=true;this.musicTimer=null;this.musicNodes=[];this.musicGain=null;this.effectsGain=null;this.masterGain=null;this.musicSource=null;this.musicStarted=false;this.musicLoadToken=0;this.volumes={music:.7,effects:.8,master:.8};this.musicStep=0;this.noiseBuffer=null;this.lastSfx=Object.create(null)}
+  constructor(){this.ctx=null;this.enabled=true;this.musicTimer=null;this.musicNodes=[];this.musicGain=null;this.effectsGain=null;this.masterGain=null;this.musicSource=null;this.musicStarted=false;this.musicLoadToken=0;this.realityFlashBuffer=null;this.realityFlashLoadPromise=null;this.volumes={music:.7,effects:.8,master:.8};this.musicStep=0;this.noiseBuffer=null;this.lastSfx=Object.create(null)}
   unlock(){
     if(!this.enabled)return;
     if(!this.ctx){
@@ -7,6 +7,7 @@ export class AudioSfx{
       this.ctx=new A();this.masterGain=this.ctx.createGain();this.musicGain=this.ctx.createGain();this.effectsGain=this.ctx.createGain();
       this.musicGain.gain.value=.48*this.volumes.music;this.effectsGain.gain.value=this.volumes.effects;
       this.musicGain.connect(this.masterGain);this.effectsGain.connect(this.masterGain);this.masterGain.connect(this.ctx.destination);this.masterGain.gain.value=this.volumes.master;
+      void this.loadRealityFlashSound();
     }
     if(this.ctx.state==='suspended')this.ctx.resume();
   }
@@ -35,6 +36,22 @@ export class AudioSfx{
     source.buffer=this.noiseBuffer;filter.type=filterType;filter.frequency.value=cutoff;
     gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
     source.connect(filter);filter.connect(gain);gain.connect(this.effectsGain);source.start(t,0,duration);
+  }
+  loadRealityFlashSound(){
+    if(this.realityFlashBuffer)return Promise.resolve(this.realityFlashBuffer);
+    if(this.realityFlashLoadPromise)return this.realityFlashLoadPromise;
+    if(!this.ctx)return Promise.resolve(null);
+    const context=this.ctx;
+    this.realityFlashLoadPromise=fetch(new URL('../assets/audio/reality-flash-glitch.mp3',import.meta.url))
+      .then(response=>{if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.arrayBuffer()})
+      .then(data=>context.decodeAudioData(data))
+      .then(buffer=>{
+        if(context!==this.ctx)return null;
+        this.realityFlashBuffer=buffer;return buffer;
+      })
+      .catch(error=>{console.warn('No se pudo cargar assets/audio/reality-flash-glitch.mp3.',error);return null})
+      .finally(()=>{this.realityFlashLoadPromise=null});
+    return this.realityFlashLoadPromise;
   }
   startMusic(){
     this.unlock();if(!this.ctx||this.musicStarted)return;
@@ -99,10 +116,20 @@ export class AudioSfx{
     for(const node of this.musicNodes){try{node.stop?.()}catch{}try{node.disconnect()}catch{}}
     this.musicNodes.length=0;
   }
-  play(name){
+  play(name,duration){
     this.unlock();if(!this.ctx||!this.enabled)return;
     const now=this.ctx.currentTime,gap=name==='enemyHit' ? .055 : name==='machinegunShot'||name==='enemyMachinegun'||name==='helicopterGun' ? .085 : name==='flamethrowerShot'||name==='enemyFlamethrower' ? .1 : .025;
     if(now-(this.lastSfx[name]??-Infinity)<gap)return;this.lastSfx[name]=now;
+    if(name==='realityFlashGlitch'){
+      const context=this.ctx,playBuffer=buffer=>{
+        if(!buffer||!this.enabled||context!==this.ctx||!this.effectsGain)return;
+        const source=context.createBufferSource(),targetDuration=Number.isFinite(duration)&&duration>0?duration:buffer.duration;
+        source.buffer=buffer;source.playbackRate.value=buffer.duration/targetDuration;source.connect(this.effectsGain);source.onended=()=>source.disconnect();source.start(context.currentTime);
+      };
+      if(this.realityFlashBuffer)playBuffer(this.realityFlashBuffer);
+      else void this.loadRealityFlashSound().then(playBuffer);
+      return;
+    }
     if(name==='attack'||name==='fistAttack'){this.tone(145,.075,'triangle',.032,-65);this.noise(.045,.024,950);return}
     if(name==='knifeAttack'){this.tone(940,.12,'sawtooth',.018,-620);this.noise(.09,.018,3200);return}
     if(name==='pistolShot'||name==='enemyPistol'){this.noise(.045,name==='pistolShot' ? .038 : .025,2200);this.tone(180,.065,'square',.022,-105);return}

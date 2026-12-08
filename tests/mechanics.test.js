@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {AudioSfx} from '../js/audio.js';
 import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, realityFlashChildLimit} from '../js/game.js';
 import {MAP, WALK_BOUNDS, createWorld} from '../js/world.js';
 
@@ -97,15 +98,51 @@ test('Ultra Instinto allows at most one reality flash per 100 focus spent, and s
 
     Math.random=()=>.005;
     const oneFlashState=newTestGame();
-    let flashStarts=0,wasFlashing=false;
+    let flashStarts=0,glitchEvents=0,wasFlashing=false;
     for(let i=0;i<125;i++){
       stepGame(oneFlashState,{focus:true},.1);
       if(oneFlashState.realityFlashActive&&!wasFlashing)flashStarts++;
+      glitchEvents+=oneFlashState.events.filter(event=>event==='realityFlashGlitch').length;
       wasFlashing=oneFlashState.realityFlashActive;
     }
     assert.equal(flashStarts,1);
+    assert.equal(glitchEvents,1);
   }finally{
     Math.random=originalRandom;
+  }
+});
+
+test('reality flash sound plays the loaded MP3 through the effects bus',()=>{
+  const audio=new AudioSfx(),calls=[];
+  const source={playbackRate:{value:1},connect:destination=>calls.push(['connect',destination]),start:time=>calls.push(['start',time]),stop:()=>{}};
+  audio.ctx={currentTime:2,createBufferSource:()=>source};
+  audio.unlock=()=>{};
+  audio.realityFlashBuffer={duration:.4};
+  audio.effectsGain={name:'effects'};
+
+  audio.play('realityFlashGlitch',.8);
+
+  assert.equal(source.buffer,audio.realityFlashBuffer);
+  assert.equal(source.playbackRate.value,.5);
+  assert.deepEqual(calls,[['connect',audio.effectsGain],['start',2]]);
+});
+
+test('reality flash MP3 is preloaded once and decoded for the active audio context',async()=>{
+  const audio=new AudioSfx(),buffer={duration:.4},originalFetch=globalThis.fetch;
+  let fetchCount=0;
+  audio.ctx={decodeAudioData:async()=>buffer};
+  globalThis.fetch=async url=>{
+    fetchCount++;
+    assert.match(new URL(url).pathname,/assets\/audio\/reality-flash-glitch\.mp3$/);
+    return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};
+  };
+  try{
+    const [first,second]=await Promise.all([audio.loadRealityFlashSound(),audio.loadRealityFlashSound()]);
+    assert.equal(first,buffer);
+    assert.equal(second,buffer);
+    assert.equal(fetchCount,1);
+  }finally{
+    globalThis.fetch=originalFetch;
   }
 });
 
