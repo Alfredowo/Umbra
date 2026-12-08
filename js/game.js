@@ -40,7 +40,7 @@ const ALIEN_TROOP_COUNT=3,ALIEN_TROOP_SPAWN_PROTECTION=1,ALIEN_PROJECTILE_LIFETI
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_MAX_BEAM_FILL_DURATION=.35,LASER_BEAM_SPEED=Math.max(WALK_BOUNDS.width,WALK_BOUNDS.height)/LASER_MAX_BEAM_FILL_DURATION,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
-const REALITY_FLASH_CHANCE=.5,REALITY_FLASH_DURATION=.75;
+const REALITY_FLASH_CHANCE=1,REALITY_FLASH_DURATION=.75;
 const MECH_LASER_LOCK_TIME=.2;
 const MECH_LASER_TRACK_SPEED=260;
 const FLAMETHROWER_FUEL_INTERVAL=.4;
@@ -688,6 +688,7 @@ function updateAutoAim(s,input){
 
 export function stepGame(s,input,dt){
   if(!s.active||s.paused||s.over)return;
+  s.events.length=0;
   if(s.focusRequiresRelease&&!input.focus)s.focusRequiresRelease=false;
   s.autoAimActive=Boolean(input.autoAim);
   const p=s.player,realDt=dt,focusBefore=p.focus,focusActive=Boolean(input.focus)&&!s.focusRequiresRelease&&p.focus>0;
@@ -701,14 +702,15 @@ export function stepGame(s,input,dt){
   }
   const realityFlashSpentBefore=s.realityFlashSpent,realityFocusSpent=focusActive?focusBefore-p.focus:0;
   const totalRealityFlashSpent=realityFlashSpentBefore+realityFocusSpent;
-  if(s.focusActive&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger)
-    s.realityFlashTimer=REALITY_FLASH_DURATION;s.realityFlashDuration=REALITY_FLASH_DURATION;
+  if(s.focusActive&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger){
+    s.realityFlashTimer=REALITY_FLASH_DURATION;s.realityFlashDuration=REALITY_FLASH_DURATION;s.events.push('realityFlashGlitch');
+  }
   s.realityFlashSpent=totalRealityFlashSpent;
   if(s.realityFlashSpent>=FOCUS_METER_MAX-1e-8){s.realityFlashSpent=Math.max(0,s.realityFlashSpent-FOCUS_METER_MAX);s.realityFlashTrigger=null}
   s.realityFlashActive=s.focusActive&&s.realityFlashTimer>0;
   const worldDt=realDt*(s.focusActive?FOCUS_TIME_SCALE:1);
   s.worldTime+=worldDt;
-  s.events.length=0;s.elapsed+=worldDt;s.ufoRespawnTimer=Math.max(0,s.ufoRespawnTimer-worldDt);
+  s.elapsed+=worldDt;s.ufoRespawnTimer=Math.max(0,s.ufoRespawnTimer-worldDt);
   p.attackWait=Math.max(0,p.attackWait-realDt);p.attackAnim=Math.max(0,p.attackAnim-realDt);p.dash=Math.max(0,p.dash-realDt);p.invuln=Math.max(0,p.invuln-realDt);
   p.energySpentThisStep=false;
   s.boost=Math.max(0,s.boost-realDt);s.toastTime=Math.max(0,s.toastTime-realDt);
