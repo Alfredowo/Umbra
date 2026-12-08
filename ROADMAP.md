@@ -11,7 +11,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 2. **Aprendizaje de controles:** introducir indicaciones breves y contextuales a medida que aparecen mecánicas, sin detener el ritmo.
 3. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
 4. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
-6. **Destellos de realidad:** explorar interrupciones visuales breves en las que los niños se distingan como tales. Probarlas como recurso narrativo y comprobar que no dificulten la lectura ni el control.
 7. **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate.
 8. **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX} from '../js/game.js';
+import {AudioSfx} from '../js/audio.js';
+import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, realityFlashChildLimit} from '../js/game.js';
 import {MAP, WALK_BOUNDS, createWorld} from '../js/world.js';
 
 function newTestGame(){
@@ -84,6 +85,98 @@ test('Ultra Instinto drains focus and slows world time while player time stays n
   assert.equal(state.elapsed,.175);
   assert.equal(state.worldTime,.175);
   assert.equal(p.energy,57.5);
+});
+
+test('Ultra Instinto allows at most one reality flash per 100 focus spent, and sometimes none',()=>{
+  const originalRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const noFlashState=newTestGame();
+    noFlashState.player.focus=45;
+    for(let i=0;i<125;i++)stepGame(noFlashState,{focus:true},.1);
+    assert.equal(noFlashState.realityFlashActive,false);
+
+    Math.random=()=>.005;
+    const oneFlashState=newTestGame();
+    let flashStarts=0,glitchEvents=0,wasFlashing=false;
+    for(let i=0;i<125;i++){
+      stepGame(oneFlashState,{focus:true},.1);
+      if(oneFlashState.realityFlashActive&&!wasFlashing)flashStarts++;
+      glitchEvents+=oneFlashState.events.filter(event=>event==='realityFlashGlitch').length;
+      wasFlashing=oneFlashState.realityFlashActive;
+    }
+    assert.equal(flashStarts,1);
+    assert.equal(glitchEvents,1);
+  }finally{
+    Math.random=originalRandom;
+  }
+});
+
+test('does not start a reality flash without enough focus to finish its duration',()=>{
+  const state=newTestGame();
+  state.player.focus=.01;
+  state.realityFlashTrigger=.0001;
+
+  stepGame(state,{focus:true},.0001);
+
+  assert.equal(state.focusActive,true);
+  assert.equal(state.realityFlashTimer,0);
+  assert.equal(state.realityFlashActive,false);
+  assert.equal(state.events.includes('realityFlashGlitch'),false);
+});
+
+test('player damage flash keeps decaying during normal game updates',()=>{
+  const state=newTestGame();
+  state.player.hitFlash=.2;
+
+  stepGame(state,{},.05);
+
+  assert.ok(Math.abs(state.player.hitFlash-.15)<1e-9);
+});
+
+test('reality flash sound plays the loaded MP3 through the effects bus',()=>{
+  const audio=new AudioSfx(),calls=[];
+  const source={playbackRate:{value:1},connect:destination=>calls.push(['source-connect',destination]),start:time=>calls.push(['start',time]),stop:()=>{}};
+  const sampleGain={gain:{value:1},connect:destination=>calls.push(['gain-connect',destination])};
+  audio.ctx={currentTime:2,createBufferSource:()=>source,createGain:()=>sampleGain};
+  audio.unlock=()=>{};
+  audio.realityFlashBuffer={duration:.4};
+  audio.effectsGain={name:'effects'};
+
+  audio.play('realityFlashGlitch',.8);
+
+  assert.equal(source.buffer,audio.realityFlashBuffer);
+  assert.equal(source.playbackRate.value,.5);
+  assert.equal(sampleGain.gain.value,.3);
+  assert.deepEqual(calls,[['source-connect',sampleGain],['gain-connect',audio.effectsGain],['start',2]]);
+});
+
+test('reality flash MP3 is preloaded once and decoded for the active audio context',async()=>{
+  const audio=new AudioSfx(),buffer={duration:.4},originalFetch=globalThis.fetch;
+  let fetchCount=0;
+  audio.ctx={decodeAudioData:async()=>buffer};
+  globalThis.fetch=async url=>{
+    fetchCount++;
+    assert.match(new URL(url).pathname,/assets\/audio\/reality-flash-glitch\.mp3$/);
+    return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};
+  };
+  try{
+    const [first,second]=await Promise.all([audio.loadRealityFlashSound(),audio.loadRealityFlashSound()]);
+    assert.equal(first,buffer);
+    assert.equal(second,buffer);
+    assert.equal(fetchCount,1);
+  }finally{
+    globalThis.fetch=originalFetch;
+  }
+});
+
+test('reality flashes favor changing half of the visible children without exceeding half',()=>{
+  assert.equal(realityFlashChildLimit(0,()=>.5),0);
+  assert.equal(realityFlashChildLimit(1,()=>.5),1);
+  assert.equal(realityFlashChildLimit(6,()=>.01),1);
+  assert.equal(realityFlashChildLimit(6,()=>.2),2);
+  assert.equal(realityFlashChildLimit(6,()=>.5),3);
+  assert.equal(realityFlashChildLimit(8,()=>.99),4);
 });
 
 test('a focus candy requires releasing the control before Ultra Instinto activates',()=>{
