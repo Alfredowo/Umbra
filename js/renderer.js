@@ -31,7 +31,7 @@ const ART={
 };
 export const artReady=Promise.all(artLoads);
 export function onArtProgress(listener){artProgressListener=listener;listener(loadedArt,artLoads.length)}
-export const WORLD_ZOOM=1.5;
+export const WORLD_ZOOM=1.7;
 export function cameraPosition(player,width,height){
   const axis=(position,bound,viewSize)=>{
     const halfView=viewSize/(2*WORLD_ZOOM),margin=halfView*.5,minimum=halfView-margin,maximum=bound-halfView+margin;
@@ -88,6 +88,42 @@ function drawHelicopterRotor(ctx,x,y,rotation,time,scale=1){
   ctx.globalAlpha=1;ctx.strokeStyle='#928b8e';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,0,1.4,0,Math.PI*2);ctx.stroke();ctx.restore();
 }
 const COMBAT_CROPS=[[131,162,190,192],[127,162,185,192],[124,128,181,224],[125,120,174,229],[109,156,228,178],[101,156,217,178],[53,123,232,206],[52,123,216,205],[109,80,224,209],[37,108,287,181],[61,135,246,155],[42,40,256,252],[126,79,224,205],[52,103,256,189],[142,132,164,154],[55,56,236,215]];
+const AUTUMN_LEAF_COLORS=['#9a4d39','#ad6540','#87423a','#a15d36','#b27b43'];
+const AUTUMN_LEAF_DENSITY=.22;
+const LAMP_LIGHT_STOPS=[
+  [0,'rgba(226, 132, 55, 0.32)'],
+  [.16,'rgba(220, 123, 50, 0.16)'],
+  [.42,'rgba(206, 110, 46, 0.055)'],
+  [.72,'rgba(187, 96, 41, 0.015)'],
+  [1,'rgba(164, 82, 34, 0)']
+];
+export const LAMP_POST_SIZE=Object.freeze({width:56,height:74});
+export const LAMP_LIGHT_RADIUS=64;
+function visualHash(column,row,salt=0){
+  let value=Math.imul(column|0,0x45d9f3b)^Math.imul(row|0,0x119de1f3)^Math.imul(salt|0,0x3449);
+  value=Math.imul(value^(value>>>16),0x45d9f3b);
+  return(value^(value>>>16))>>>0;
+}
+export function autumnLeafClusterAt(column,row){
+  if(visualHash(column,row)/4294967296>AUTUMN_LEAF_DENSITY)return null;
+  const leaves=2+visualHash(column,row,1)%3;
+  return{
+    x:visualHash(column,row,2)/4294967296*112,
+    y:visualHash(column,row,3)/4294967296*112,
+    leaves:Array.from({length:leaves},(_,index)=>({
+      x:visualHash(column,row,4+index*3)/4294967296*22-11,
+      y:visualHash(column,row,5+index*3)/4294967296*16-8,
+      rotation:visualHash(column,row,6+index*3)/4294967296*Math.PI*2,
+      scale:.62+visualHash(column,row,7+index*3)/4294967296*.64,
+      color:AUTUMN_LEAF_COLORS[visualHash(column,row,8+index*3)%AUTUMN_LEAF_COLORS.length]
+    }))
+  };
+}
+export function drawLampLight(ctx,x,y,radius=LAMP_LIGHT_RADIUS){
+  const gradient=ctx.createRadialGradient(x,y,0,x,y,radius);
+  for(const [position,color] of LAMP_LIGHT_STOPS)gradient.addColorStop(position,color);
+  ctx.save();ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function drawCombatSprite(ctx,index,x,y,width,height,rotation=0){
   const image=ART.effects,bounds=COMBAT_CROPS[index];
   if(!bounds||!image.complete||!image.naturalWidth)return false;
@@ -119,6 +155,20 @@ function drawPaving(ctx,left,right,top,bottom){
     ctx.drawImage(image,x,y,tile,tile);
   }
 }
+function drawAutumnLeaves(ctx,left,right,top,bottom){
+  const cellSize=112,startColumn=Math.floor(left/cellSize),endColumn=Math.ceil(right/cellSize);
+  const startRow=Math.floor(top/cellSize),endRow=Math.ceil(bottom/cellSize);
+  for(let column=startColumn;column<endColumn;column++)for(let row=startRow;row<endRow;row++){
+    const cluster=autumnLeafClusterAt(column,row);if(!cluster)continue;
+    const centerX=column*cellSize+cluster.x,centerY=row*cellSize+cluster.y;
+    for(const leaf of cluster.leaves){
+      ctx.save();ctx.translate(centerX+leaf.x,centerY+leaf.y);ctx.rotate(leaf.rotation);ctx.scale(leaf.scale,leaf.scale);
+      ctx.fillStyle=leaf.color;ctx.beginPath();ctx.moveTo(0,-4.5);ctx.quadraticCurveTo(5,-2.5,4,0);
+      ctx.quadraticCurveTo(2.5,3.5,0,5);ctx.quadraticCurveTo(-4,2,0,-4.5);ctx.fill();
+      ctx.strokeStyle='#492d3455';ctx.lineWidth=.75;ctx.beginPath();ctx.moveTo(0,-3.5);ctx.lineTo(0,4);ctx.stroke();ctx.restore();
+    }
+  }
+}
 function drawMapBoundary(ctx){
   const {width,height}=WALK_BOUNDS;
   // A fine curb line and amber reflectors mark the boundary without an outer dark band.
@@ -139,11 +189,11 @@ function drawCity(ctx,w,h,s,world,camera,time){
   ctx.save();ctx.translate(Math.round(w/2-camera.x),Math.round(h/2-camera.y));
   const left=camera.x-w/2-200,right=camera.x+w/2+200,top=camera.y-h/2-200,bottom=camera.y+h/2+200;
   const step=MAP.block;
-  rect(ctx,left,top,right-left,bottom-top,'#151b25');
-  rect(ctx,0,0,MAP.width,MAP.height,'#171a2a');drawPaving(ctx,left,right,top,bottom);
+  rect(ctx,left,top,right-left,bottom-top,'#151622');
+  rect(ctx,0,0,MAP.width,MAP.height,'#191827');drawPaving(ctx,left,right,top,bottom);
   ctx.save();ctx.beginPath();ctx.rect(0,0,WALK_BOUNDS.width,WALK_BOUNDS.height);ctx.clip();
   // Keep the streets translucent so the block paving continues beneath them.
-  ctx.fillStyle='#171d2bce';ctx.beginPath();
+  ctx.fillStyle='#1b1a2cda';ctx.beginPath();
   for(let x=Math.floor(left/step)*step;x<right;x+=step){
     ctx.rect(x,0,MAP.street,MAP.height);
   }
@@ -151,6 +201,16 @@ function drawCity(ctx,w,h,s,world,camera,time){
     ctx.rect(0,y,MAP.width,MAP.street);
   }
   ctx.fill();
+  drawAutumnLeaves(ctx,left,right,top,bottom);
+  // Fine warm curb seams give the streets a softer neighborhood edge.
+  ctx.save();ctx.strokeStyle='#80695320';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=Math.floor(left/step)*step;x<right;x+=step){
+    ctx.moveTo(x+7,0);ctx.lineTo(x+7,MAP.height);ctx.moveTo(x+MAP.street-7,0);ctx.lineTo(x+MAP.street-7,MAP.height);
+  }
+  for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
+    ctx.moveTo(0,y+7);ctx.lineTo(MAP.width,y+7);ctx.moveTo(0,y+MAP.street-7);ctx.lineTo(MAP.width,y+MAP.street-7);
+  }
+  ctx.stroke();ctx.restore();
   // Quiet olive blocks keep streets legible under combat.
   for(let x=Math.floor(left/step)*step;x<right;x+=step)for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
     rect(ctx,x+MAP.street+9,y+MAP.street+10,step-MAP.street-20,step-MAP.street-20,'#62604a13');
@@ -166,10 +226,10 @@ function drawCity(ctx,w,h,s,world,camera,time){
     if(t.x<left-60||t.x>right+60||t.y<top-60||t.y>bottom+60)continue;
     drawAtlas(ctx,ART.props,3,2,2,t.x,t.y-2,t.r*2.8,t.r*2.5);
   }
-  // The small sprite glow stays close to each lamp; the playfield remains clear.
+  // Translucent orange light pools sit behind fully opaque lamps.
   for(let x=Math.floor(left/step)*step+MAP.street;x<right;x+=step)for(let y=Math.floor(top/step)*step+MAP.street;y<bottom;y+=step){
-    drawAtlas(ctx,ART.ui,11,4,4,x+18,y+20,92,92);
-    drawAtlas(ctx,ART.props,1,2,2,x+18,y+20,24,32);
+    drawLampLight(ctx,x+18,y+20);
+    drawAtlas(ctx,ART.props,1,2,2,x+18,y+20,LAMP_POST_SIZE.width,LAMP_POST_SIZE.height);
   }
   ctx.restore();
   drawExteriorStreet(ctx);
