@@ -9,6 +9,7 @@ Los umbrales y probabilidades de este documento describen el prototipo y pueden 
 - Vida: **1**; velocidad de movimiento entre edificios: **34 unidades/s**. En cada edificio esperan un tiempo aleatorio de **2–5 s** antes de dirigirse a otro edificio cercano. Al activarse la alerta, regresan a la casa asignada a **1.35×** su velocidad (**45.9 unidades/s**).
 - El punto de salida se calcula como el centro horizontal del edificio (`edificio.x + ancho/2`) y **12 unidades** más abajo de `edificio.y + alto + 17`. Desaparecen al regresar a menos de **16 unidades** del punto de retorno de su casa asignada. La aparición gradual dura **0.55 s**.
 - Puntaje por derrota: **50**.
+- Al tocar al jugador muestran el destello rojo de daño, sin reducir su vida.
 - Drops independientes: dulce **80%**; si cae, es dulce especial de Ultra Instinto **15%** de las veces; navaja **14%**. No sueltan armas de fuego, munición ni curaciones.
 - El sistema intenta mantener una población objetivo `max(2, 7 - floor(kills / 3))`, donde `kills` cuenta todas las unidades derrotadas. Si está bajo el objetivo, cada paso intenta crear un niño con probabilidad `0.65 × Δt`, usando el tiempo de mundo.
 - La probabilidad por paso equivale a una tasa esperada de **0.65 intentos/s** mientras falten niños para alcanzar el objetivo (tiempo medio aproximado entre intentos exitosos: `1 / 0.65 = 1.54 s`). El objetivo baja en una unidad por cada tres bajas totales hasta llegar a dos.

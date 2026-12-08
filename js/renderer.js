@@ -78,8 +78,8 @@ function drawAtlasFit(ctx,image,index,columns,rows,x,y,maxWidth,maxHeight,rotati
   ctx.drawImage(image,bounds.x,bounds.y,bounds.width,bounds.height,-width/2,-height/2,width,height);
   ctx.imageSmoothingEnabled=smoothing;ctx.restore();return true;
 }
-function drawHelicopterRotor(ctx,x,y,rotation,time){
-  ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.translate(0,-11);
+function drawHelicopterRotor(ctx,x,y,rotation,time,scale=1){
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.rotate(rotation);ctx.translate(0,-11);
   ctx.fillStyle='#777582';ctx.globalAlpha=.2;ctx.beginPath();ctx.ellipse(0,0,22,4,0,0,Math.PI*2);ctx.fill();
   ctx.rotate((time*.055)%(Math.PI*2));ctx.globalAlpha=.5;ctx.fillStyle='#292835';ctx.fillRect(-22,-1.5,44,3);
   ctx.globalAlpha=.28;ctx.fillStyle='#b4a9a0';ctx.fillRect(-20,-.5,40,1);
@@ -141,14 +141,15 @@ function drawCity(ctx,w,h,s,world,camera,time){
   rect(ctx,left,top,right-left,bottom-top,'#151b25');
   rect(ctx,0,0,MAP.width,MAP.height,'#171a2a');drawPaving(ctx,left,right,top,bottom);
   ctx.save();ctx.beginPath();ctx.rect(0,0,WALK_BOUNDS.width,WALK_BOUNDS.height);ctx.clip();
+  // Keep the streets translucent so the block paving continues beneath them.
+  ctx.fillStyle='#171d2bce';ctx.beginPath();
   for(let x=Math.floor(left/step)*step;x<right;x+=step){
-    rect(ctx,x,0,MAP.street,MAP.height,'#171d2bce');
-    rect(ctx,x+MAP.street,0,3,MAP.height,'#8b74645c');rect(ctx,x+MAP.street+5,0,2,MAP.height,'#1117229c');
+    ctx.rect(x,0,MAP.street,MAP.height);
   }
   for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
-    rect(ctx,0,y,MAP.width,MAP.street,'#171d2bce');
-    rect(ctx,0,y+MAP.street,MAP.width,3,'#8b74645c');rect(ctx,0,y+MAP.street+5,MAP.width,2,'#1117229c');
+    ctx.rect(0,y,MAP.width,MAP.street);
   }
+  ctx.fill();
   // Quiet olive blocks keep streets legible under combat.
   for(let x=Math.floor(left/step)*step;x<right;x+=step)for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
     rect(ctx,x+MAP.street+9,y+MAP.street+10,step-MAP.street-20,step-MAP.street-20,'#62604a13');
@@ -201,38 +202,40 @@ function drawDrop(ctx,d){
   ctx.restore();
 }
 
-function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null,angle=Math.PI/2,moving=true,monsterVariant=0,rankId=''){
+function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null,angle=Math.PI/2,moving=true,monsterVariant=0,rankId='',damageTint=false){
   const vehicle=Boolean(vehicleType);
   ctx.save();ctx.translate(x,y);
-  const shadowWidth=vehicleType==='exosuit'?52:vehicleType==='mech'?78:vehicleType==='helicopter'?76:vehicleType==='ufo'?76:vehicle?68:30;
-  const shadowHeight=vehicleType==='exosuit'?15:vehicleType==='mech'?20:vehicle?18:13;
+  const shadowWidth=vehicle?Math.round((vehicleType==='exosuit'?56:vehicleType==='mech'?84:vehicleType==='helicopter'?82*1.08:vehicleType==='ufo'?82:73)*1.15):30;
+  const shadowHeight=vehicleType==='helicopter'?24:vehicle?Math.round((vehicleType==='exosuit'?16:vehicleType==='mech'?22:19)*1.15):13;
   drawAtlas(ctx,ART.ui,10,4,4,0,8,shadowWidth,shadowHeight);
   const vehicleSprite={patrol:0,van:1,tank:2,helicopter:3,exosuit:4,mech:4,ufo:5}[vehicleType];
   if(vehicleType==='exosuit'){
     const frame=moving?Math.floor(time/135)%4:0;
-    drawAtlasFit(ctx,ART.exosuitWalk,frame,4,1,0,0,42,64);
+    drawAtlasFit(ctx,ART.exosuitWalk,frame,4,1,0,0,Math.round(45*1.15),Math.round(68*1.15));
   }else if(vehicleType==='mech'){
     const frame=moving?Math.floor(time/135)%4:0;
-    drawAtlasFit(ctx,ART.robotWalk,frame,2,2,0,0,64,74);
+    drawAtlasFit(ctx,ART.robotWalk,frame,2,2,0,0,Math.round(69*1.15),Math.round(80*1.15));
   }else if(vehicleType==='helicopter'){
     const rotation=angle+Math.PI/2;
-    drawAtlas(ctx,ART.helicopterBody,0,2,2,0,0,72,62,rotation);
-    drawHelicopterRotor(ctx,0,0,rotation,time);
+    drawAtlas(ctx,ART.helicopterBody,0,2,2,0,0,Math.round(76*1.15*1.08),Math.round(66*1.15*1.08),rotation);
+    drawHelicopterRotor(ctx,0,0,rotation,time,1.06*1.15*1.08);
   }else if(vehicleSprite!==undefined&&vehicleType!=='specter'){
     const dimensions={patrol:[53,36],van:[62,41],tank:[59,48],helicopter:[64,55],exosuit:[48,56],mech:[67,70],ufo:[73,50]};
-    const [baseW,baseH]=dimensions[vehicleType]||[52,42],spriteW=Math.round(baseW*1.3),spriteH=Math.round(baseH*1.3);
+    const [baseW,baseH]=dimensions[vehicleType]||[52,42],spriteW=Math.round(baseW*1.4*1.15),spriteH=Math.round(baseH*1.4*1.15);
     const floatY=vehicleType==='ufo'?Math.sin(time/145)*2:vehicleType==='mech'?Math.sin(time/190):0;
     const rotation=vehicleType==='ufo'?0:angle+Math.PI/2;
     drawAtlas(ctx,ART.vehicles,vehicleSprite,2,3,0,floatY,spriteW,spriteH,rotation);
   }else if(kind==='player'){
     const row=Math.abs(faceX)<.1?(faceY>=0?0:3):(faceX<0?1:2),frame=moving?Math.floor(time/110)%4:0;
+    if(damageTint){ctx.save();ctx.filter='sepia(.52) saturate(1.4) hue-rotate(325deg)'}
     drawAtlas(ctx,ART.hero,row*4+frame,4,4,0,-2,48,48);
+    if(damageTint)ctx.restore();
   }else if(kind==='kid'){
     const row=Math.abs(monsterVariant)%4,frame=moving?Math.floor(time/125)%4:0;
     drawAtlas(ctx,ART.monsters,row*4+frame,4,4,0,-2,43,47);
   }else if(kind==='cop'&&rankId==='soldier'){
     const frame=moving?Math.floor(time/125)%4:0;
-    drawAtlasFit(ctx,ART.soldierWalk,frame,4,1,0,-2,36,44);
+    drawAtlasFit(ctx,ART.soldierWalk,frame,4,1,0,-2,26,32);
   }else{
     const actorRow={cop:0,alien:2,specter:3}[kind];
     if(actorRow!==undefined){
@@ -242,9 +245,10 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
     }
   }
   ctx.shadowBlur=0;
-  const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-60:vehicleType==='ufo'?-54:vehicleType==='tank'?-51:vehicleType?-47:-24;
-  const barColor=kind==='player'?'#778d73':kind==='alien'?'#c47a62':'#b86b67';
-  if(kind!=='specter'&&kind!=='player')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?66:vehicleType==='ufo'?64:vehicleType==='tank'?60:vehicle?54:31,barColor);
+  const barY=vehicleType==='mech'?-50:vehicleType==='helicopter'?-46:vehicleType==='ufo'?-45:vehicleType==='tank'?-42:vehicleType==='exosuit'?-43:vehicleType==='van'?-37:vehicleType==='patrol'?-33:vehicle?-41:-24;
+  const barColor='#b86b67';
+  const healthBarWidth=vehicle?Math.round((vehicleType==='mech'?77:vehicleType==='helicopter'?71*1.08:vehicleType==='ufo'?69:vehicleType==='tank'?65:58)*1.15):31;
+  if(kind!=='specter'&&kind!=='player')drawHealthBar(ctx,0,barY,hp,maxHp,healthBarWidth,barColor);
   ctx.restore();
 }
 function drawAlienSpawnShield(ctx,actor,time){
@@ -258,7 +262,7 @@ function drawAlienSpawnShield(ctx,actor,time){
 }
 function drawFlameCloud(ctx,flame,time){
   const age=flame.continuous?flame.age:flame.maxLife-flame.life,progress=Math.min(1,age/flame.growthDuration),range=Math.max(1,flame.range*progress),width=Math.max(16,range*.96),fade=flame.continuous?1:Math.min(1,flame.life/.08);
-  ctx.save();ctx.translate(flame.x,flame.y);ctx.rotate(flame.angle);ctx.globalAlpha=fade;
+  ctx.save();ctx.translate(flame.x,flame.y);ctx.rotate(flame.angle);ctx.globalAlpha=fade*.68;
   const frame=Math.floor(time/58)%16;
   drawAtlas(ctx,ART.fire,frame,4,4,range/2,0,range,width);
   ctx.restore();
@@ -399,8 +403,9 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   for(const flame of s.flames)if(worldPointVisible(flame.x,flame.y,view,flame.range+20))drawFlameCloud(ctx,flame,time);
   for(const b of s.shots)if(projectileVisible(b,view))drawProjectile(ctx,b);
   for(const q of s.particles)if(worldPointVisible(q.x,q.y,view,16)){ctx.globalAlpha=Math.min(1,q.life*3);drawCombatSprite(ctx,q.life>.42?14:15,q.x,q.y,q.life>.42?8:16,q.life>.42?8:16)}ctx.globalAlpha=1;
-  if(Math.floor(realTime/150)%8<5||s.player.invuln===0){
-    drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving);
+  const playerFlashing=s.player.invuln>0||s.player.hitFlash>0;
+  if(!playerFlashing||Math.floor(realTime/100)%8<5){
+    drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving,0,'',p.invuln>0||p.hitFlash>0);
     if(p.dash>0){const dashX=p.dashX??moveX,dashY=p.dashY??moveY,dashAngle=Math.atan2(dashY,dashX);ctx.globalAlpha=.24;drawPerson(ctx,p.x-dashX*23,p.y-dashY*23,'player',dashX,dashY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,dashAngle,playerMoving);ctx.globalAlpha=1}
   }
   if(p.attackAnim>0){

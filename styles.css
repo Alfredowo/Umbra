@@ -3,7 +3,7 @@
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#10131a;color:var(--paper)}
 body{font-family:"IBM Plex Mono",Consolas,monospace;user-select:none}
 .game{position:relative;width:100%;height:100dvh;min-height:420px;overflow:hidden;background:#171a2a}
-#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block;filter:brightness(1.5)}
 .game.playing{cursor:none}
 .aim-cursor{display:none;position:absolute;z-index:9;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);pointer-events:none;background:linear-gradient(#ff2038 0 0) center top/2px 7px no-repeat,linear-gradient(#ff2038 0 0) center bottom/2px 7px no-repeat,linear-gradient(#ff2038 0 0) left center/7px 2px no-repeat,linear-gradient(#ff2038 0 0) right center/7px 2px no-repeat;filter:drop-shadow(0 0 3px #090b0dcc) drop-shadow(0 0 5px #ff2038)}
 .game.playing .aim-cursor{display:block}

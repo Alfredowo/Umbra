@@ -8,7 +8,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 ## Orden sugerido
 
-1. **Legibilidad del combate:** revisar contraste de jugador, enemigos, ítems y escenario en una escena de juego con varios efectos simultáneos.
 2. **Aprendizaje de controles:** introducir indicaciones breves y contextuales a medida que aparecen mecánicas, sin detener el ritmo.
 3. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
 4. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
