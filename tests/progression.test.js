@@ -62,8 +62,11 @@ test('city coverage grows from one to three assigned officers earlier',()=>{
   assert.equal(getCityPatrolQuota(5000),2);
   assert.equal(getCityPatrolTarget(5000),96);
   assert.equal(getCityPatrolQuota(14999),2);
-  assert.equal(getCityPatrolQuota(15000),3);
-  assert.equal(getCityPatrolTarget(15000),144);
+  assert.equal(getCityPatrolQuota(15000),2);
+  assert.equal(getCityPatrolTarget(15000),96);
+  assert.equal(getCityPatrolQuota(19999),2);
+  assert.equal(getCityPatrolQuota(20000),3);
+  assert.equal(getCityPatrolTarget(20000),144);
   assert.equal(getCityPatrolQuota(300000),3);
 });
 
