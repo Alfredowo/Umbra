@@ -136,13 +136,17 @@ export function realityFlashChildLimit(visibleChildCount,random=Math.random){
   const count=Math.max(0,Math.floor(visibleChildCount));
   if(count===0)return 0;
   if(count===1)return 1;
-  const maximum=Math.floor(count/2),totalWeight=maximum*(maximum+1)/2;
+  const weights=Array.from({length:count-1},(_,index)=>{
+    const revealCount=index+1,distance=Math.abs(revealCount-count/2);
+    return Math.max(1,Math.floor((count+1)/2)-Math.ceil(distance));
+  });
+  const totalWeight=weights.reduce((total,weight)=>total+weight,0);
   let roll=random()*totalWeight;
-  for(let revealCount=1;revealCount<=maximum;revealCount++){
-    roll-=revealCount;
-    if(roll<0)return revealCount;
+  for(let index=0;index<weights.length;index++){
+    roll-=weights[index];
+    if(roll<0)return index+1;
   }
-  return maximum;
+  return count-1;
 }
 function makeKid(player,world,minDistance=150,maxDistance=720,building=null,spawnOffset={x:0,y:0},homeBuilding=null,monsterVariant=null){
   const exit=building?buildingExit(building):randomBuildingExit(world,player,minDistance,maxDistance);

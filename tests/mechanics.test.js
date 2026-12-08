@@ -170,13 +170,15 @@ test('reality flash MP3 is preloaded once and decoded for the active audio conte
   }
 });
 
-test('reality flashes favor changing half of the visible children without exceeding half',()=>{
+test('reality flashes favor half the visible children and never reveal none or all',()=>{
   assert.equal(realityFlashChildLimit(0,()=>.5),0);
-  assert.equal(realityFlashChildLimit(1,()=>.5),1);
-  assert.equal(realityFlashChildLimit(6,()=>.01),1);
-  assert.equal(realityFlashChildLimit(6,()=>.2),2);
-  assert.equal(realityFlashChildLimit(6,()=>.5),3);
-  assert.equal(realityFlashChildLimit(8,()=>.99),4);
+  assert.equal(realityFlashChildLimit(1,()=>0),1);
+  assert.equal(realityFlashChildLimit(1,()=>.99),1);
+  assert.deepEqual([.01,.2,.5,.7,.95].map(roll=>realityFlashChildLimit(6,()=>roll)),[1,2,3,4,5]);
+  assert.equal(realityFlashChildLimit(8,()=>.5),4);
+  assert.equal(realityFlashChildLimit(8,()=>.999),7);
+  assert.equal(realityFlashChildLimit(5,()=>.3),2);
+  assert.equal(realityFlashChildLimit(5,()=>.7),3);
 });
 
 test('a focus candy requires releasing the control before Ultra Instinto activates',()=>{
