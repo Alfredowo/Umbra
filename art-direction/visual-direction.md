@@ -12,7 +12,7 @@ Dar a Umbral una identidad nocturna y melancólica con pixel art cuidado, color 
 
 - Cámara cenital ortográfica, vista desde arriba; el juego sigue siendo 2D.
 - Sin perspectiva de calles, horizonte ni paredes o fachadas que tapen actores.
-- El suelo puede tener textura de adoquín/asfalto, grietas y variación de color de bajo contraste.
+- El suelo usa adoquín/asfalto azul violáceo oscuro con grietas y variación de bajo contraste. Hojas pequeñas en tonos cobre, calabaza y ocre aparecen de forma escasa en las calles; el centro conserva suficiente pavimento despejado para leer el combate.
 - La textura y los adornos se concentran cerca del perímetro; el centro conserva aire para leer jugador, enemigos y trayectorias.
 - Profundidad solo con iluminación, sombras de contacto cortas y oclusión local sutil; sin polígonos 3D visibles.
 
@@ -30,7 +30,7 @@ Dar a Umbral una identidad nocturna y melancólica con pixel art cuidado, color 
 | Suelo base | Azul pizarra | #29293b |
 | Variación cálida | Borgoña apagado | #49313a |
 | Acento orgánico | Oliva grisáceo | #59604d |
-| Lámparas y ventanas | Ámbar | #d99b53 |
+| Lámparas y ventanas | Ámbar y naranja | #d99b53 |
 | Bala común clara | Crema mate | #e7d6ae |
 | Bala común oscura | Cobre mate | #c77955 |
 | Láser del robot | Cian blanco | #8deaff / #ffffff |
@@ -47,13 +47,13 @@ Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni 
 2. **Destello de disparo:** breve, pequeño y de borde duro; sin halo persistente.
 3. **Láser:** rayo brillante con núcleo blanco y resplandor concentrado; el robot usa cian, el jugador turquesa, y la carga del robot se indica con una línea punteada.
 4. **Ondas expansivas:** la del OVNI y la del jugador comparten grosor, núcleo blanco y nivel de resplandor; cambia ligeramente el tono violeta del borde.
-5. **Iluminación ambiental:** lámparas y ventanas pueden proyectar charcos suaves de luz sobre el suelo.
+5. **Iluminación ambiental:** faroles opacos proyectan un resplandor ámbar dorado concentrado en el centro y muy translúcido hacia afuera; el color se disuelve antes del borde, sin cuadros ni bloques brillantes. Las calabazas y ventanas pueden aportar puntos cálidos menores. Las luces ambientales no cubren actores ni trayectorias.
 
 ## Recursos ya integrados
 
 El render usa imágenes locales en `assets/sprites/`: textura de adoquín, techos cenitales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hojas de policía, soldado, exotraje abierto con el humano visible, niños, alienígena y espectro. El fuselaje del helicóptero se dibuja separado de las palas, que giran continuamente. Los personajes animados tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
 
-La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI.
+La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las hojas caídas se generan en una cuadrícula determinista para que no cambien al moverse la cámara. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI.
 
 ### Cierre del mapa
 
