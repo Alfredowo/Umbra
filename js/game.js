@@ -35,6 +35,8 @@ const EMPTY_ENERGY_REGEN_DELAY=.8;
 const TEST_CONSUMABLE_COUNT=99;
 const ENEMY_FLAME_TURN_RATE=2.1;
 const ENEMY_SPRITE_TURN_RATE=5.2;
+const PLAYER_WALK_SPEED=243;
+const ALIEN_TROOP_COUNT=3,ALIEN_TROOP_SPAWN_PROTECTION=1,ALIEN_PROJECTILE_LIFETIME=3,ALIEN_PROJECTILE_TURN_RATE=2.4;
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_MAX_BEAM_FILL_DURATION=.35,LASER_BEAM_SPEED=Math.max(WALK_BOUNDS.width,WALK_BOUNDS.height)/LASER_MAX_BEAM_FILL_DURATION,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
@@ -102,6 +104,13 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
     tier:ALL_ENEMY_RANKS.indexOf(rank),weaponIndex:rank.weaponIndex,uniform:rank.uniform,hp:rank.hp,maxHp:rank.hp,speed:rank.speed,vehicleType:rank.vehicleType||null,airborne:Boolean(rank.airborne),intangible:Boolean(rank.intangible),
     fireRate:rank.fireRate,shotSpeed:rank.shotSpeed,shotDamage:rank.shotDamage,contactDamage:rank.contactDamage,isPatrol,pursuing:!isPatrol,patrolTarget:null,patrolWait:0,dashing:false,dashTimer:.25+Math.random()*.3,
     angle:Math.atan2(player.y-p.y,player.x-p.x),cool:rank.id==='specter'?0:.4+Math.random(),windup:0,hide:0,emerging:rank.intangible ? .9 : 0,helicopterShotCount:0};
+}
+function releaseAlienTroops(s,ufo){
+  for(let i=0;i<ALIEN_TROOP_COUNT;i++){
+    const angle=Math.PI*2*i/ALIEN_TROOP_COUNT,x=clamp(ufo.x+Math.cos(angle)*38,20,WALK_BOUNDS.width-20),y=clamp(ufo.y+Math.sin(angle)*38,20,WALK_BOUNDS.height-20);
+    s.enemies.push({kind:'alien',rankId:'alienTroop',rankLabel:'Tropa alienígena',x,y,hp:3,maxHp:3,speed:70,points:500,weaponIndex:null,airborne:false,hide:0,
+      fireRate:1.1,shotSpeed:PLAYER_WALK_SPEED,shotDamage:1,contactDamage:0,angle:Math.atan2(s.player.y-y,s.player.x-x),cool:ALIEN_TROOP_SPAWN_PROTECTION,spawnProtection:ALIEN_TROOP_SPAWN_PROTECTION,windup:0});
+  }
 }
 function chooseKidHomeBuilding(world,visitBuilding){
   const homes=world.houses.length?world.houses:world.buildings;
@@ -407,12 +416,12 @@ function fireEnemyWeapon(s,e,dx,dy,pressure=1){
   e.cool=(e.fireRate+Math.random()*.25)/pressure;
 }
 function hitEnemy(s,e,damage,canHitIntangible=false){
-  if(e.intangible&&!canHitIntangible)return;
+  if((e.intangible&&!canHitIntangible)||(e.spawnProtection??0)>0)return;
   e.hp-=damage;s.events.push('enemyHit');
   for(let i=0;i<5;i++)s.particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*90,vy:(Math.random()-.5)*90,life:.35,color:e.kind==='cop'?'#df7567':'#efa958'});
   if(s.alerted===false)awakenPolice(s);
   if(e.hp>0)return;
-  if(e.rankId==='ufo')s.ufoRespawnTimer=25;
+  if(e.rankId==='ufo'){s.ufoRespawnTimer=25;releaseAlienTroops(s,e)}
   const reward=e.kind==='kid'?KID_POINTS:e.points;
   s.player.score+=reward;s.kills++;
   if(s.alerted&&shouldCallReinforcement(s.player.score,s.nextReinforcementScore)&&spawnPolice(s,1))
@@ -554,7 +563,7 @@ function movePlayer(s,dx,dy,dt){
     const len=Math.hypot(dx,dy);if(!len)return;
     dx/=len;dy/=len;p.lastMoveX=dx;p.lastMoveY=dy;
   }
-  const speed=(p.dash>0?690:243)*(s.boost>0?1.25:1)*(s.autoAimActive?AUTO_AIM_SPEED_MULTIPLIER:1);
+  const speed=(p.dash>0?690:PLAYER_WALK_SPEED)*(s.boost>0?1.25:1)*(s.autoAimActive?AUTO_AIM_SPEED_MULTIPLIER:1);
   const nx=clamp(p.x+dx*speed*dt,PLAYER_EDGE_RADIUS_X,WALK_BOUNDS.width-PLAYER_EDGE_RADIUS_X);
   const ny=clamp(p.y+dy*speed*dt,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.height-PLAYER_EDGE_RADIUS_Y);
   const extendsPastRightEdge=nx>MAP.width-PLAYER_EDGE_RADIUS_X;
@@ -713,6 +722,7 @@ export function stepGame(s,input,dt){
   s.actorSpatialIndex=createActorSpatialIndex(s.enemies);
   const pressure=s.testMode?1:1+Math.min(.25,Math.log1p(s.elapsed/120)*.06+p.score/90000);
   for(const e of [...s.enemies]){
+    if(e.spawnProtection>0)e.spawnProtection=Math.max(0,e.spawnProtection-worldDt);
     const d=distance(e,p)||1,dx=(p.x-e.x)/d,dy=(p.y-e.y)/d,enemySpeed=e.kind==='cop'||e.kind==='alien'?e.speed*pressure:e.speed;e.cool-=worldDt;
     if(e.kind==='cop'&&s.alerted){
       const pursuing=shouldPursuePolice(e.pursuing,d);
@@ -763,6 +773,14 @@ export function stepGame(s,input,dt){
       }else if(d<720&&e.cool<=0){
         e.attackMode='wave';e.dashing=false;e.dashTimer=.55;e.windup=.62;e.cool=e.fireRate/pressure;
         s.events.push('ufoWaveCharge');
+      }
+    }else if(e.rankId==='alienTroop'){
+      if(d>145)moveActor(s,e,dx,dy,enemySpeed,worldDt,actorRadius(e));
+      e.angle=rotateToward(e.angle,Math.atan2(dy,dx),ENEMY_SPRITE_TURN_RATE*worldDt);
+      if(d<480&&e.cool<=0){
+        const speed=e.shotSpeed;
+        s.shots.push({x:e.x,y:e.y,vx:dx*speed,vy:dy*speed,speed,turnRate:ALIEN_PROJECTILE_TURN_RATE,owner:'alien',damage:e.shotDamage,projectileType:'alienBolt',remainingTime:ALIEN_PROJECTILE_LIFETIME});
+        e.cool=e.fireRate/pressure;s.events.push('alienShot');
       }
     }else if(e.kind==='specter'){
       e.emerging=Math.max(0,e.emerging-worldDt);
@@ -886,7 +904,13 @@ export function stepGame(s,input,dt){
       if(b.remainingTime<=0)s.shots.splice(i,1);
       continue;
     }
-    const shotDt=b.owner==='player'?realDt:worldDt,oldX=b.x,oldY=b.y;b.x+=b.vx*shotDt;b.y+=b.vy*shotDt;
+    const shotDt=b.owner==='player'?realDt:worldDt,oldX=b.x,oldY=b.y;
+    if(b.remainingTime!==undefined){b.remainingTime-=shotDt;if(b.remainingTime<=0){s.shots.splice(i,1);continue}}
+    if(b.projectileType==='alienBolt'){
+      const targetAngle=Math.atan2(p.y-b.y,p.x-b.x),currentAngle=Math.atan2(b.vy,b.vx),angle=rotateToward(currentAngle,targetAngle,b.turnRate*shotDt);
+      b.vx=Math.cos(angle)*b.speed;b.vy=Math.sin(angle)*b.speed;
+    }
+    b.x+=b.vx*shotDt;b.y+=b.vy*shotDt;
     if(b.remainingRange!==undefined){b.remainingRange-=Math.hypot(b.vx,b.vy)*shotDt;if(b.remainingRange<=0){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,b.owner==='player'?'player':'cop');s.shots.splice(i,1);continue}}
     if(b.projectileType==='grenade'){b.fuse-=shotDt;if(b.fuse<=0){explode(s,b.x,b.y,b.explosionRadius,b.damage);s.shots.splice(i,1);continue}}
     if(b.x<0||b.y<0||b.x>WALK_BOUNDS.width||b.y>WALK_BOUNDS.height){if(b.explosionRadius)explode(s,b.x,b.y,b.explosionRadius,b.damage,b.owner==='player'?'player':'cop');s.shots.splice(i,1);continue}

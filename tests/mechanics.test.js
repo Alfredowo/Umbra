@@ -211,6 +211,73 @@ test('pickups grant their resource once and expired drops disappear',()=>{
   assert.equal(p.candy,1);
 });
 
+test('destroying a UFO releases three temporary alien troops',()=>{
+  const state=newTestGame(),p=state.player,ufo={kind:'alien',rankId:'ufo',rankLabel:'OVNI',x:p.x+25,y:p.y,hp:2,maxHp:2,speed:0,points:0,vehicleType:'ufo',airborne:true,angle:0,cool:10,windup:0};
+  state.enemies.push(ufo);
+  state.shots.push({x:ufo.x-10,y:ufo.y,vx:1000,vy:0,owner:'player',damage:2,projectileType:'bullet'});
+  stepGame(state,{},.02);
+  const troops=state.enemies.filter(enemy=>enemy.rankId==='alienTroop');
+  assert.equal(troops.length,3);
+  assert.ok(troops.every(troop=>troop.kind==='alien'&&troop.lifetime===undefined&&troop.shotSpeed===243));
+  assert.ok(troops.every(troop=>troop.hide===0));
+  assert.ok(troops.every(troop=>troop.cool===1&&troop.spawnProtection===1));
+});
+
+test('alien troops pursue and fire glowing projectiles that expire after three seconds',()=>{
+  const state=newTestGame(),p=state.player;
+  const troop={kind:'alien',rankId:'alienTroop',x:p.x+220,y:p.y,hp:3,maxHp:3,speed:70,points:500,weaponIndex:null,airborne:false,
+    fireRate:1.1,shotSpeed:243,shotDamage:1,contactDamage:0,angle:Math.PI,cool:.01,windup:0};
+  state.enemies.push(troop);
+  stepGame(state,{},.02);
+  assert.ok(troop.x<p.x+220);
+  const shot=state.shots.find(projectile=>projectile.owner==='alien');
+  assert.ok(shot);
+  assert.equal(shot.projectileType,'alienBolt');
+  assert.equal(shot.speed,243);
+  assert.ok(shot.remainingTime>2.9&&shot.remainingTime<=3);
+
+  shot.x=0;shot.y=0;
+  p.x=MAP.width-200;p.y=MAP.height-200;
+  stepGame(state,{},2.6);
+  assert.ok(state.shots.includes(shot));
+  stepGame(state,{},.5);
+  assert.ok(!state.shots.includes(shot));
+});
+
+test('alien projectiles turn toward the player while keeping their speed',()=>{
+  const state=newTestGame(),p=state.player;
+  const shot={x:p.x-100,y:p.y+100,vx:243,vy:0,speed:243,turnRate:2.4,owner:'alien',damage:1,projectileType:'alienBolt',remainingTime:2.5};
+  state.shots.push(shot);
+  stepGame(state,{},.1);
+  assert.ok(shot.vy<0);
+  assert.ok(Math.abs(Math.hypot(shot.vx,shot.vy)-243)<1e-9);
+});
+
+test('new alien troops are briefly immune to damage, then can be defeated',()=>{
+  const state=newTestGame(),p=state.player;
+  const troop={kind:'alien',rankId:'alienTroop',x:p.x+220,y:p.y,hp:3,maxHp:3,speed:0,points:500,airborne:false,
+    fireRate:1.1,shotSpeed:243,shotDamage:1,contactDamage:0,angle:Math.PI,cool:100,spawnProtection:.8,windup:0};
+  state.enemies.push(troop);
+  const fireAtTroop=()=>state.shots.push({x:troop.x-10,y:troop.y,vx:1000,vy:0,owner:'player',damage:1,projectileType:'bullet'});
+
+  fireAtTroop();stepGame(state,{},.02);
+  assert.equal(troop.hp,3);
+  assert.ok(state.enemies.includes(troop));
+
+  stepGame(state,{},.81);
+  fireAtTroop();stepGame(state,{},.01);
+  assert.equal(troop.hp,2);
+});
+
+test('alien troops do not disappear with time',()=>{
+  const state=newTestGame(),p=state.player;
+  const troop={kind:'alien',rankId:'alienTroop',x:p.x+220,y:p.y,hp:3,maxHp:3,speed:0,points:500,airborne:false,
+    fireRate:1.1,shotSpeed:270,shotDamage:1,contactDamage:0,angle:Math.PI,cool:100,windup:0};
+  state.enemies.push(troop);
+  stepGame(state,{},20);
+  assert.ok(state.enemies.includes(troop));
+});
+
 test('grenade detonation applies distance-scaled radial damage',()=>{
   const state=newTestGame(),p=state.player;
   const target={kind:'kid',x:p.x+29,y:p.y,hp:10,maxHp:10,speed:0,waitingAtHouse:true,houseWait:10,emerging:0,intangible:false};

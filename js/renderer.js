@@ -241,9 +241,19 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
       drawAtlas(ctx,ART.actors,actorRow*4+frame,4,4,0,-2,spriteW,spriteH);
     }
   }
+  ctx.shadowBlur=0;
   const barY=vehicleType==='mech'?-56:vehicleType==='helicopter'?-60:vehicleType==='ufo'?-54:vehicleType==='tank'?-51:vehicleType?-47:-24;
   const barColor=kind==='player'?'#778d73':kind==='alien'?'#c47a62':'#b86b67';
   if(kind!=='specter'&&kind!=='player')drawHealthBar(ctx,0,barY,hp,maxHp,vehicleType==='mech'?72:vehicleType==='helicopter'?66:vehicleType==='ufo'?64:vehicleType==='tank'?60:vehicle?54:31,barColor);
+  ctx.restore();
+}
+function drawAlienSpawnShield(ctx,actor,time){
+  const fade=Math.min(1,actor.spawnProtection/.2),pulse=.7+.16*(.5+.5*Math.sin(time/55)),scale=1+.025*Math.sin(time/48),radius=27+2*Math.sin(time/55);
+  ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(scale,scale);ctx.globalAlpha=fade*pulse;
+  ctx.shadowColor='#a4ff88';ctx.shadowBlur=4;ctx.fillStyle='rgba(157,252,136,.06)';ctx.strokeStyle='rgba(216,255,208,.78)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.globalAlpha=fade*.25;ctx.strokeStyle='#a4ff88';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(0,0,radius-4,0,Math.PI*2);ctx.stroke();
   ctx.restore();
 }
 function drawFlameCloud(ctx,flame,time){
@@ -255,6 +265,12 @@ function drawFlameCloud(ctx,flame,time){
 }
 function drawProjectile(ctx,b){
   const angle=Math.atan2(b.vy,b.vx),enemy=b.owner==='cop';
+  if(b.projectileType==='alienBolt'){
+    const fade=b.remainingTime<.35?Math.max(0,b.remainingTime/.35):1;
+    ctx.save();ctx.globalAlpha=fade;ctx.shadowColor='#a4ff88';ctx.shadowBlur=12;ctx.fillStyle='#a4ff88';
+    ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#f4ffd9';
+    ctx.beginPath();ctx.arc(b.x,b.y,1.5,0,Math.PI*2);ctx.fill();ctx.restore();return;
+  }
   if(b.projectileType==='ufoWave'){
     const color=b.owner==='player'?'#c18fe8':'#b994e8';
     ctx.save();ctx.globalAlpha=.95;ctx.shadowColor=color;ctx.shadowBlur=17;
@@ -357,6 +373,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
     }
     const monsterVariant=e.kind==='kid'?(e.monsterVariant??0):0;
     drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant,e.rankId);
+    if(e.rankId==='alienTroop'&&e.spawnProtection>0)drawAlienSpawnShield(ctx,e,time);
     ctx.globalAlpha=1;
   }
   for(const e of s.enemies){
