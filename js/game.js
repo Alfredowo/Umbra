@@ -84,7 +84,7 @@ export const shouldCallReinforcement=(score,nextScore)=>score>=nextScore;
 export const activePoliceLimit=score=>Math.min(60,INITIAL_CITY_PATROL_COUNT+Math.floor(score/REINFORCEMENT_SCORE_STEP));
 export const shouldPursuePolice=(currentlyPursuing,distanceToPlayer)=>distanceToPlayer<=(currentlyPursuing?MAP.block*3:MAP.block*2);
 export function getCityPatrolQuota(score){
-  return score>=15000?3:score>=5000?2:score>=2500?1:0;
+  return score>=20000?3:score>=5000?2:score>=2500?1:0;
 }
 export function getCityPatrolTarget(score){
   const quota=getCityPatrolQuota(score);
@@ -108,7 +108,7 @@ function makeEnemy(player,world,score=0,viewport,rankOverride=null,spawnPoint=nu
 function releaseAlienTroops(s,ufo){
   for(let i=0;i<ALIEN_TROOP_COUNT;i++){
     const angle=Math.PI*2*i/ALIEN_TROOP_COUNT,x=clamp(ufo.x+Math.cos(angle)*38,20,WALK_BOUNDS.width-20),y=clamp(ufo.y+Math.sin(angle)*38,20,WALK_BOUNDS.height-20);
-    s.enemies.push({kind:'alien',rankId:'alienTroop',rankLabel:'Tropa alienígena',x,y,hp:3,maxHp:3,speed:70,points:500,weaponIndex:null,airborne:false,hide:0,
+    s.enemies.push({kind:'alien',rankId:'alienTroop',rankLabel:'Tropa alienígena',x,y,hp:6,maxHp:6,speed:70,points:500,weaponIndex:null,airborne:false,hide:0,
       fireRate:1.1,shotSpeed:PLAYER_WALK_SPEED,shotDamage:1,contactDamage:0,angle:Math.atan2(s.player.y-y,s.player.x-x),cool:ALIEN_TROOP_SPAWN_PROTECTION,spawnProtection:ALIEN_TROOP_SPAWN_PROTECTION,windup:0});
   }
 }
