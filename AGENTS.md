@@ -7,6 +7,13 @@
 - ROADMAP.md contiene propuestas pendientes; una propuesta no se considera implementada ni aprobada hasta que se acuerde.
 - Al cambiar una regla o valor del juego, actualiza el documento que la describe y conserva la coherencia entre diseño e implementación.
 
+## Pruebas
+
+- Cada cambio de código o comportamiento debe incluir pruebas automatizadas relevantes, nuevas o actualizadas, dentro del mismo cambio. Escribe primero las pruebas que expresen el comportamiento esperado.
+- Ejecuta las pruebas afectadas y la suite completa pertinente; corrige los fallos introducidos antes de dar el trabajo por terminado.
+- No cambies expectativas solo para silenciar una prueba: comprueba que reflejen el comportamiento acordado. Si el comportamiento actual es correcto, actualiza las pruebas para describirlo.
+- En cambios estrictamente documentales, explica por qué no requieren cambios en las pruebas.
+
 ## Mapa del proyecto
 
 - La arquitectura del prototipo está resumida en docs/architecture.md.
