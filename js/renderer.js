@@ -1,4 +1,5 @@
 import {MAP,WALK_BOUNDS} from './world.js';
+import {realityFlashChildLimit} from './game.js';
 
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 let loadedArt=0,artProgressListener=()=>{};
@@ -201,7 +202,13 @@ function drawDrop(ctx,d){
   ctx.restore();
 }
 
-function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null,angle=Math.PI/2,moving=true,monsterVariant=0,rankId=''){
+function drawKidSprite(ctx,x,y,time,moving,monsterVariant,showAsChild){
+  const frame=moving?Math.floor(time/125)%4:0;
+  if(showAsChild)return drawAtlas(ctx,ART.actors,4+frame,4,4,x,y,36,44);
+  const row=Math.abs(monsterVariant)%4;
+  return drawAtlas(ctx,ART.monsters,row*4+frame,4,4,x,y,43,47);
+}
+function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,rankLabel='',uniform='#384c5d',weaponIndex=null,angle=Math.PI/2,moving=true,monsterVariant=0,rankId='',childReveal=0){
   const vehicle=Boolean(vehicleType);
   ctx.save();ctx.translate(x,y);
   const shadowWidth=vehicleType==='exosuit'?52:vehicleType==='mech'?78:vehicleType==='helicopter'?76:vehicleType==='ufo'?76:vehicle?68:30;
@@ -228,8 +235,10 @@ function drawPerson(ctx,x,y,kind,faceX,faceY,time,vehicleType=null,hp=1,maxHp=1,
     const row=Math.abs(faceX)<.1?(faceY>=0?0:3):(faceX<0?1:2),frame=moving?Math.floor(time/110)%4:0;
     drawAtlas(ctx,ART.hero,row*4+frame,4,4,0,-2,48,48);
   }else if(kind==='kid'){
-    const row=Math.abs(monsterVariant)%4,frame=moving?Math.floor(time/125)%4:0;
-    drawAtlas(ctx,ART.monsters,row*4+frame,4,4,0,-2,43,47);
+    const alpha=ctx.globalAlpha,reveal=Math.max(0,Math.min(1,childReveal));
+    if(reveal<1){ctx.globalAlpha=alpha*(1-reveal);drawKidSprite(ctx,0,-2,time,moving,monsterVariant,false)}
+    if(reveal>0){ctx.globalAlpha=alpha*reveal;drawKidSprite(ctx,0,-2,time,moving,monsterVariant,true)}
+    ctx.globalAlpha=alpha;
   }else if(kind==='cop'&&rankId==='soldier'){
     const frame=moving?Math.floor(time/125)%4:0;
     drawAtlasFit(ctx,ART.soldierWalk,frame,4,1,0,-2,36,44);
@@ -327,6 +336,37 @@ function projectileVisible(b,view){
   }
   return worldPointVisible(b.x,b.y,view,32);
 }
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+const smoothstep=(start,end,value)=>{const t=clamp((value-start)/(end-start),0,1);return t*t*(3-2*t)};
+const pulse=(center,width,value)=>Math.exp(-(((value-center)/width)**2));
+export function realityFlashVisualState(progress){
+  const t=clamp(progress,0,1);
+  const monsterPerception=1-smoothstep(.2625,.35,t)+smoothstep(.625,.95,t);
+  const distortion=clamp(pulse(.3125,.05,t)+.55*pulse(.956,.0225,t),0,1);
+  return{childReveal:1-clamp(monsterPerception,0,1),distortion,monsterPerception:clamp(monsterPerception,0,1)};
+}
+let realityFlashSource=null;
+export function drawRealityFlashDistortion(ctx,width,height,time,distortion,monsterPerception){
+  const strength=clamp(distortion,0,1),perception=clamp(monsterPerception,0,1);
+  if(strength<.001&&perception<.001)return;
+  const image=ctx.getImageData(0,0,width,height),pixels=image.data;
+  if(!realityFlashSource||realityFlashSource.length!==pixels.length)realityFlashSource=new Uint8ClampedArray(pixels.length);
+  realityFlashSource.set(pixels);
+  const ca=Math.round(perception*.4+strength*2.2),amplitude=perception*1.1+strength*1.5;
+  const doubleExposure=strength*.12,exposure=1+.04*strength*Math.sin(time*25);
+  for(let y=0;y<height;y++){
+    const lineShift=Math.round(Math.sin(y*.12+time*1.5)*amplitude+Math.sin(y*.05+time*8)*strength*1.2);
+    for(let x=0;x<width;x++){
+      const sx=clamp(x+lineShift,0,width-1),redX=clamp(sx+ca,0,width-1),blueX=clamp(sx-ca,0,width-1),i=(y*width+x)*4;
+      const ghostX=clamp(sx+Math.max(1,Math.round(strength*2)),0,width-1),ghostY=Math.max(0,y-1),ghostI=(ghostY*width+ghostX)*4;
+      const red=realityFlashSource[(y*width+redX)*4],green=realityFlashSource[(y*width+sx)*4+1],blue=realityFlashSource[(y*width+blueX)*4+2];
+      pixels[i]=(red*(1-doubleExposure)+realityFlashSource[ghostI]*doubleExposure)*exposure*(1+.025*perception);
+      pixels[i+1]=(green*(1-doubleExposure)+realityFlashSource[ghostI+1]*doubleExposure)*exposure;
+      pixels[i+2]=(blue*(1-doubleExposure)+realityFlashSource[ghostI+2]*doubleExposure)*exposure*(1+.045*perception);
+    }
+  }
+  ctx.putImageData(image,0,0);
+}
 
 let previousPlayerPosition=null;
 function drawOffscreenIndicators(ctx,width,height,s,camera){
@@ -357,6 +397,20 @@ function drawOffscreenIndicators(ctx,width,height,s,camera){
 export function render(ctx,width,height,s,world,time,realTime=time){
   const p=s.player,camera=cameraPosition(p,width,height);ctx.clearRect(0,0,width,height);
   const view=worldViewBounds(camera,width,height);
+  const flashDuration=Math.max(.001,s.realityFlashDuration||s.realityFlashTimer||.001);
+  const flashProgress=s.realityFlashActive?clamp(1-s.realityFlashTimer/flashDuration,0,1):0;
+  const flashVisual=s.realityFlashActive?realityFlashVisualState(flashProgress):null;
+  if(!s.realityFlashActive)s.realityFlashKids=null;
+  else if(!s.realityFlashKids){
+    const visibleKids=s.enemies.filter(e=>e.kind==='kid'&&e.hide<=0&&worldPointVisible(e.x,e.y,view,90));
+    const shuffledKids=visibleKids.slice(),revealCount=realityFlashChildLimit(visibleKids.length);
+    for(let i=shuffledKids.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [shuffledKids[i],shuffledKids[j]]=[shuffledKids[j],shuffledKids[i]];
+    }
+    s.realityFlashKids=new Set(shuffledKids.slice(0,revealCount));
+  }
+  const realityFlashKids=s.realityFlashKids||new Set();
   s.camera=camera;
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
   drawCity(ctx,width,height,s,world,camera,time);
@@ -372,7 +426,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
       ctx.globalAlpha=.12+.48*progress;
     }
     const monsterVariant=e.kind==='kid'?(e.monsterVariant??0):0;
-    drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant,e.rankId);
+    drawPerson(ctx,e.x,e.y,e.kind,0,0,time,e.vehicleType,e.hp,e.maxHp,e.rankLabel,e.uniform,e.weaponIndex,e.angle??Math.PI/2,e.speed>0,monsterVariant,e.rankId,realityFlashKids.has(e)?flashVisual?.childReveal??0:0);
     if(e.rankId==='alienTroop'&&e.spawnProtection>0)drawAlienSpawnShield(ctx,e,time);
     ctx.globalAlpha=1;
   }
@@ -414,5 +468,8 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   }
   ctx.restore();
   ctx.restore();
-  drawOffscreenIndicators(ctx,width,height,s,camera);
+  if(s.realityFlashActive){
+    drawOffscreenIndicators(ctx,width,height,s,camera);
+    drawRealityFlashDistortion(ctx,width,height,realTime/1000,flashVisual.distortion,flashVisual.monsterPerception);
+  }else drawOffscreenIndicators(ctx,width,height,s,camera);
 }

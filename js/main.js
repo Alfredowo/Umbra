@@ -105,6 +105,7 @@ function updateHud(){
   ui.boost.hidden=!boostActive;
   ui.sugarGlow.hidden=!boostActive;
   ui.ultraGlow.hidden=!focusActive;
+  ui.ultraGlow.classList.toggle('reality-flash',Boolean(state.realityFlashActive));
   ui.boostFill.style.width=(Math.max(0,Math.min(1,state.boost/CANDY_BOOST_DURATION))*100)+'%';
   const total=47+Math.floor(state.elapsed),minute=total%60,hour=(23+Math.floor(total/60))%24;
   ui.clock.innerHTML=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+' <span>31 OCT</span>';
