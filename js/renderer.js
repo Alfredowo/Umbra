@@ -352,13 +352,13 @@ export function drawRealityFlashDistortion(ctx,width,height,time,distortion,mons
   const image=ctx.getImageData(0,0,width,height),pixels=image.data;
   if(!realityFlashSource||realityFlashSource.length!==pixels.length)realityFlashSource=new Uint8ClampedArray(pixels.length);
   realityFlashSource.set(pixels);
-  const ca=Math.round(perception*.4+strength*2.2),amplitude=perception*1.1+strength*1.5;
-  const doubleExposure=strength*.12,exposure=1+.04*strength*Math.sin(time*25);
+  const ca=Math.round(perception*.8+strength*5),amplitude=perception*1.1+strength*1.5;
+  const doubleExposure=strength*.28,exposure=1+.08*strength*Math.sin(time*25);
   for(let y=0;y<height;y++){
     const lineShift=Math.round(Math.sin(y*.12+time*1.5)*amplitude+Math.sin(y*.05+time*8)*strength*1.2);
     for(let x=0;x<width;x++){
       const sx=clamp(x+lineShift,0,width-1),redX=clamp(sx+ca,0,width-1),blueX=clamp(sx-ca,0,width-1),i=(y*width+x)*4;
-      const ghostX=clamp(sx+Math.max(1,Math.round(strength*2)),0,width-1),ghostY=Math.max(0,y-1),ghostI=(ghostY*width+ghostX)*4;
+      const ghostX=clamp(sx+Math.max(1,Math.round(strength*3.5)),0,width-1),ghostY=Math.max(0,y-1),ghostI=(ghostY*width+ghostX)*4;
       const red=realityFlashSource[(y*width+redX)*4],green=realityFlashSource[(y*width+sx)*4+1],blue=realityFlashSource[(y*width+blueX)*4+2];
       pixels[i]=(red*(1-doubleExposure)+realityFlashSource[ghostI]*doubleExposure)*exposure*(1+.025*perception);
       pixels[i+1]=(green*(1-doubleExposure)+realityFlashSource[ghostI+1]*doubleExposure)*exposure;
