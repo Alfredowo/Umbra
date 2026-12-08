@@ -112,10 +112,24 @@ test('Ultra Instinto allows at most one reality flash per 100 focus spent, and s
   }
 });
 
+test('does not start a reality flash without enough focus to finish its duration',()=>{
+  const state=newTestGame();
+  state.player.focus=.01;
+  state.realityFlashTrigger=.0001;
+
+  stepGame(state,{focus:true},.0001);
+
+  assert.equal(state.focusActive,true);
+  assert.equal(state.realityFlashTimer,0);
+  assert.equal(state.realityFlashActive,false);
+  assert.equal(state.events.includes('realityFlashGlitch'),false);
+});
+
 test('reality flash sound plays the loaded MP3 through the effects bus',()=>{
   const audio=new AudioSfx(),calls=[];
-  const source={playbackRate:{value:1},connect:destination=>calls.push(['connect',destination]),start:time=>calls.push(['start',time]),stop:()=>{}};
-  audio.ctx={currentTime:2,createBufferSource:()=>source};
+  const source={playbackRate:{value:1},connect:destination=>calls.push(['source-connect',destination]),start:time=>calls.push(['start',time]),stop:()=>{}};
+  const sampleGain={gain:{value:1},connect:destination=>calls.push(['gain-connect',destination])};
+  audio.ctx={currentTime:2,createBufferSource:()=>source,createGain:()=>sampleGain};
   audio.unlock=()=>{};
   audio.realityFlashBuffer={duration:.4};
   audio.effectsGain={name:'effects'};
@@ -124,7 +138,8 @@ test('reality flash sound plays the loaded MP3 through the effects bus',()=>{
 
   assert.equal(source.buffer,audio.realityFlashBuffer);
   assert.equal(source.playbackRate.value,.5);
-  assert.deepEqual(calls,[['connect',audio.effectsGain],['start',2]]);
+  assert.equal(sampleGain.gain.value,.3);
+  assert.deepEqual(calls,[['source-connect',sampleGain],['gain-connect',audio.effectsGain],['start',2]]);
 });
 
 test('reality flash MP3 is preloaded once and decoded for the active audio context',async()=>{

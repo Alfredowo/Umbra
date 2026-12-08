@@ -40,7 +40,7 @@ const ALIEN_TROOP_COUNT=3,ALIEN_TROOP_SPAWN_PROTECTION=1,ALIEN_PROJECTILE_LIFETI
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_MAX_BEAM_FILL_DURATION=.35,LASER_BEAM_SPEED=Math.max(WALK_BOUNDS.width,WALK_BOUNDS.height)/LASER_MAX_BEAM_FILL_DURATION,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
-const REALITY_FLASH_CHANCE=1,REALITY_FLASH_DURATION=.75;
+const REALITY_FLASH_CHANCE=.5,REALITY_FLASH_DURATION=.75;
 const MECH_LASER_LOCK_TIME=.2;
 const MECH_LASER_TRACK_SPEED=260;
 const FLAMETHROWER_FUEL_INTERVAL=.4;
@@ -702,7 +702,8 @@ export function stepGame(s,input,dt){
   }
   const realityFlashSpentBefore=s.realityFlashSpent,realityFocusSpent=focusActive?focusBefore-p.focus:0;
   const totalRealityFlashSpent=realityFlashSpentBefore+realityFocusSpent;
-  if(s.focusActive&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger){
+  const focusNeededForFullRealityFlash=REALITY_FLASH_DURATION*FOCUS_DRAIN_RATE;
+  if(s.focusActive&&p.focus>=focusNeededForFullRealityFlash&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger){
     s.realityFlashTimer=REALITY_FLASH_DURATION;s.realityFlashDuration=REALITY_FLASH_DURATION;s.events.push('realityFlashGlitch');
   }
   s.realityFlashSpent=totalRealityFlashSpent;

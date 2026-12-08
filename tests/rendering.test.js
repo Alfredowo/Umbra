@@ -6,7 +6,7 @@ globalThis.Image=class TestImage{
   set src(value){this.source=value}
 };
 
-const {realityFlashVisualState}=await import('../js/renderer.js');
+const {realityFlashVisualState,drawRealityFlashDistortion}=await import('../js/renderer.js');
 
 test('reality flash reveals selected children, holds reality, then returns to monsters',()=>{
   const opening=realityFlashVisualState(0);
@@ -23,4 +23,31 @@ test('reality flash reveals selected children, holds reality, then returns to mo
   assert.equal(returnRupture.childReveal,0);
   assert.ok(returnRupture.distortion>.2);
   assert.equal(returned.childReveal,0);
+});
+
+test('reality flash glitch visibly separates color channels at full rupture strength',()=>{
+  const width=20,height=1,image={data:new Uint8ClampedArray(width*4)};
+  for(let x=0;x<width;x++){
+    const i=x*4;image.data[i]=x*10;image.data[i+1]=x*10;image.data[i+2]=x*10;image.data[i+3]=255;
+  }
+  let output;
+  const ctx={getImageData:()=>image,putImageData:result=>{output=result.data}};
+
+  drawRealityFlashDistortion(ctx,width,height,0,1,0);
+
+  const pixel=10*4;
+  assert.ok(output[pixel]-output[pixel+2]>=60);
+});
+
+test('reality flash horizontal displacement keeps its previous low-amplitude motion',()=>{
+  const width=80,image={data:new Uint8ClampedArray(width*4)};
+  for(let x=0;x<width;x++){
+    const i=x*4;image.data[i]=x*2;image.data[i+1]=x*2;image.data[i+2]=x*2;image.data[i+3]=255;
+  }
+  let output;
+  const ctx={getImageData:()=>image,putImageData:result=>{output=result.data}};
+
+  drawRealityFlashDistortion(ctx,width,1,.5,1,0);
+
+  assert.equal(output[20*4+1],42);
 });
