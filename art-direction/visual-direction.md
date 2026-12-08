@@ -37,12 +37,13 @@ Dar a Umbral una identidad nocturna y melancólica con pixel art cuidado, color 
 | Láser del jugador | Turquesa claro | #72d7c4 / #ffffff |
 | Onda del OVNI | Centro blanco y borde violeta | #ffffff / #b994e8 |
 | Onda del jugador | Centro blanco y borde violeta cálido | #ffffff / #c18fe8 |
+| Proyectiles de tropas alienígenas | Verde pálido luminoso, acento localizado | #a4ff88 / #f4ffd9 |
 
-Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni dejar estelas. Evitar una paleta cyberpunk dominante; el cian queda reservado al láser y como acento muy pequeño.
+Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni dejar estelas. Solo los proyectiles de las tropas alienígenas usan un brillo verde pálido localizado para distinguirlos de las balas comunes. Durante el segundo de protección inicial, cada tropa queda dentro de un escudo circular verde pálido, con relleno translúcido; pulsa y se desvanece al terminar. El cuerpo de la tropa no brilla. Evitar una paleta cyberpunk dominante; el cian queda reservado al láser y como acento muy pequeño.
 
 ## Jerarquía de efectos
 
-1. **Balas comunes:** formas sólidas, bordes definidos, sin bloom ni estela.
+1. **Balas comunes:** formas sólidas, bordes definidos, sin bloom ni estela. Los proyectiles de las tropas alienígenas son la excepción: puntos verdes pequeños con halo corto.
 2. **Destello de disparo:** breve, pequeño y de borde duro; sin halo persistente.
 3. **Láser:** rayo brillante con núcleo blanco y resplandor concentrado; el robot usa cian, el jugador turquesa, y la carga del robot se indica con una línea punteada.
 4. **Ondas expansivas:** la del OVNI y la del jugador comparten grosor, núcleo blanco y nivel de resplandor; cambia ligeramente el tono violeta del borde.

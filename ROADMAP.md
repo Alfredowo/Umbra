@@ -12,7 +12,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 2. **Aprendizaje de controles:** introducir indicaciones breves y contextuales a medida que aparecen mecánicas, sin detener el ritmo.
 3. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
 4. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
-5. **Ataque alienígena:** al destruir un OVNI, hacer que libere tropas que persigan al jugador. Sus proyectiles pueden brillar y deben desaparecer tras un tiempo definido. Mantenerlos visualmente distintos de las balas comunes, que la dirección visual actual define como mates.
 6. **Destellos de realidad:** explorar interrupciones visuales breves en las que los niños se distingan como tales. Probarlas como recurso narrativo y comprobar que no dificulten la lectura ni el control.
 
 ## Criterio para cerrar un pendiente
