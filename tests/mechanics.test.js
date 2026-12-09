@@ -29,8 +29,8 @@ test('the documented weapon table keeps its costs, damage, range and cadence', (
     { name: 'Bazuca', cost: undefined, damage: 9, range: 520, rate: 1.05 },
     { name: 'Granadas', cost: undefined, damage: 8, range: 300, rate: .75 },
     { name: 'Ametralladora', cost: undefined, damage: 2, range: 420, rate: .105 },
-    { name: 'Rayo láser', cost: undefined, damage: 3, range: 900, rate: .3 },
-    { name: 'Lanzallamas', cost: undefined, damage: 1, range: 155, rate: .1 }
+    { name: 'Rayo láser', cost: undefined, damage: 2, range: 900, rate: .3 },
+    { name: 'Lanzallamas', cost: undefined, damage: 1, range: 155, rate: .2 }
   ]);
   assert.equal(WEAPONS[3].pellets, 5);
   assert.equal(WEAPONS[3].spread, .56);
@@ -331,7 +331,7 @@ test('enemy ammo drops choose only ammunition for weapons already owned', () => 
   assert.equal(p.owned[3], false);
 });
 
-test('enemy ammo drops give 50 flamethrower fuel', () => {
+test('enemy ammo drops give 40 flamethrower fuel', () => {
   const state = newTestGame(), p = state.player;
   p.x = 1500; p.y = 1500; p.owned = Array(WEAPONS.length).fill(false); p.owned[0] = true; p.owned[8] = true;
   p.ammo = Array(WEAPONS.length).fill(0); state.alerted = true;
@@ -341,7 +341,7 @@ test('enemy ammo drops give 50 flamethrower fuel', () => {
     cool: 100, fireRate: 1.45, shotSpeed: 255, shotDamage: 1, contactDamage: 1, windup: 0, angle: 0
   });
 
-  assert.equal(p.ammo[8], 50);
+  assert.equal(p.ammo[8], 40);
 });
 
 test('shotgun fires five pellets for one ammunition unit', () => {
@@ -353,32 +353,32 @@ test('shotgun fires five pellets for one ammunition unit', () => {
   assert.ok(state.shots.every(shot => shot.damage === 1));
 });
 
-test('the player laser deals three damage no more than once every 0.3 seconds per enemy', () => {
+test('the player laser deals two damage no more than once every 0.3 seconds per enemy', () => {
   const state = newTestGame(), p = state.player, target = {
     kind: 'cop', rankId: 'officer', x: p.x + 100, y: p.y, hp: 20, maxHp: 20, speed: 0, points: 0,
     weaponIndex: null, vehicleType: null, airborne: false, cool: 100, fireRate: 1, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
   };
-  p.weapon = 7; p.owned[7] = true; p.ammo[7] = 10;
+  p.weapon = 7; p.owned[7] = true; p.ammo[7] = 15;
   state.enemies.push(target);
 
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .04);
-  assert.equal(target.hp, 17);
+  assert.equal(target.hp, 18);
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .29);
-  assert.equal(target.hp, 17);
+  assert.equal(target.hp, 18);
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .021);
-  assert.equal(target.hp, 14);
+  assert.equal(target.hp, 16);
 });
 
 test('the player laser spends one charge every 0.3 seconds after activation', () => {
   const state = newTestGame(), p = state.player;
-  p.owned[7] = true; p.weapon = 7; p.ammo[7] = 10;
+  p.owned[7] = true; p.weapon = 7; p.ammo[7] = 15;
 
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .01);
-  assert.equal(p.ammo[7], 9);
+  assert.equal(p.ammo[7], 14);
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .28);
-  assert.equal(p.ammo[7], 9);
+  assert.equal(p.ammo[7], 14);
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .011);
-  assert.equal(p.ammo[7], 8);
+  assert.equal(p.ammo[7], 13);
 });
 
 test('the player wave deals three damage to every enemy it reaches', () => {
@@ -496,18 +496,18 @@ test('Subidón regenerates energy at the increased rate', () => {
   assert.equal(state.player.energy, 54);
 });
 
-test('the player flamethrower spends fuel every 0.1 seconds', () => {
+test('the player flamethrower spends fuel every 0.2 seconds', () => {
   const state = newTestGame(), p = state.player;
   p.owned[8] = true; p.weapon = 8; p.ammo[8] = 10;
 
   stepGame(state, { attack: true, aimX: 1 }, .01);
   assert.equal(state.playerFlame.growthDuration, .12);
-  stepGame(state, { attack: true, aimX: 1 }, .1);
+  stepGame(state, { attack: true, aimX: 1 }, .2);
 
   assert.equal(p.ammo[8], 8);
 });
 
-test('the player flamethrower deals one damage to a target every 0.1 seconds', () => {
+test('the player flamethrower deals one damage to a target every 0.2 seconds', () => {
   const state = newTestGame(), p = state.player, target = {
     kind: 'cop', rankId: 'officer', x: p.x + 100, y: p.y, hp: 20, maxHp: 20, speed: 0, points: 0,
     weaponIndex: null, vehicleType: null, airborne: false, cool: 100, fireRate: 1, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
@@ -516,15 +516,15 @@ test('the player flamethrower deals one damage to a target every 0.1 seconds', (
   state.enemies.push(target);
 
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .01);
-  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .1);
+  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .2);
   assert.equal(target.hp, 19);
-  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .09);
+  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .19);
   assert.equal(target.hp, 19);
   stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .011);
   assert.equal(target.hp, 18);
 });
 
-test('an exosuit drops a flamethrower with 50 fuel', () => {
+test('an exosuit drops a flamethrower with 40 fuel', () => {
   const state = newTestGame(), p = state.player;
   p.x = 1500; p.y = 1500; p.owned[8] = false; p.ammo[8] = 0;
   state.alerted = true;
@@ -535,10 +535,10 @@ test('an exosuit drops a flamethrower with 50 fuel', () => {
   });
 
   assert.equal(p.owned[8], true);
-  assert.equal(p.ammo[8], 50);
+  assert.equal(p.ammo[8], 40);
 });
 
-test('a flamethrower pickup without an explicit amount grants 50 fuel', () => {
+test('a flamethrower pickup without an explicit amount grants 40 fuel', () => {
   const state = newTestGame(), p = state.player;
   p.owned = Array(WEAPONS.length).fill(false); p.owned[0] = true; p.ammo = Array(WEAPONS.length).fill(0);
   state.drops.push({ type: 'flamethrower', x: p.x, y: p.y, life: 30, bob: 0 });
@@ -546,10 +546,10 @@ test('a flamethrower pickup without an explicit amount grants 50 fuel', () => {
   stepGame(state, {}, .01);
 
   assert.equal(p.owned[8], true);
-  assert.equal(p.ammo[8], 50);
+  assert.equal(p.ammo[8], 40);
 });
 
-test('a robot pickup grants ten laser charges', () => {
+test('a robot pickup grants fifteen laser charges', () => {
   const state = newTestGame(), p = state.player;
   p.x = 1500; p.y = 1500; p.ammo[7] = 0; p.owned[7] = false;
   state.alerted = true;
@@ -559,7 +559,18 @@ test('a robot pickup grants ten laser charges', () => {
     cool: 100, fireRate: 1, shotSpeed: 780, shotDamage: 2, contactDamage: 2, windup: 0, angle: 0
   });
   assert.equal(p.owned[7], true);
-  assert.equal(p.ammo[7], 10);
+  assert.equal(p.ammo[7], 15);
+});
+
+test('a laser pickup without an explicit amount grants fifteen charges', () => {
+  const state = newTestGame(), p = state.player;
+  p.owned[7] = false; p.ammo[7] = 0;
+  state.drops.push({ type: 'laser', x: p.x, y: p.y, life: 30, bob: 0 });
+
+  stepGame(state, {}, .01);
+
+  assert.equal(p.owned[7], true);
+  assert.equal(p.ammo[7], 15);
 });
 
 test('police and soldiers receive only their corresponding weapon from ammo fallback', () => {
