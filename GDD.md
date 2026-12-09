@@ -22,7 +22,7 @@ La jugabilidad trata a esos personajes como niños: salen de casas, llevan disfr
 ### Prototipo actual
 
 - Juego local de un jugador, ejecutado en navegador con Canvas y módulos JavaScript separados.
-- Ciudad top-down con cámara que sigue al protagonista, edificios, calles, casas y árboles. El mapa actual no genera autos.
+- Ciudad top-down con cámara que sigue al protagonista, calles y tejados cenitales. El mapa actual no genera árboles ni autos.
 - Movimiento en ocho direcciones, apuntado con el mouse, combate, dash, armas, puntaje, enemigos, drops, recursos, música y efectos de sonido.
 - Interfaz de juego integrada a la pantalla; no es una página informativa ni usa un botón de pantalla completa.
 

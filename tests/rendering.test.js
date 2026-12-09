@@ -6,7 +6,7 @@ globalThis.Image=class TestImage{
   set src(value){this.source=value}
 };
 
-const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,sidewalkBands,sidewalkCornerTiles}=await import('../js/renderer.js');
+const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles}=await import('../js/renderer.js');
 const {MAP}=await import('../js/world.js');
 
 test('sidewalk sprite bands sit outside the asphalt on both edges of each street',()=>{
@@ -79,9 +79,15 @@ test('street lamp light is a translucent golden radial glow that fades at its ed
   assert.equal(stops.at(-1).color.endsWith(', 0)'),true);
 });
 
-test('street lamps and their light pools use the enlarged neighborhood scale',()=>{
-  assert.deepEqual(LAMP_POST_SIZE,{width:68,height:92});
+test('street lamps keep their original bounds while the light pool remains large',()=>{
+  assert.deepEqual(LAMP_POST_SIZE,{width:40,height:52});
   assert.equal(LAMP_LIGHT_RADIUS,82);
+});
+
+test('lamp posts render over actors above their base and behind actors below it',()=>{
+  assert.equal(lampIsInFrontOfActor(100,90),true);
+  assert.equal(lampIsInFrontOfActor(100,110),false);
+  assert.equal(lampIsInFrontOfActor(100,100),false);
 });
 
 test('reality flash reveals selected children, holds reality, then returns to monsters',()=>{

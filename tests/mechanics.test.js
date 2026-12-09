@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {AudioSfx} from '../js/audio.js';
 import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, realityFlashChildLimit} from '../js/game.js';
-import {MAP, WALK_BOUNDS, createWorld} from '../js/world.js';
+import {MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, createWorld} from '../js/world.js';
 
 function newTestGame(){
   const state=createGame(createWorld());
@@ -394,4 +394,33 @@ test('movement respects map boundaries and normalizes diagonal speed',()=>{
   stepGame(state,{dx:1,dy:1},.1);
   assert.ok(p.x<=WALK_BOUNDS.width-9);
   assert.ok(p.y<=WALK_BOUNDS.height-13);
+});
+
+test('player world collision is measured at the feet against buildings',()=>{
+  const state=newTestGame(),player=state.player,building=state.world.buildings[0];
+  state.enemies.length=0;
+  player.x=building.x+building.w/2;
+  player.y=building.collisionBounds.top-30;
+
+  for(let step=0;step<20;step++)stepGame(state,{dx:0,dy:1},.01);
+
+  assert.ok(player.y>building.collisionBounds.top-20);
+  assert.ok(player.y<building.collisionBounds.top-16);
+});
+
+test('player can move up beside either edge of a lamp base',()=>{
+  const state=newTestGame(),player=state.player,lamp=state.world.lamps[0];
+  state.enemies.length=0;
+  player.x=lamp.x+12;
+  player.y=lamp.baseY-PLAYER_FOOT_OFFSET_Y;
+  let previousY=player.y;
+
+  stepGame(state,{dx:0,dy:-1},.01);
+  assert.ok(player.y<previousY);
+
+  player.x=lamp.x-12;
+  player.y=lamp.baseY-PLAYER_FOOT_OFFSET_Y;
+  previousY=player.y;
+  stepGame(state,{dx:0,dy:-1},.01);
+  assert.ok(player.y<previousY);
 });

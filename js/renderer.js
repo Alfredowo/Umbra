@@ -1,4 +1,4 @@
-import {MAP,WALK_BOUNDS} from './world.js';
+import {MAP,WALK_BOUNDS,LAMP_BASE_OFFSET,PLAYER_FOOT_OFFSET_Y} from './world.js';
 import {realityFlashChildLimit} from './game.js';
 
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
@@ -24,8 +24,7 @@ const ART={
   helicopterBody:loadArt('../assets/sprites/helicopter-body-sheet.png'),
   soldierWalk:loadArt('../assets/sprites/soldier-walk-sheet.png'),
   exosuitWalk:loadArt('../assets/sprites/exosuit-walk-sheet.png'),
-  houses:loadArt('../assets/sprites/optimized/autumn-house-atlas.png'),
-  trees:loadArt('../assets/sprites/optimized/autumn-garden-tree-atlas.png'),
+  rooftops:loadArt('../assets/sprites/rooftop-atlas.png'),
   vehicles:loadArt('../assets/sprites/optimized/vehicles-atlas.webp'),
   fire:loadArt('../assets/sprites/optimized/flamethrower-fire-atlas.webp'),
   props:loadArt('../assets/sprites/optimized/city-props-atlas.webp'),
@@ -94,6 +93,7 @@ function drawHelicopterRotor(ctx,x,y,rotation,time,scale=1){
 const COMBAT_CROPS=[[131,162,190,192],[127,162,185,192],[124,128,181,224],[125,120,174,229],[109,156,228,178],[101,156,217,178],[53,123,232,206],[52,123,216,205],[109,80,224,209],[37,108,287,181],[61,135,246,155],[42,40,256,252],[126,79,224,205],[52,103,256,189],[142,132,164,154],[55,56,236,215]];
 const AUTUMN_LEAF_COLORS=['#9a4d39','#ad6540','#87423a','#a15d36','#b27b43'];
 const AUTUMN_LEAF_DENSITY=.22;
+const autumnLeafClusters=new Map();
 const LAMP_LIGHT_STOPS=[
   [0,'rgba(226, 132, 55, 0.32)'],
   [.16,'rgba(220, 123, 50, 0.16)'],
@@ -101,27 +101,26 @@ const LAMP_LIGHT_STOPS=[
   [.72,'rgba(187, 96, 41, 0.015)'],
   [1,'rgba(164, 82, 34, 0)']
 ];
-export const LAMP_POST_SIZE=Object.freeze({width:68,height:92});
+export const LAMP_POST_SIZE=Object.freeze({width:40,height:52});
 export const LAMP_LIGHT_RADIUS=82;
-function visualHash(column,row,salt=0){
-  let value=Math.imul(column|0,0x45d9f3b)^Math.imul(row|0,0x119de1f3)^Math.imul(salt|0,0x3449);
-  value=Math.imul(value^(value>>>16),0x45d9f3b);
-  return(value^(value>>>16))>>>0;
-}
 export function autumnLeafClusterAt(column,row){
-  if(visualHash(column,row)/4294967296>AUTUMN_LEAF_DENSITY)return null;
-  const leaves=2+visualHash(column,row,1)%3;
-  return{
-    x:visualHash(column,row,2)/4294967296*112,
-    y:visualHash(column,row,3)/4294967296*112,
-    leaves:Array.from({length:leaves},(_,index)=>({
-      x:visualHash(column,row,4+index*3)/4294967296*22-11,
-      y:visualHash(column,row,5+index*3)/4294967296*16-8,
-      rotation:visualHash(column,row,6+index*3)/4294967296*Math.PI*2,
-      scale:.62+visualHash(column,row,7+index*3)/4294967296*.64,
-      color:AUTUMN_LEAF_COLORS[visualHash(column,row,8+index*3)%AUTUMN_LEAF_COLORS.length]
+  const key=`${column}:${row}`;
+  if(autumnLeafClusters.has(key))return autumnLeafClusters.get(key);
+  if(Math.random()>=AUTUMN_LEAF_DENSITY){autumnLeafClusters.set(key,null);return null}
+  const randomBetween=(minimum,maximum)=>minimum+Math.random()*(maximum-minimum),leaves=2+Math.floor(Math.random()*3);
+  const cluster={
+    x:randomBetween(0,112),
+    y:randomBetween(0,112),
+    leaves:Array.from({length:leaves},()=>({
+      x:randomBetween(-11,11),
+      y:randomBetween(-8,8),
+      rotation:randomBetween(0,Math.PI*2),
+      scale:randomBetween(.62,1.26),
+      color:AUTUMN_LEAF_COLORS[Math.floor(Math.random()*AUTUMN_LEAF_COLORS.length)]
     }))
   };
+  autumnLeafClusters.set(key,cluster);
+  return cluster;
 }
 export function drawLampLight(ctx,x,y,radius=LAMP_LIGHT_RADIUS){
   const gradient=ctx.createRadialGradient(x,y,0,x,y,radius);
@@ -274,7 +273,17 @@ function drawGardenGrass(ctx,image,garden){
   }
   ctx.restore();
 }
-function drawCity(ctx,w,h,s,world,camera,time){
+export function lampIsInFrontOfActor(lampBaseY,actorY){return actorY<lampBaseY}
+function drawLampPost(ctx,lamp){
+  drawAtlasFit(ctx,ART.props,1,2,2,lamp.x,lamp.y,LAMP_POST_SIZE.width,LAMP_POST_SIZE.height);
+}
+function drawForegroundLampPosts(ctx,world,camera,view,actorY){
+  for(const lamp of world.lamps){
+    if(!lampIsInFrontOfActor(lamp.baseY,actorY)||!worldPointVisible(lamp.x,lamp.y,view,LAMP_POST_SIZE.height))continue;
+    drawLampPost(ctx,lamp);
+  }
+}
+function drawCity(ctx,w,h,s,world,camera,time,playerY){
   ctx.save();ctx.translate(Math.round(w/2-camera.x),Math.round(h/2-camera.y));
   const left=camera.x-w/2-200,right=camera.x+w/2+200,top=camera.y-h/2-200,bottom=camera.y+h/2+200;
   const step=MAP.block;
@@ -307,32 +316,29 @@ function drawCity(ctx,w,h,s,world,camera,time){
     drawLampLight(ctx,lamp.x,lamp.y);
   }
   const cityObjects=[];
-  for(const t of world.trees){
-    if(t.x<left-60||t.x>right+60||t.y<top-60||t.y>bottom+60)continue;
-    cityObjects.push({kind:'tree',depth:t.y-3+t.r*2.3/2,object:t});
-  }
   for(const b of world.buildings){
     if(b.x<left-180||b.x>right+100||b.y<top-150||b.y>bottom+100)continue;
     cityObjects.push({kind:'building',depth:b.y+b.h,object:b});
   }
   for(const lamp of world.lamps){
     if(lamp.x<left-LAMP_POST_SIZE.width/2||lamp.x>right+LAMP_POST_SIZE.width/2||lamp.y<top-LAMP_POST_SIZE.height/2||lamp.y>bottom+LAMP_POST_SIZE.height/2)continue;
-    cityObjects.push({kind:'lamp',depth:lamp.y+LAMP_POST_SIZE.height/2,object:lamp});
+    cityObjects.push({kind:'lamp',depth:lamp.baseY,object:lamp});
   }
-  const depthOrder={tree:0,building:1,lamp:2};
+  const depthOrder={building:0,lamp:1};
   cityObjects.sort((a,b)=>a.depth-b.depth||depthOrder[a.kind]-depthOrder[b.kind]);
   for(const cityObject of cityObjects){
     const object=cityObject.object;
-    if(cityObject.kind==='tree'){
-      ctx.save();ctx.filter='brightness(.9) saturate(.9)';
-      drawAtlasFit(ctx,ART.trees,object.treeIndex??0,2,2,object.x,object.y-3,object.r*2.35,object.r*2.3);
-      ctx.restore();
-    }else if(cityObject.kind==='building'){
+    if(cityObject.kind==='building'){
       const facade=object.facadeIndex??(object.kind==='shop'?3:((object.id??0)%3));
-      drawAtlasFit(ctx,ART.houses,facade,2,2,object.x+object.w/2,object.y+object.h/2,object.w,object.h);
-    }else{
-      drawAtlas(ctx,ART.props,1,2,2,object.x,object.y,LAMP_POST_SIZE.width,LAMP_POST_SIZE.height);
+      drawAtlasFit(ctx,ART.rooftops,facade,2,2,object.x+object.w/2,object.y+object.h/2,object.w,object.h);
+    }else if(!lampIsInFrontOfActor(object.baseY,playerY)){
+      drawLampPost(ctx,object);
     }
+  }
+  for(const decoration of world.decorations||[]){
+    if(decoration.x<left-40||decoration.x>right+40||decoration.y<top-40||decoration.y>bottom+40)continue;
+    const index=decoration.kind==='pumpkin'?2:3;
+    drawAtlasFit(ctx,ART.props,index,2,2,decoration.x,decoration.y,decoration.w,decoration.h);
   }
   ctx.restore();
   drawExteriorStreet(ctx);
@@ -580,7 +586,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   const realityFlashKids=s.realityFlashKids||new Set();
   s.camera=camera;
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
-  drawCity(ctx,width,height,s,world,camera,time);
+  drawCity(ctx,width,height,s,world,camera,time,p.y+PLAYER_FOOT_OFFSET_Y);
   const playerMoving=Boolean(p.dash>0||previousPlayerPosition&&Math.hypot(p.x-previousPlayerPosition.x,p.y-previousPlayerPosition.y)>.35);
   previousPlayerPosition={x:p.x,y:p.y};
   const moveX=p.lastMoveX??0,moveY=p.lastMoveY??-1,moveAngle=Math.atan2(moveY,moveX);
@@ -625,6 +631,7 @@ export function render(ctx,width,height,s,world,time,realTime=time){
     drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving,0,'',p.invuln>0||p.hitFlash>0);
     if(p.dash>0){const dashX=p.dashX??moveX,dashY=p.dashY??moveY,dashAngle=Math.atan2(dashY,dashX);ctx.globalAlpha=.24;drawPerson(ctx,p.x-dashX*23,p.y-dashY*23,'player',dashX,dashY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,dashAngle,playerMoving);ctx.globalAlpha=1}
   }
+  drawForegroundLampPosts(ctx,world,camera,view,p.y+PLAYER_FOOT_OFFSET_Y);
   if(p.attackAnim>0){
     const aimAngle=Math.atan2(p.fy,p.fx),progress=Math.max(0,Math.min(1,1-p.attackAnim/Math.max(.01,p.attackDuration||.16)));
     if(p.attackWeapon===1){

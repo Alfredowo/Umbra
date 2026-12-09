@@ -1,4 +1,4 @@
-import {MAP,WALK_BOUNDS,blocked,segmentIntersectsBuilding,buildingExit,randomBuildingExit,randomOffscreenPoint} from './world.js';
+import {MAP,WALK_BOUNDS,PLAYER_FOOT_OFFSET_Y,blocked,segmentIntersectsBuilding,buildingExit,randomBuildingExit,randomOffscreenPoint} from './world.js';
 
 const WEAPONS=[
   {name:'Puños',kind:'melee',cost:8,range:43,damage:1,rate:.34},
@@ -50,7 +50,7 @@ const CITY_PATROL_COLUMNS=Math.ceil(MAP.width/MAP.block),CITY_PATROL_ROWS=Math.c
 export const INITIAL_CITY_PATROL_COUNT=6,REINFORCEMENT_SCORE_STEP=500;
 const BUILDING_BLOCKING_BULLET_RANKS=new Set(['officer','soldier','patrol','van']);
 const BUILDING_BLOCKING_PLAYER_WEAPONS=new Set([2,3,6]);
-const PLAYER_COLLISION_RADIUS=13,PLAYER_WORLD_COLLISION_RADIUS=9,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
+const PLAYER_COLLISION_RADIUS=13,PLAYER_FOOT_COLLISION_RADIUS=5,PLAYER_EDGE_RADIUS_X=9,PLAYER_EDGE_RADIUS_Y=13;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function rotateToward(current,target,maxDelta){
@@ -586,9 +586,9 @@ function movePlayer(s,dx,dy,dt){
   const extendsPastRightEdge=nx>MAP.width-PLAYER_EDGE_RADIUS_X;
   const extendsPastBottomEdge=ny>MAP.height-PLAYER_EDGE_RADIUS_Y;
   if(!(extendsPastRightEdge&&p.y>MAP.height-PLAYER_EDGE_RADIUS_Y)&&
-    !blocked(nx,p.y,PLAYER_WORLD_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.x=nx;
+    !blocked(nx,p.y+PLAYER_FOOT_OFFSET_Y,PLAYER_FOOT_COLLISION_RADIUS,s.world,0,0,WALK_BOUNDS.width,WALK_BOUNDS.height))p.x=nx;
   if(!(p.x>MAP.width-PLAYER_EDGE_RADIUS_X&&extendsPastBottomEdge)&&
-    !blocked(p.x,ny,PLAYER_WORLD_COLLISION_RADIUS,s.world,PLAYER_EDGE_RADIUS_X,PLAYER_EDGE_RADIUS_Y,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
+    !blocked(p.x,ny+PLAYER_FOOT_OFFSET_Y,PLAYER_FOOT_COLLISION_RADIUS,s.world,0,0,WALK_BOUNDS.width,WALK_BOUNDS.height))p.y=ny;
 }
 const ACTOR_SPATIAL_CELL_SIZE=160,MAX_ACTOR_COLLISION_DISTANCE=actorRadius({vehicleType:'mech'})*2;
 const actorCellKey=(x,y)=>`${Math.floor(x/ACTOR_SPATIAL_CELL_SIZE)}:${Math.floor(y/ACTOR_SPATIAL_CELL_SIZE)}`;
