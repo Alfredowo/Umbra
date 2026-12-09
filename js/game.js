@@ -980,8 +980,13 @@ export function stepGame(s,input,dt){
   for(let i=s.drops.length-1;i>=0;i--){
     const d=s.drops[i];d.life-=worldDt;d.bob+=worldDt*3;
     if(d.life<=0){s.drops.splice(i,1);continue}
-    if(distance(d,p)<27){
-      if(d.type==='vest'&&p.armor>=VEST_DURABILITY)continue;
+    const inPickupRange=distance(d,p)<27;
+    if(d.type==='vest'&&!inPickupRange)d.fullArmorFeedbackSent=false;
+    if(inPickupRange){
+      if(d.type==='vest'&&p.armor>=VEST_DURABILITY){
+        if(!d.fullArmorFeedbackSent){s.events.push('armorFull');d.fullArmorFeedbackSent=true}
+        continue;
+      }
       if(d.type==='candy'){p.candy++;s.events.push('candyPickup');tell(s,'DULCE GUARDADO')}
       else if(d.type==='waveCharge'){p.ufoWaves++;s.events.push('ufoWavePickup');tell(s,'ONDA OVNI GUARDADA · R PARA USAR')}
       else if(d.type==='focusCandy'){
@@ -1007,7 +1012,7 @@ export function startGame(s,{testMode=false}={}){
   const w=s.world;
   s.active=true;s.paused=false;s.over=false;s.testMode=Boolean(testMode);s.elapsed=0;s.worldTime=0;s.focusActive=false;s.focusRequiresRelease=false;s.realityFlashSpent=0;s.realityFlashTrigger=null;s.realityFlashTimer=0;s.realityFlashDuration=0;s.realityFlashActive=false;s.realityFlashKids=null;s.autoAimActive=false;s.autoAimTarget=null;s.actorSpatialIndex=null;s.kills=0;s.alerted=false;s.nextReinforcementScore=REINFORCEMENT_SCORE_STEP;s.policeSpawned=0;s.helicoptersSpawned=0;s.mechsSpawned=0;s.ufosSpawned=0;s.spectersSpawned=0;s.ufoRespawnTimer=0;s.patrolSpawnTimer=0;
   s.enemies.length=0;s.drops.length=0;s.shots.length=0;s.flames.length=0;s.playerLaserBeam=null;s.playerFlame=null;s.laserTriggerHeld=false;s.flameTriggerHeld=false;s.particles.length=0;s.boost=0;s.camera=null;
-  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
+  s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:testMode?VEST_DURABILITY:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],
     ammo:testMode?WEAPONS.map((_,index)=>index<2?0:99):Array(WEAPONS.length).fill(0),
     fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0,hitFlash:0};

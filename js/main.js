@@ -1,6 +1,6 @@
 import {createWorld,MAP,WALK_BOUNDS} from './world.js';
 import {createGame,stepGame,startGame,spawnTestEnemies,TEST_ENEMIES,WEAPONS,CANDY_BOOST_DURATION,FOCUS_METER_MAX} from './game.js';
-import {render,WORLD_ZOOM,cameraPosition,artReady,onArtProgress} from './renderer.js';
+import {render,WORLD_ZOOM,cameraPosition,artReady,onArtProgress,ART} from './renderer.js';
 import {AudioSfx} from './audio.js';
 
 const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d');
@@ -15,14 +15,14 @@ const ui={
   start:document.querySelector('#start'),restart:document.querySelector('#restart'),openTest:document.querySelector('#open-test'),testEnemy:document.querySelector('#test-enemy'),testCount:document.querySelector('#test-count'),spawnTest:document.querySelector('#spawn-test'),resetTest:document.querySelector('#reset-test'),exitTest:document.querySelector('#exit-test'),testMessage:document.querySelector('#test-message'),loading:document.querySelector('#assets-loading'),loadingText:document.querySelector('#asset-status'),loadingCount:document.querySelector('#asset-count'),loadingProgress:document.querySelector('#asset-progress'),reloadAssets:document.querySelector('#asset-retry'),openSettings:document.querySelector('#open-settings'),pauseSettings:document.querySelector('#pause-settings'),closeSettings:document.querySelector('#close-settings'),settingsScreen:document.querySelector('#settings-screen'),endCopy:document.querySelector('#end-copy'),finalScore:document.querySelector('#final-score'),boost:document.querySelector('#boost-indicator'),boostFill:document.querySelector('#boost-fill'),sugarGlow:document.querySelector('#sugar-glow'),ultraGlow:document.querySelector('#ultra-glow'),
   musicVolume:document.querySelector('#music-volume'),effectsVolume:document.querySelector('#effects-volume'),masterVolume:document.querySelector('#master-volume'),
   musicVolumeValue:document.querySelector('#music-volume-value'),effectsVolumeValue:document.querySelector('#effects-volume-value'),masterVolumeValue:document.querySelector('#master-volume-value'),
-  hearts:document.querySelector('#hearts'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
+  hearts:document.querySelector('#hearts'),armorIcons:document.querySelector('#armor-icons'),energy:document.querySelector('#energy-value'),fill:document.querySelector('#energy-fill'),
   focusMeter:document.querySelector('#focus-meter'),focusValue:document.querySelector('#focus-value'),focusFill:document.querySelector('#focus-fill'),focusTrack:document.querySelector('#focus-track'),focusMode:document.querySelector('#focus-mode'),
-  weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),ufoWaves:document.querySelector('#ufo-wave-count'),heals:document.querySelector('#heal-count'),armor:document.querySelector('#armor-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
+  weapon:document.querySelector('#weapon'),weaponList:document.querySelector('#weapon-list'),candy:document.querySelector('#candy-count'),ufoWaves:document.querySelector('#ufo-wave-count'),heals:document.querySelector('#heal-count'),score:document.querySelector('#score-value'),clock:document.querySelector('#clock')
 };
 for(const enemy of TEST_ENEMIES){
   const option=document.createElement('option');option.value=enemy.id;option.textContent=enemy.label;ui.testEnemy.append(option);
 }
-let width=innerWidth,height=innerHeight,dpr=1,last=0,weaponListSignature='';
+let width=innerWidth,height=innerHeight,dpr=1,last=0,weaponListSignature='',vitalsSignature='';
 let resourcesLoaded=false,resourcesFailed=false;
 function openSettings(){ui.settingsScreen.hidden=false}
 function closeSettings(){ui.settingsScreen.hidden=true}
@@ -31,6 +31,20 @@ function updateAssetProgress(loaded,total){
   const percent=total?loaded/total*100:0;
   ui.loadingProgress.style.width=percent+'%';ui.loadingCount.textContent=`${loaded}/${total}`;
 }
+function createArmorIcon(){
+  const icon=document.createElement('canvas');
+  icon.width=32;icon.height=32;icon.className='armor-icon';icon.setAttribute('aria-hidden','true');
+  const ctx=icon.getContext('2d'),tileSize=ART.pickups.naturalWidth/4;
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(ART.pickups,tileSize*3,0,tileSize,tileSize,0,0,icon.width,icon.height);
+  return icon;
+}
+function showFullArmorFeedback(){
+  ui.armorIcons.classList.remove('full-shake');
+  void ui.armorIcons.offsetWidth;
+  ui.armorIcons.classList.add('full-shake');
+}
+ui.armorIcons.addEventListener('animationend',()=>ui.armorIcons.classList.remove('full-shake'));
 
 function resize(){
   dpr=Math.min(2,window.devicePixelRatio||1);width=innerWidth;height=innerHeight;
@@ -84,8 +98,15 @@ function updateHud(){
     }
     weaponListSignature=signature;
   }
-  ui.hearts.innerHTML='';
-  for(let i=0;i<5;i++){const heart=document.createElement('i');heart.className='heart'+(i>=p.hp?' off':'');ui.hearts.append(heart)}
+  const vitalsNow=`${p.hp}:${p.armor}`;
+  if(vitalsNow!==vitalsSignature){
+    ui.hearts.replaceChildren();
+    for(let i=0;i<p.maxHp;i++){const heart=document.createElement('i');heart.className='heart'+(i>=p.hp?' off':'');ui.hearts.append(heart)}
+    ui.armorIcons.replaceChildren();
+    for(let i=0;i<p.armor;i++)ui.armorIcons.append(createArmorIcon());
+    ui.armorIcons.setAttribute('aria-label',`Chalecos protectores: ${p.armor} de 3`);
+    vitalsSignature=vitalsNow;
+  }
   ui.energy.textContent=String(Math.floor(p.energy));ui.fill.style.width=p.energy+'%';
   const boostActive=state.active&&!state.over&&state.boost>0;
   ui.fill.style.filter=boostActive?'brightness(1.45)':'';
@@ -100,7 +121,6 @@ function updateHud(){
   ui.candy.textContent=String(p.candy);
   ui.ufoWaves.textContent=String(p.ufoWaves);
   ui.heals.textContent=String(p.heals);
-  ui.armor.textContent=`${p.armor}/3`;
   ui.score.textContent=p.score.toLocaleString('es-MX');
   ui.boost.hidden=!boostActive;
   ui.sugarGlow.hidden=!boostActive;
@@ -133,7 +153,10 @@ function frame(now){
   const dt=Math.min(.04,(now-last)/1000||0);last=now;
   if(state.active&&!state.paused){
     const input=actionInput();stepGame(state,input,dt);mouseAttackQueued=false;
-    for(const event of state.events)audio.play(event,event==='realityFlashGlitch'?state.realityFlashDuration:undefined);
+    for(const event of state.events){
+      if(event==='armorFull'){showFullArmorFeedback();continue}
+      audio.play(event,event==='realityFlashGlitch'?state.realityFlashDuration:undefined);
+    }
     if(state.over){
       ui.endCopy.textContent='Resististe '+Math.floor(state.elapsed)+' segundos.';
       ui.finalScore.textContent=state.player.score.toLocaleString('es-MX');

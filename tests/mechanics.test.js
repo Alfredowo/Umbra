@@ -32,6 +32,7 @@ test('the test room and normal game start with their expected player resources',
   const normal=createGame(createWorld());
   startGame(normal);
   assert.deepEqual([normal.player.hp,normal.player.maxHp,normal.player.energy,normal.player.score,normal.player.candy,normal.player.heals], [5,5,100,0,0,0]);
+  assert.equal(normal.player.armor,0);
   assert.deepEqual(normal.player.owned,[true,false,false,false,false,false,false,false,false]);
   assert.equal(normal.enemies.filter(enemy=>enemy.kind==='cop'&&enemy.isPatrol).length,6);
 
@@ -39,6 +40,7 @@ test('the test room and normal game start with their expected player resources',
   assert.equal(testRoom.player.candy,99);
   assert.equal(testRoom.player.ufoWaves,99);
   assert.equal(testRoom.player.heals,99);
+  assert.equal(testRoom.player.armor,3);
   assert.equal(testRoom.player.focus,FOCUS_METER_MAX);
   assert.ok(testRoom.player.owned.every(Boolean));
   assert.equal(testRoom.enemies.length,0);
@@ -320,6 +322,24 @@ test('armor reduces a hit once and invulnerability blocks an immediate second hi
   addHit();stepGame(state,{},.01);
   assert.equal(p.hp,5);
   assert.ok(state.events.includes('playerHit')===false);
+});
+
+test('a full armor pickup stays on the ground and requests one shake per contact',()=>{
+  const state=newTestGame(),p=state.player;
+  p.armor=3;
+  state.drops.push({type:'vest',x:p.x,y:p.y,life:30,bob:0});
+
+  stepGame(state,{},.01);
+  assert.ok(state.events.includes('armorFull'));
+  assert.equal(state.drops.length,1);
+  assert.equal(p.armor,3);
+
+  stepGame(state,{},.01);
+  assert.equal(state.events.includes('armorFull'),false);
+
+  p.x+=100;stepGame(state,{},.01);
+  p.x-=100;stepGame(state,{},.01);
+  assert.ok(state.events.includes('armorFull'));
 });
 
 test('dash prevents damage while it is active',()=>{
