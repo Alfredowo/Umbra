@@ -8,8 +8,8 @@ const WEAPONS = [
   { name: 'Bazuca', kind: 'ranged', range: 520, damage: 9, rate: 1.05, ammo: 0, projectileSpeed: 420, explosionRadius: 58 },
   { name: 'Granadas', kind: 'throwable', range: 300, damage: 8, rate: .75, ammo: 0, projectileSpeed: 360, explosionRadius: 140, fuse: .8 },
   { name: 'Ametralladora', kind: 'ranged', range: 420, damage: 2, rate: .105, ammo: 0, projectileSpeed: 610 },
-  { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 3, rate: .5, ammo: 0, projectileSpeed: 780 },
-  { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 2, rate: .105, ammo: 0 }
+  { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 3, rate: .3, ammo: 0, projectileSpeed: 780 },
+  { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 1, rate: .1, ammo: 0 }
 ];
 export const KID_POINTS = 50;
 const POLICE_RANKS = [
@@ -39,13 +39,13 @@ const PLAYER_WALK_SPEED = 243;
 const ALIEN_TROOP_COUNT = 3, ALIEN_TROOP_SPAWN_PROTECTION = 1, ALIEN_PROJECTILE_LIFETIME = 3, ALIEN_PROJECTILE_TURN_RATE = 2.4;
 const AUTO_AIM_SPEED_MULTIPLIER = .85;
 const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 10;
-const LASER_MAX_BEAM_FILL_DURATION = .35, LASER_BEAM_SPEED = Math.max(WALK_BOUNDS.width, WALK_BOUNDS.height) / LASER_MAX_BEAM_FILL_DURATION, LASER_BEAM_DURATION = .9, LASER_AMMO_INTERVAL = .7;
+const LASER_MAX_BEAM_FILL_DURATION = .35, LASER_BEAM_SPEED = Math.max(WALK_BOUNDS.width, WALK_BOUNDS.height) / LASER_MAX_BEAM_FILL_DURATION, LASER_BEAM_DURATION = .9, LASER_AMMO_INTERVAL = .3;
 const REALITY_FLASH_CHANCE = .5;
 export const REALITY_FLASH_PRELUDE = .1165, REALITY_FLASH_TRANSITION_IN = .066, REALITY_FLASH_CHILD_DURATION = .38, REALITY_FLASH_TRANSITION_OUT = .1875;
 export const REALITY_FLASH_DURATION = REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION + REALITY_FLASH_TRANSITION_OUT;
 const MECH_LASER_LOCK_TIME = .2;
 const MECH_LASER_TRACK_SPEED = 260;
-const FLAMETHROWER_FUEL_INTERVAL = .15;
+const FLAMETHROWER_AMMO_AMOUNT = 50, FLAMETHROWER_FUEL_INTERVAL = .1;
 const FOCUS_METER_MAX = 100, FOCUS_CANDY_CHARGE = 45, FOCUS_DRAIN_RATE = 8, FOCUS_TIME_SCALE = .35;
 const VEST_DURABILITY = 3;
 const CITY_PATROL_COLUMNS = Math.ceil(MAP.width / MAP.block), CITY_PATROL_ROWS = Math.ceil(MAP.height / MAP.block), MAX_ACTIVE_MECHS = 3;
@@ -396,7 +396,7 @@ function dropAmmo(s, x, y, rankId) {
     return;
   }
   const weaponIndex = owned[Math.floor(Math.random() * owned.length)];
-  const amount = [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, 60][weaponIndex];
+  const amount = [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, FLAMETHROWER_AMMO_AMOUNT][weaponIndex];
   drop(s, 'ammo', x, y, { weaponIndex, amount });
 }
 function flamethrowerAttack(s, source, dx, dy, owner) {
@@ -495,7 +495,7 @@ function hitEnemy(s, e, damage, canHitIntangible = false) {
     const tier = e.tier || 0;
     const weaponChance = Math.min(.52, .28 + tier * .035), ammoChance = Math.min(.72, .32 + tier * .055), healChance = Math.min(.48, .18 + tier * .04);
     if (e.rankId === 'mech') drop(s, 'laser', e.x, e.y, { amount: LASER_WEAPON_AMMO });
-    else if (e.rankId === 'exosuit') drop(s, 'flamethrower', e.x, e.y, { amount: 50 });
+    else if (e.rankId === 'exosuit') drop(s, 'flamethrower', e.x, e.y, { amount: FLAMETHROWER_AMMO_AMOUNT });
     else if (e.weaponIndex && Math.random() < weaponChance) {
       const index = e.rankId === 'patrol' && Math.random() < .5 ? 3 : e.weaponIndex;
       drop(s, ({ 2: 'pistol', 3: 'shotgun', 4: 'bazooka', 5: 'grenade', 6: 'machinegun', 8: 'flamethrower' })[index], e.x, e.y);
@@ -1038,7 +1038,7 @@ export function stepGame(s, input, dt) {
       else if (d.type === 'ammo') { p.ammo[d.weaponIndex] += d.amount; s.events.push('ammoPickup'); tell(s, 'MUNICIÓN +' + d.amount + ' · ' + WEAPONS[d.weaponIndex].name.toUpperCase()) }
       else {
         const index = ({ knife: 1, pistol: 2, shotgun: 3, bazooka: 4, grenade: 5, machinegun: 6, laser: LASER_WEAPON_INDEX, flamethrower: 8 })[d.type] ?? 3;
-        const amount = d.amount ?? [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, 60][index]; p.owned[index] = true; p.ammo[index] += amount; s.events.push('weaponPickup');
+        const amount = d.amount ?? [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, FLAMETHROWER_AMMO_AMOUNT][index]; p.owned[index] = true; p.ammo[index] += amount; s.events.push('weaponPickup');
         tell(s, 'ARMA RECOGIDA: ' + WEAPONS[index].name.toUpperCase() + (WEAPONS[index].kind === 'melee' ? '' : ' · ' + p.ammo[index] + ' CARGAS'))
       }
       s.drops.splice(i, 1);
