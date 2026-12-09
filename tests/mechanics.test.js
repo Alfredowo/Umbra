@@ -121,14 +121,17 @@ test('Ultra Instinto allows at most one reality flash per 100 focus spent, and s
   }
 });
 
-test('reality glitch requires at least half of visible NPCs to be children',()=>{
+test('reality glitch requires half of the NPCs in the centered view area to be children',()=>{
   const player={x:1000,y:1000},viewport={width:400,height:300};
   const npc=(kind,x=1000,y=1000,hide=0)=>({kind,x,y,hide});
 
   assert.equal(realityFlashHasEnoughVisibleChildren([],player,viewport),false);
   assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid'),npc('cop'),npc('cop')],player,viewport),false);
   assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid'),npc('cop')],player,viewport),true);
-  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',10000),npc('cop'),npc('cop')],player,viewport),false);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',1200),npc('cop')],player,viewport),false);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid'),npc('cop',1150)],player,viewport),true);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',1120,1090),npc('cop',1121)],player,viewport),true);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',10000),npc('cop')],player,viewport),false);
   assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',1000,1000,1),npc('cop')],player,viewport),false);
 
   const state=newTestGame();
