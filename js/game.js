@@ -40,7 +40,9 @@ const ALIEN_TROOP_COUNT=3,ALIEN_TROOP_SPAWN_PROTECTION=1,ALIEN_PROJECTILE_LIFETI
 const AUTO_AIM_SPEED_MULTIPLIER=.85;
 const LASER_WEAPON_INDEX=7,LASER_WEAPON_AMMO=5;
 const LASER_MAX_BEAM_FILL_DURATION=.35,LASER_BEAM_SPEED=Math.max(WALK_BOUNDS.width,WALK_BOUNDS.height)/LASER_MAX_BEAM_FILL_DURATION,LASER_BEAM_DURATION=.9,LASER_AMMO_INTERVAL=.7;
-const REALITY_FLASH_CHANCE=.5,REALITY_FLASH_DURATION=.75;
+const REALITY_FLASH_CHANCE=.5;
+export const REALITY_FLASH_PRELUDE=.1165,REALITY_FLASH_TRANSITION_IN=.066,REALITY_FLASH_CHILD_DURATION=.38,REALITY_FLASH_TRANSITION_OUT=.1875;
+export const REALITY_FLASH_DURATION=REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN+REALITY_FLASH_CHILD_DURATION+REALITY_FLASH_TRANSITION_OUT;
 const MECH_LASER_LOCK_TIME=.2;
 const MECH_LASER_TRACK_SPEED=260;
 const FLAMETHROWER_FUEL_INTERVAL=.4;
@@ -147,6 +149,16 @@ export function realityFlashChildLimit(visibleChildCount,random=Math.random){
     if(roll<0)return index+1;
   }
   return count-1;
+}
+export function realityFlashHasEnoughVisibleChildren(enemies,view,viewport){
+  const center=view||{x:0,y:0},halfWidth=(viewport?.width||1280)/2+90,halfHeight=(viewport?.height||720)/2+90;
+  let visibleCount=0,visibleChildCount=0;
+  for(const enemy of enemies){
+    if(!(enemy.hide<=0)||Math.abs(enemy.x-center.x)>halfWidth||Math.abs(enemy.y-center.y)>halfHeight)continue;
+    visibleCount++;
+    if(enemy.kind==='kid')visibleChildCount++;
+  }
+  return visibleCount>0&&visibleChildCount*2>=visibleCount;
 }
 function makeKid(player,world,minDistance=150,maxDistance=720,building=null,spawnOffset={x:0,y:0},homeBuilding=null,monsterVariant=null){
   const exit=building?buildingExit(building):randomBuildingExit(world,player,minDistance,maxDistance);
@@ -707,7 +719,8 @@ export function stepGame(s,input,dt){
   const realityFlashSpentBefore=s.realityFlashSpent,realityFocusSpent=focusActive?focusBefore-p.focus:0;
   const totalRealityFlashSpent=realityFlashSpentBefore+realityFocusSpent;
   const focusNeededForFullRealityFlash=REALITY_FLASH_DURATION*FOCUS_DRAIN_RATE;
-  if(s.focusActive&&p.focus>=focusNeededForFullRealityFlash&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger){
+  if(s.focusActive&&p.focus>=focusNeededForFullRealityFlash&&s.realityFlashTrigger>=0&&realityFlashSpentBefore<s.realityFlashTrigger&&totalRealityFlashSpent>=s.realityFlashTrigger&&
+    realityFlashHasEnoughVisibleChildren(s.enemies,s.camera||p,s.viewport)){
     s.realityFlashTimer=REALITY_FLASH_DURATION;s.realityFlashDuration=REALITY_FLASH_DURATION;s.events.push('realityFlashGlitch');
   }
   s.realityFlashSpent=totalRealityFlashSpent;

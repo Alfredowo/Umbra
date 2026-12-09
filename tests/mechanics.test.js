@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {AudioSfx} from '../js/audio.js';
-import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, realityFlashChildLimit} from '../js/game.js';
+import {createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashHasEnoughVisibleChildren} from '../js/game.js';
 import {MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, createWorld} from '../js/world.js';
 
 function newTestGame(){
@@ -98,6 +98,9 @@ test('Ultra Instinto allows at most one reality flash per 100 focus spent, and s
 
     Math.random=()=>.005;
     const oneFlashState=newTestGame();
+    const player=oneFlashState.player;
+    oneFlashState.enemies.push({kind:'kid',x:player.x+200,y:player.y,speed:0,hp:1,maxHp:1,hide:0,emerging:0,
+      intangible:false,waitingAtHouse:true,houseWait:100,goingHome:false});
     let flashStarts=0,glitchEvents=0,wasFlashing=false;
     for(let i=0;i<125;i++){
       stepGame(oneFlashState,{focus:true},.1);
@@ -107,9 +110,31 @@ test('Ultra Instinto allows at most one reality flash per 100 focus spent, and s
     }
     assert.equal(flashStarts,1);
     assert.equal(glitchEvents,1);
+    assert.equal(REALITY_FLASH_PRELUDE,.1165);
+    assert.equal(REALITY_FLASH_CHILD_DURATION,.38);
+    assert.equal(REALITY_FLASH_DURATION,.75);
+    assert.equal(oneFlashState.realityFlashDuration,.75);
   }finally{
     Math.random=originalRandom;
   }
+});
+
+test('reality glitch requires at least half of visible NPCs to be children',()=>{
+  const player={x:1000,y:1000},viewport={width:400,height:300};
+  const npc=(kind,x=1000,y=1000,hide=0)=>({kind,x,y,hide});
+
+  assert.equal(realityFlashHasEnoughVisibleChildren([],player,viewport),false);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid'),npc('cop'),npc('cop')],player,viewport),false);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid'),npc('cop')],player,viewport),true);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',10000),npc('cop'),npc('cop')],player,viewport),false);
+  assert.equal(realityFlashHasEnoughVisibleChildren([npc('kid',1000,1000,1),npc('cop')],player,viewport),false);
+
+  const state=newTestGame();
+  state.player.focus=100;
+  state.realityFlashTrigger=.0001;
+  stepGame(state,{focus:true},.1);
+  assert.equal(state.realityFlashActive,false);
+  assert.equal(state.events.includes('realityFlashGlitch'),false);
 });
 
 test('does not start a reality flash without enough focus to finish its duration',()=>{

@@ -7,6 +7,7 @@ globalThis.Image=class TestImage{
 };
 
 const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles}=await import('../js/renderer.js');
+const {REALITY_FLASH_DURATION,REALITY_FLASH_PRELUDE,REALITY_FLASH_TRANSITION_IN,REALITY_FLASH_CHILD_DURATION,REALITY_FLASH_TRANSITION_OUT}=await import('../js/game.js');
 const {MAP}=await import('../js/world.js');
 
 test('sidewalk sprite bands sit outside the asphalt on both edges of each street',()=>{
@@ -91,18 +92,27 @@ test('lamp posts render over actors above their base and behind actors below it'
 });
 
 test('reality flash reveals selected children, holds reality, then returns to monsters',()=>{
+  const revealStart=REALITY_FLASH_PRELUDE/REALITY_FLASH_DURATION;
+  const revealProgress=(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN)/REALITY_FLASH_DURATION;
+  const returnStart=(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN+REALITY_FLASH_CHILD_DURATION)/REALITY_FLASH_DURATION;
+  const returnProgress=(returnStart+1)/2;
   const opening=realityFlashVisualState(0);
-  const rupture=realityFlashVisualState(.3);
-  const reality=realityFlashVisualState(.5);
-  const returnRupture=realityFlashVisualState(.96);
+  const rupture=realityFlashVisualState((revealStart+revealProgress)/2);
+  const reality=realityFlashVisualState((revealProgress+returnStart)/2);
+  const extendedReality=realityFlashVisualState(returnStart);
+  const returning=realityFlashVisualState(returnProgress);
+  const returnRupture=realityFlashVisualState(returnProgress);
   const returned=realityFlashVisualState(1);
 
   assert.equal(opening.childReveal,0);
   assert.ok(rupture.childReveal>0&&rupture.childReveal<1);
   assert.ok(rupture.distortion>.5);
   assert.equal(reality.childReveal,1);
+  assert.equal(extendedReality.childReveal,1);
+  assert.ok(returning.childReveal>0&&returning.childReveal<1);
+  assert.equal(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN+REALITY_FLASH_CHILD_DURATION+REALITY_FLASH_TRANSITION_OUT,REALITY_FLASH_DURATION);
   assert.ok(reality.distortion<.01);
-  assert.equal(returnRupture.childReveal,0);
+  assert.ok(returnRupture.childReveal>0&&returnRupture.childReveal<1);
   assert.ok(returnRupture.distortion>.2);
   assert.equal(returned.childReveal,0);
 });
