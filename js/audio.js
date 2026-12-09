@@ -124,7 +124,7 @@ export class AudioSfx{
       const context=this.ctx,playBuffer=buffer=>{
         if(!buffer||!this.enabled||context!==this.ctx||!this.effectsGain)return;
         const source=context.createBufferSource(),gain=context.createGain(),targetDuration=Number.isFinite(duration)&&duration>0?duration:buffer.duration;
-        source.buffer=buffer;source.playbackRate.value=buffer.duration/targetDuration;gain.gain.value=.3;source.connect(gain);gain.connect(this.effectsGain);source.onended=()=>{source.disconnect();gain.disconnect()};source.start(context.currentTime);
+        source.buffer=buffer;source.playbackRate.value=buffer.duration/targetDuration;gain.gain.value=.15;source.connect(gain);gain.connect(this.effectsGain);source.onended=()=>{source.disconnect();gain.disconnect()};source.start(context.currentTime);
       };
       if(this.realityFlashBuffer)playBuffer(this.realityFlashBuffer);
       else void this.loadRealityFlashSound().then(playBuffer);

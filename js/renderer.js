@@ -526,27 +526,42 @@ export function realityFlashVisualState(progress){
   const distortion=clamp(pulse((revealStart+revealEnd)*.5,(revealEnd-revealStart)*.32,t)+.55*pulse((returnStart+1)*.5,(1-returnStart)*.32,t),0,1);
   return{childReveal:1-clamp(monsterPerception,0,1),distortion,monsterPerception:clamp(monsterPerception,0,1)};
 }
-let realityFlashSource=null;
+const REALITY_FLASH_PROCESSING_MAX_DIMENSION=960;
+let realityFlashCanvas=null,realityFlashContext=null,realityFlashSource=null;
+export function realityFlashProcessingSize(width,height,maxDimension=REALITY_FLASH_PROCESSING_MAX_DIMENSION){
+  const scale=Math.min(1,maxDimension/Math.max(width,height,1));
+  return{width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
+}
 export function drawRealityFlashDistortion(ctx,width,height,time,distortion,monsterPerception){
   const strength=clamp(distortion,0,1),perception=clamp(monsterPerception,0,1);
   if(strength<.001&&perception<.001)return;
-  const image=ctx.getImageData(0,0,width,height),pixels=image.data;
+  const canvas=ctx.canvas,processingSize=realityFlashProcessingSize(canvas.width,canvas.height);
+  if(!realityFlashCanvas){
+    realityFlashCanvas=canvas.ownerDocument.createElement('canvas');
+    realityFlashContext=realityFlashCanvas.getContext('2d',{willReadFrequently:true});
+  }
+  if(realityFlashCanvas.width!==processingSize.width||realityFlashCanvas.height!==processingSize.height){
+    realityFlashCanvas.width=processingSize.width;realityFlashCanvas.height=processingSize.height;
+  }
+  realityFlashContext.drawImage(canvas,0,0,processingSize.width,processingSize.height);
+  const image=realityFlashContext.getImageData(0,0,processingSize.width,processingSize.height),pixels=image.data;
   if(!realityFlashSource||realityFlashSource.length!==pixels.length)realityFlashSource=new Uint8ClampedArray(pixels.length);
   realityFlashSource.set(pixels);
   const ca=Math.round(perception*.8+strength*5),amplitude=perception*1.1+strength*1.5;
   const doubleExposure=strength*.28,exposure=1+.08*strength*Math.sin(time*25);
-  for(let y=0;y<height;y++){
+  for(let y=0;y<processingSize.height;y++){
     const lineShift=Math.round(Math.sin(y*.12+time*1.5)*amplitude+Math.sin(y*.05+time*8)*strength*1.2);
-    for(let x=0;x<width;x++){
-      const sx=clamp(x+lineShift,0,width-1),redX=clamp(sx+ca,0,width-1),blueX=clamp(sx-ca,0,width-1),i=(y*width+x)*4;
-      const ghostX=clamp(sx+Math.max(1,Math.round(strength*3.5)),0,width-1),ghostY=Math.max(0,y-1),ghostI=(ghostY*width+ghostX)*4;
-      const red=realityFlashSource[(y*width+redX)*4],green=realityFlashSource[(y*width+sx)*4+1],blue=realityFlashSource[(y*width+blueX)*4+2];
+    for(let x=0;x<processingSize.width;x++){
+      const sx=clamp(x+lineShift,0,processingSize.width-1),redX=clamp(sx+ca,0,processingSize.width-1),blueX=clamp(sx-ca,0,processingSize.width-1),i=(y*processingSize.width+x)*4;
+      const ghostX=clamp(sx+Math.max(1,Math.round(strength*3.5)),0,processingSize.width-1),ghostY=Math.max(0,y-1),ghostI=(ghostY*processingSize.width+ghostX)*4;
+      const red=realityFlashSource[(y*processingSize.width+redX)*4],green=realityFlashSource[(y*processingSize.width+sx)*4+1],blue=realityFlashSource[(y*processingSize.width+blueX)*4+2];
       pixels[i]=(red*(1-doubleExposure)+realityFlashSource[ghostI]*doubleExposure)*exposure*(1+.025*perception);
       pixels[i+1]=(green*(1-doubleExposure)+realityFlashSource[ghostI+1]*doubleExposure)*exposure;
       pixels[i+2]=(blue*(1-doubleExposure)+realityFlashSource[ghostI+2]*doubleExposure)*exposure*(1+.045*perception);
     }
   }
-  ctx.putImageData(image,0,0);
+  realityFlashContext.putImageData(image,0,0);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(realityFlashCanvas,0,0,canvas.width,canvas.height);ctx.restore();
 }
 
 let previousPlayerPosition=null;
