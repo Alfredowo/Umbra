@@ -8,8 +8,8 @@ const WEAPONS = [
   { name: 'Bazuca', kind: 'ranged', range: 520, damage: 9, rate: 1.05, ammo: 0, projectileSpeed: 420, explosionRadius: 58 },
   { name: 'Granadas', kind: 'throwable', range: 300, damage: 8, rate: .75, ammo: 0, projectileSpeed: 360, explosionRadius: 140, fuse: .8 },
   { name: 'Ametralladora', kind: 'ranged', range: 420, damage: 2, rate: .105, ammo: 0, projectileSpeed: 610 },
-  { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 3, rate: .3, ammo: 0, projectileSpeed: 780 },
-  { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 1, rate: .1, ammo: 0 }
+  { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 2, rate: .3, ammo: 0, projectileSpeed: 780 },
+  { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 1, rate: .2, ammo: 0 }
 ];
 export const KID_POINTS = 50;
 const POLICE_RANKS = [
@@ -38,14 +38,14 @@ const ENEMY_SPRITE_TURN_RATE = 5.2;
 const PLAYER_WALK_SPEED = 243;
 const ALIEN_TROOP_COUNT = 3, ALIEN_TROOP_SPAWN_PROTECTION = 1, ALIEN_PROJECTILE_LIFETIME = 3, ALIEN_PROJECTILE_TURN_RATE = 2.4;
 const AUTO_AIM_SPEED_MULTIPLIER = .85;
-const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 10;
+const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 15;
 const LASER_MAX_BEAM_FILL_DURATION = .35, LASER_BEAM_SPEED = Math.max(WALK_BOUNDS.width, WALK_BOUNDS.height) / LASER_MAX_BEAM_FILL_DURATION, LASER_BEAM_DURATION = .9, LASER_AMMO_INTERVAL = .3;
 const REALITY_FLASH_CHANCE = .5;
 export const REALITY_FLASH_PRELUDE = .1165, REALITY_FLASH_TRANSITION_IN = .066, REALITY_FLASH_CHILD_DURATION = .38, REALITY_FLASH_TRANSITION_OUT = .1875;
 export const REALITY_FLASH_DURATION = REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION + REALITY_FLASH_TRANSITION_OUT;
 const MECH_LASER_LOCK_TIME = .2;
 const MECH_LASER_TRACK_SPEED = 260;
-const FLAMETHROWER_AMMO_AMOUNT = 50, FLAMETHROWER_FUEL_INTERVAL = .1;
+const FLAMETHROWER_AMMO_AMOUNT = 40, FLAMETHROWER_FUEL_INTERVAL = .2;
 const FOCUS_METER_MAX = 100, FOCUS_CANDY_CHARGE = 45, FOCUS_DRAIN_RATE = 8, FOCUS_TIME_SCALE = .35;
 const VEST_DURABILITY = 3;
 const CITY_PATROL_COLUMNS = Math.ceil(MAP.width / MAP.block), CITY_PATROL_ROWS = Math.ceil(MAP.height / MAP.block), MAX_ACTIVE_MECHS = 3;
