@@ -2,13 +2,13 @@ import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, blocked, segmentIntersectsBuild
 
 const WEAPONS = [
   { name: 'Puños', kind: 'melee', cost: 8, range: 43, damage: 1, rate: .34 },
-  { name: 'Navaja', kind: 'melee', cost: 11, range: 65, damage: 2, rate: .38 },
+  { name: 'Navaja', kind: 'melee', cost: 8, range: 65, damage: 2, rate: .38 },
   { name: 'Pistola', kind: 'ranged', cost: 17, range: 340, damage: 2, rate: .52, ammo: 0 },
   { name: 'Escopeta', kind: 'ranged', range: 195, damage: 1, rate: .9, ammo: 0, projectileSpeed: 500, pellets: 5, spread: .56 },
   { name: 'Bazuca', kind: 'ranged', range: 520, damage: 9, rate: 1.05, ammo: 0, projectileSpeed: 420, explosionRadius: 58 },
   { name: 'Granadas', kind: 'throwable', range: 300, damage: 8, rate: .75, ammo: 0, projectileSpeed: 360, explosionRadius: 140, fuse: .8 },
   { name: 'Ametralladora', kind: 'ranged', range: 420, damage: 2, rate: .105, ammo: 0, projectileSpeed: 610 },
-  { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 6, rate: .9, ammo: 0, projectileSpeed: 780 },
+  { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 3, rate: .5, ammo: 0, projectileSpeed: 780 },
   { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 2, rate: .105, ammo: 0 }
 ];
 export const KID_POINTS = 50;
@@ -33,19 +33,19 @@ const CANDY_BOOST_DURATION = 14;
 const BOOST_ENERGY_COST_MULTIPLIER = .8;
 const EMPTY_ENERGY_REGEN_DELAY = .8;
 const TEST_CONSUMABLE_COUNT = 99;
-const ENEMY_FLAME_TURN_RATE = 2.1;
+const ENEMY_FLAME_TURN_RATE = 1.6;
 const ENEMY_SPRITE_TURN_RATE = 5.2;
 const PLAYER_WALK_SPEED = 243;
 const ALIEN_TROOP_COUNT = 3, ALIEN_TROOP_SPAWN_PROTECTION = 1, ALIEN_PROJECTILE_LIFETIME = 3, ALIEN_PROJECTILE_TURN_RATE = 2.4;
 const AUTO_AIM_SPEED_MULTIPLIER = .85;
-const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 5;
+const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 10;
 const LASER_MAX_BEAM_FILL_DURATION = .35, LASER_BEAM_SPEED = Math.max(WALK_BOUNDS.width, WALK_BOUNDS.height) / LASER_MAX_BEAM_FILL_DURATION, LASER_BEAM_DURATION = .9, LASER_AMMO_INTERVAL = .7;
 const REALITY_FLASH_CHANCE = .5;
 export const REALITY_FLASH_PRELUDE = .1165, REALITY_FLASH_TRANSITION_IN = .066, REALITY_FLASH_CHILD_DURATION = .38, REALITY_FLASH_TRANSITION_OUT = .1875;
 export const REALITY_FLASH_DURATION = REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION + REALITY_FLASH_TRANSITION_OUT;
 const MECH_LASER_LOCK_TIME = .2;
 const MECH_LASER_TRACK_SPEED = 260;
-const FLAMETHROWER_FUEL_INTERVAL = .4;
+const FLAMETHROWER_FUEL_INTERVAL = .25;
 const FOCUS_METER_MAX = 100, FOCUS_CANDY_CHARGE = 45, FOCUS_DRAIN_RATE = 8, FOCUS_TIME_SCALE = .35;
 const VEST_DURABILITY = 3;
 const CITY_PATROL_COLUMNS = Math.ceil(MAP.width / MAP.block), CITY_PATROL_ROWS = Math.ceil(MAP.height / MAP.block), MAX_ACTIVE_MECHS = 3;
@@ -63,7 +63,10 @@ const actorGroup = e => e.airborne ? 'air' : 'ground';
 const actorRadius = e => e.airborne ? 30 : e.kind === 'kid' ? 12 : e.vehicleType === 'tank' ? 32 : e.vehicleType === 'mech' ? 38 : e.vehicleType ? 28 : 15;
 const isPedestrianActor = e => !e.airborne && (!e.vehicleType || e.vehicleType === 'specter');
 const actorCollisionY = (actor, y) => y + (isPedestrianActor(actor) ? PLAYER_FOOT_OFFSET_Y : 0);
-const actorBlocked = (actor, x, y, radius, world) => blocked(x, actorCollisionY(actor, y), radius, world);
+const actorBlocked = (actor, x, y, radius, world) => {
+  const pedestrian = isPedestrianActor(actor);
+  return blocked(x, actorCollisionY(actor, y), radius + (pedestrian ? 14 : 0), world, radius, radius, MAP.width, MAP.height, pedestrian ? 14 : 0, pedestrian ? 35 : 0);
+};
 const actorsCrowded = (a, b) => actorGroup(a) === actorGroup(b) && distance(a, b) < actorRadius(a) + actorRadius(b);
 function segmentDistance(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1, len = dx * dx + dy * dy;
@@ -95,6 +98,9 @@ export function getCityPatrolQuota(score) {
 export function getCityPatrolTarget(score) {
   const quota = getCityPatrolQuota(score);
   return quota ? CITY_PATROL_COLUMNS * CITY_PATROL_ROWS * quota : score >= 1500 ? 24 : INITIAL_CITY_PATROL_COUNT;
+}
+export function secondCandyDropChance(tier) {
+  return tier < 2 ? 0 : Math.min(.4, .1 + (tier - 2) * .05);
 }
 function choosePoliceRank(score, allowMech = true, allowUfo = false, allowSpecter = false) {
   const available = getAvailableEnemyRanks(score, allowMech, allowUfo, allowSpecter);
@@ -381,21 +387,23 @@ export function spawnTestEnemies(s, enemyId, count = 1) {
   return spawned;
 }
 function drop(s, type, x, y, extra = {}) { s.drops.push({ type, x, y, ...extra, bob: Math.random() * 6, life: 30 }) }
-function dropAmmo(s, x, y) {
+function dropAmmo(s, x, y, rankId) {
   const owned = [2, 3, 4, 5, 6, 8].filter(index => s.player.owned[index]);
   if (!owned.length) {
-    drop(s, Math.random() < .5 ? 'pistol' : 'shotgun', x, y);
+    const fallbackIndex = rankId === 'officer' ? 2 : rankId === 'soldier' ? 3 : null;
+    const weaponIndex = fallbackIndex ?? (Math.random() < .5 ? 2 : 3);
+    drop(s, weaponIndex === 2 ? 'pistol' : 'shotgun', x, y);
     return;
   }
   const weaponIndex = owned[Math.floor(Math.random() * owned.length)];
-  const amount = [0, 0, 8, 5, 2, 2, 30, LASER_WEAPON_AMMO, 60][weaponIndex];
+  const amount = [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, 60][weaponIndex];
   drop(s, 'ammo', x, y, { weaponIndex, amount });
 }
 function flamethrowerAttack(s, source, dx, dy, owner) {
   const length = Math.hypot(dx, dy) || 1; dx /= length; dy /= length;
   const continuous = owner === 'player', initialAngle = owner === 'enemy' && Number.isFinite(source.angle) ? source.angle : Math.atan2(dy, dx), flame = {
     x: source.x + dx * 18, y: source.y + dy * 18, originX: source.x, originY: source.y, dirX: Math.cos(initialAngle), dirY: Math.sin(initialAngle),
-    angle: initialAngle, range: 112, damageRange: 130, spread: .58, life: continuous ? Infinity : .78, maxLife: continuous ? Infinity : .78, growthDuration: .15,
+    angle: initialAngle, range: 112, damageRange: 130, spread: .58, life: continuous ? Infinity : .78, maxLife: continuous ? Infinity : .78, growthDuration: continuous ? .12 : .15,
     age: 0, continuous, sourceActor: owner === 'enemy' ? source : null, fuelTimer: FLAMETHROWER_FUEL_INTERVAL, damage: continuous ? WEAPONS[8].damage : source.shotDamage, owner,
     hitTargets: continuous ? new Map() : new Set(), hitPlayer: false
   };
@@ -488,15 +496,18 @@ function hitEnemy(s, e, damage, canHitIntangible = false) {
     const weaponChance = Math.min(.52, .28 + tier * .035), ammoChance = Math.min(.72, .32 + tier * .055), healChance = Math.min(.48, .18 + tier * .04);
     if (e.rankId === 'mech') drop(s, 'laser', e.x, e.y, { amount: LASER_WEAPON_AMMO });
     else if (e.rankId === 'exosuit') drop(s, 'flamethrower', e.x, e.y, { amount: 60 });
-    else if (e.weaponIndex && Math.random() < weaponChance) { const index = e.weaponIndex; drop(s, ({ 2: 'pistol', 3: 'shotgun', 4: 'bazooka', 5: 'grenade', 6: 'machinegun', 8: 'flamethrower' })[index], e.x, e.y) }
-    if (Math.random() < ammoChance) dropAmmo(s, e.x - 12, e.y + 8);
+    else if (e.weaponIndex && Math.random() < weaponChance) {
+      const index = e.rankId === 'patrol' && Math.random() < .5 ? 3 : e.weaponIndex;
+      drop(s, ({ 2: 'pistol', 3: 'shotgun', 4: 'bazooka', 5: 'grenade', 6: 'machinegun', 8: 'flamethrower' })[index], e.x, e.y);
+    }
+    if (Math.random() < ammoChance) dropAmmo(s, e.x - 12, e.y + 8, e.rankId);
     if (Math.random() < healChance) drop(s, 'medkit', e.x + 12, e.y);
     if (Math.random() < Math.min(.3, .1 + tier * .025)) drop(s, 'vest', e.x - 10, e.y - 12);
     if (e.vehicleType) {
       const specialCandyChance = Math.min(.3, .15 + tier * .025);
       drop(s, Math.random() < specialCandyChance ? 'focusCandy' : 'candy', e.x, e.y + 14);
       if (Math.random() < Math.min(.5, .18 + tier * .04)) drop(s, 'grenade', e.x + 14, e.y - 10);
-      if (tier >= 4 && Math.random() < .4) drop(s, 'candy', e.x + 14, e.y + 14);
+      if (Math.random() < secondCandyDropChance(tier)) drop(s, 'candy', e.x + 14, e.y + 14);
     } else if (Math.random() < Math.min(.65, .12 + tier * .09)) drop(s, 'candy', e.x, e.y + 14);
     tell(s, '+ ' + reward + ' · ' + e.rankLabel.toUpperCase());
   }
@@ -575,7 +586,7 @@ function useUfoWave(s) {
   if (p.ufoWaves <= 0) { tell(s, 'NO TIENES ONDAS OVNI'); return }
   p.ufoWaves--;
   const maxRadius = Math.max(Math.hypot(p.x, p.y), Math.hypot(WALK_BOUNDS.width - p.x, p.y), Math.hypot(p.x, WALK_BOUNDS.height - p.y), Math.hypot(WALK_BOUNDS.width - p.x, WALK_BOUNDS.height - p.y));
-  s.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, owner: 'player', projectileType: 'ufoWave', damage: 2, radius: 0, maxRadius, expansionSpeed: 620, hitEnemies: new Set() });
+  s.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, owner: 'player', projectileType: 'ufoWave', damage: 3, radius: 0, maxRadius, expansionSpeed: 620, hitEnemies: new Set() });
   s.events.push('ufoWave'); tell(s, 'ONDA OVNI ACTIVADA');
 }
 function cycleWeapon(s, direction = 1) {
@@ -783,7 +794,7 @@ export function stepGame(s, input, dt) {
   }
   if (!p.energySpentThisStep) {
     if (p.energyRegenDelay > 0) p.energyRegenDelay = Math.max(0, p.energyRegenDelay - realDt);
-    else p.energy = clamp(p.energy + realDt * (s.boost > 0 ? 36 : 15), 0, 100);
+    else p.energy = clamp(p.energy + realDt * (s.boost > 0 ? 40 : 15), 0, 100);
   }
 
   if (!s.testMode) {
@@ -1003,6 +1014,7 @@ export function stepGame(s, input, dt) {
     if (d.life <= 0) { s.drops.splice(i, 1); continue }
     const inPickupRange = distance(d, p) < 27;
     if (d.type === 'vest' && !inPickupRange) d.fullArmorFeedbackSent = false;
+    if (d.type === 'focusCandy' && !inPickupRange) d.fullFocusFeedbackSent = false;
     if (inPickupRange) {
       if (d.type === 'vest' && p.armor >= VEST_DURABILITY) {
         if (!d.fullArmorFeedbackSent) { s.events.push('armorFull'); d.fullArmorFeedbackSent = true }
@@ -1012,8 +1024,13 @@ export function stepGame(s, input, dt) {
       else if (d.type === 'waveCharge') { p.ufoWaves++; s.events.push('ufoWavePickup'); tell(s, 'ONDA OVNI GUARDADA · R PARA USAR') }
       else if (d.type === 'focusCandy') {
         const activeCharge = Math.min(FOCUS_CANDY_CHARGE, FOCUS_METER_MAX - p.focus);
-        p.focus += activeCharge; s.events.push('focusCandyPickup');
+        p.focus += activeCharge;
         if (activeCharge > 0 && !s.focusActive) s.focusRequiresRelease = true;
+        if (activeCharge <= 0) {
+          if (!d.fullFocusFeedbackSent) { s.events.push('focusFull'); d.fullFocusFeedbackSent = true }
+          continue;
+        }
+        s.events.push('focusCandyPickup');
         tell(s, activeCharge > 0 ? 'DULCE ESPECIAL · ULTRA INSTINTO +' + activeCharge : 'ULTRA INSTINTO AL MÁXIMO');
       }
       else if (d.type === 'medkit') { p.heals++; s.events.push('medkitPickup'); tell(s, 'CURACIÓN GUARDADA · +2 CORAZONES') }
@@ -1021,7 +1038,7 @@ export function stepGame(s, input, dt) {
       else if (d.type === 'ammo') { p.ammo[d.weaponIndex] += d.amount; s.events.push('ammoPickup'); tell(s, 'MUNICIÓN +' + d.amount + ' · ' + WEAPONS[d.weaponIndex].name.toUpperCase()) }
       else {
         const index = ({ knife: 1, pistol: 2, shotgun: 3, bazooka: 4, grenade: 5, machinegun: 6, laser: LASER_WEAPON_INDEX, flamethrower: 8 })[d.type] ?? 3;
-        const amount = d.amount ?? [0, 0, 8, 5, 2, 2, 30, LASER_WEAPON_AMMO, 60][index]; p.owned[index] = true; p.ammo[index] += amount; s.events.push('weaponPickup');
+        const amount = d.amount ?? [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, 60][index]; p.owned[index] = true; p.ammo[index] += amount; s.events.push('weaponPickup');
         tell(s, 'ARMA RECOGIDA: ' + WEAPONS[index].name.toUpperCase() + (WEAPONS[index].kind === 'melee' ? '' : ' · ' + p.ammo[index] + ' CARGAS'))
       }
       s.drops.splice(i, 1);

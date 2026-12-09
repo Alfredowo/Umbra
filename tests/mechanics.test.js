@@ -10,16 +10,26 @@ function newTestGame() {
   return state;
 }
 
+function defeatEnemyWithRandomValues(state, enemy, values = [0]) {
+  const originalRandom = Math.random;
+  let randomIndex = 0;
+  state.nextReinforcementScore = Number.MAX_SAFE_INTEGER;
+  Math.random = () => values[randomIndex++] ?? values.at(-1) ?? 0;
+  state.enemies.push(enemy);
+  state.shots.push({ x: enemy.x - 10, y: enemy.y, vx: 1000, vy: 0, owner: 'player', damage: 100, projectileType: 'bullet' });
+  try { stepGame(state, {}, .01) } finally { Math.random = originalRandom }
+}
+
 test('the documented weapon table keeps its costs, damage, range and cadence', () => {
   assert.deepEqual(WEAPONS.map(({ name, cost, damage, range, rate }) => ({ name, cost, damage, range, rate })), [
     { name: 'Puños', cost: 8, damage: 1, range: 43, rate: .34 },
-    { name: 'Navaja', cost: 11, damage: 2, range: 65, rate: .38 },
+    { name: 'Navaja', cost: 8, damage: 2, range: 65, rate: .38 },
     { name: 'Pistola', cost: 17, damage: 2, range: 340, rate: .52 },
     { name: 'Escopeta', cost: undefined, damage: 1, range: 195, rate: .9 },
     { name: 'Bazuca', cost: undefined, damage: 9, range: 520, rate: 1.05 },
     { name: 'Granadas', cost: undefined, damage: 8, range: 300, rate: .75 },
     { name: 'Ametralladora', cost: undefined, damage: 2, range: 420, rate: .105 },
-    { name: 'Rayo láser', cost: undefined, damage: 6, range: 900, rate: .9 },
+    { name: 'Rayo láser', cost: undefined, damage: 3, range: 900, rate: .5 },
     { name: 'Lanzallamas', cost: undefined, damage: 2, range: 155, rate: .105 }
   ]);
   assert.equal(WEAPONS[3].pellets, 5);
@@ -276,6 +286,19 @@ test('ranged weapons consume ammunition and fall back to a paid punch when empty
   assert.equal(state.shots.filter(shot => shot.owner === 'player').length, 1);
 });
 
+test('the knife costs the same energy as fists, including during Subidón', () => {
+  const state = newTestGame(), p = state.player;
+  p.weapon = 1; p.energy = 20;
+
+  stepGame(state, { attack: true }, .01);
+  assert.equal(p.energy, 12);
+  assert.ok(state.events.includes('knifeAttack'));
+
+  p.attackWait = 0; p.energy = 20; state.boost = 1;
+  stepGame(state, { attack: true }, .01);
+  assert.equal(p.energy, 13.6);
+});
+
 test('enemy ammo drops give an unowned weapon when none with ammo is owned', () => {
   const state = newTestGame(), p = state.player, originalRandom = Math.random;
   p.owned = Array(WEAPONS.length).fill(false); p.owned[0] = true; p.owned[1] = true; p.ammo = Array(WEAPONS.length).fill(0);
@@ -317,6 +340,75 @@ test('shotgun fires five pellets for one ammunition unit', () => {
   assert.ok(state.shots.every(shot => shot.damage === 1));
 });
 
+test('the player laser deals three damage no more than once every half second per enemy', () => {
+  const state = newTestGame(), p = state.player, target = {
+    kind: 'cop', rankId: 'officer', x: p.x + 100, y: p.y, hp: 20, maxHp: 20, speed: 0, points: 0,
+    weaponIndex: null, vehicleType: null, airborne: false, cool: 100, fireRate: 1, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
+  };
+  p.weapon = 7; p.owned[7] = true; p.ammo[7] = 10;
+  state.enemies.push(target);
+
+  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .04);
+  assert.equal(target.hp, 17);
+  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .49);
+  assert.equal(target.hp, 17);
+  stepGame(state, { attack: true, aimX: 1, aimY: 0 }, .02);
+  assert.equal(target.hp, 14);
+});
+
+test('the player wave deals three damage to every enemy it reaches', () => {
+  const state = newTestGame(), p = state.player, target = {
+    kind: 'cop', rankId: 'officer', x: p.x + 30, y: p.y, hp: 10, maxHp: 10, speed: 0, points: 0,
+    weaponIndex: null, vehicleType: null, airborne: false, cool: 100, fireRate: 1, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
+  };
+  p.ufoWaves = 1; state.enemies.push(target);
+
+  stepGame(state, { wave: true }, .1);
+
+  assert.equal(target.hp, 7);
+});
+
+test('bazooka pickups and ammo drops grant three rockets', () => {
+  const state = newTestGame(), p = state.player;
+  p.ammo[4] = 0;
+  state.drops.push({ type: 'bazooka', x: p.x, y: p.y, life: 30, bob: 0 });
+  stepGame(state, {}, .01);
+  assert.equal(p.ammo[4], 3);
+
+  const enemy = {
+    kind: 'cop', rankId: 'officer', rankLabel: 'Policía', tier: 0, x: p.x + 25, y: p.y,
+    hp: 1, maxHp: 1, speed: 0, points: 10, weaponIndex: null, vehicleType: null, airborne: false,
+    cool: 100, fireRate: 1, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
+  };
+  p.ammo[4] = 0; p.owned.fill(false); p.owned[0] = true; p.owned[4] = true; state.alerted = true;
+  defeatEnemyWithRandomValues(state, enemy);
+  assert.equal(p.ammo[4], 3);
+});
+
+test('patrols can drop shotguns and patrols or vans can drop a second candy', () => {
+  const patrolState = newTestGame(), patrolPlayer = patrolState.player;
+  patrolPlayer.owned.fill(false); patrolPlayer.owned[0] = true; patrolPlayer.ammo.fill(0); patrolPlayer.candy = 0;
+  patrolState.alerted = true;
+  defeatEnemyWithRandomValues(patrolState, {
+    kind: 'cop', rankId: 'patrol', rankLabel: 'Patrulla', tier: 2, x: patrolPlayer.x + 25, y: patrolPlayer.y,
+    hp: 1, maxHp: 1, speed: 0, points: 1300, weaponIndex: 2, vehicleType: 'patrol', airborne: false,
+    cool: 100, fireRate: 1, shotSpeed: 300, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
+  }, [0, 0, 0, 0, 0, 0, .25, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(patrolPlayer.owned[3], true);
+  assert.equal(patrolPlayer.ammo[3], 5);
+  assert.ok(patrolState.drops.some(drop => drop.type === 'candy'));
+
+  const vanState = newTestGame(), vanPlayer = vanState.player;
+  vanPlayer.candy = 0;
+  vanState.alerted = true;
+  defeatEnemyWithRandomValues(vanState, {
+    kind: 'cop', rankId: 'van', rankLabel: 'Camioneta', tier: 3, x: vanPlayer.x + 25, y: vanPlayer.y,
+    hp: 1, maxHp: 1, speed: 0, points: 2200, weaponIndex: 6, vehicleType: 'van', airborne: false,
+    cool: 100, fireRate: 1, shotSpeed: 370, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
+  });
+  assert.ok(vanState.drops.some(drop => drop.type === 'candy'));
+});
+
 test('armor reduces a hit once and invulnerability blocks an immediate second hit', () => {
   const state = newTestGame(), p = state.player;
   p.armor = 1;
@@ -347,6 +439,97 @@ test('a full armor pickup stays on the ground and requests one shake per contact
   p.x += 100; stepGame(state, {}, .01);
   p.x -= 100; stepGame(state, {}, .01);
   assert.ok(state.events.includes('armorFull'));
+});
+
+test('a full Ultra Instinto pickup stays silent, repeats its shake after leaving, and stays on the ground', () => {
+  const state = newTestGame(), p = state.player;
+  p.focus = FOCUS_METER_MAX;
+  state.drops.push({ type: 'focusCandy', x: p.x, y: p.y, life: 30, bob: 0 });
+
+  stepGame(state, {}, .01);
+
+  assert.ok(state.events.includes('focusFull'));
+  assert.equal(state.events.includes('focusCandyPickup'), false);
+  assert.equal(state.drops.length, 1);
+  assert.equal(p.focus, FOCUS_METER_MAX);
+
+  stepGame(state, {}, .01);
+  assert.equal(state.events.includes('focusFull'), false);
+  p.x += 100; stepGame(state, {}, .01);
+  p.x -= 100; stepGame(state, {}, .01);
+  assert.ok(state.events.includes('focusFull'));
+  assert.equal(state.events.includes('focusCandyPickup'), false);
+});
+
+test('Subidón regenerates energy at the increased rate', () => {
+  const state = newTestGame();
+  state.player.energy = 50;
+  state.boost = 1;
+
+  stepGame(state, {}, .1);
+
+  assert.equal(state.player.energy, 54);
+});
+
+test('the player flamethrower spends fuel every 0.25 seconds', () => {
+  const state = newTestGame(), p = state.player;
+  p.owned[8] = true; p.weapon = 8; p.ammo[8] = 10;
+
+  stepGame(state, { attack: true, aimX: 1 }, .01);
+  assert.equal(state.playerFlame.growthDuration, .12);
+  stepGame(state, { attack: true, aimX: 1 }, .25);
+
+  assert.equal(p.ammo[8], 8);
+});
+
+test('a robot pickup grants ten laser charges', () => {
+  const state = newTestGame(), p = state.player;
+  p.x = 1500; p.y = 1500; p.ammo[7] = 0; p.owned[7] = false;
+  state.alerted = true;
+  defeatEnemyWithRandomValues(state, {
+    kind: 'cop', rankId: 'mech', rankLabel: 'Robot', tier: 7, x: p.x + 25, y: p.y,
+    hp: 1, maxHp: 1, speed: 0, points: 14000, weaponIndex: null, vehicleType: 'mech', airborne: false,
+    cool: 100, fireRate: 1, shotSpeed: 780, shotDamage: 2, contactDamage: 2, windup: 0, angle: 0
+  });
+  assert.equal(p.owned[7], true);
+  assert.equal(p.ammo[7], 10);
+});
+
+test('police and soldiers receive only their corresponding weapon from ammo fallback', () => {
+  for (const [rankId, tier, expected, forbidden] of [
+    ['officer', 0, 2, 3],
+    ['soldier', 1, 3, 2]
+  ]) {
+    const state = newTestGame(), p = state.player;
+    p.x = 1500; p.y = 1500; p.owned.fill(false); p.owned[0] = true; p.ammo.fill(0);
+    state.alerted = true;
+    const rankLabel = rankId === 'officer' ? 'Policía' : 'Soldado';
+    defeatEnemyWithRandomValues(state, {
+      kind: 'cop', rankId, rankLabel, tier, x: p.x + 25, y: p.y,
+      hp: 1, maxHp: 1, speed: 0, points: 250, weaponIndex: expected, vehicleType: null, airborne: false,
+      cool: 100, fireRate: 1, shotSpeed: 255, shotDamage: 1, contactDamage: 1, windup: 0, angle: 0
+    }, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .99, 0]);
+    assert.equal(p.owned[expected], true, `${rankLabel} should give its matching weapon`);
+    assert.equal(p.owned[forbidden], false, `${rankLabel} should not give the other weapon`);
+  }
+});
+
+test('exosuit flame follows the player more slowly without changing its movement or firing cadence', () => {
+  const state = newTestGame(), p = state.player;
+  const exosuit = {
+    kind: 'cop', rankId: 'exosuit', rankLabel: 'Soldado exotraje', x: p.x + 150, y: p.y,
+    hp: 22, maxHp: 22, speed: 74, points: 9000, weaponIndex: 8, vehicleType: 'exosuit', airborne: false,
+    fireRate: 1.25, shotSpeed: 270, shotDamage: 1, contactDamage: 2, angle: 0, cool: 0, windup: 0
+  };
+  state.enemies.push(exosuit);
+
+  stepGame(state, {}, .1);
+
+  assert.equal(state.flames.length, 1);
+  assert.equal(state.flames[0].growthDuration, .15);
+  assert.ok(Math.abs(state.flames[0].angle - exosuit.angle - .16) < 1e-9);
+  assert.ok(Math.abs(exosuit.x - (p.x + 142.6)) < .01);
+  assert.ok(exosuit.cool > 1.24 && exosuit.cool < 1.36);
 });
 
 test('dash prevents damage while it is active', () => {
@@ -508,8 +691,23 @@ test('pedestrian world collision is measured at the feet against buildings', () 
 
   for (let step = 0; step < 30; step++)stepGame(state, {}, .1);
 
-  assert.ok(kid.y < building.collisionBounds.top - 17);
-  assert.ok(kid.y > building.collisionBounds.top - 25);
+  assert.ok(kid.y < building.collisionBounds.top - 34);
+  assert.ok(kid.y > building.collisionBounds.top - 40);
+});
+
+test('pedestrians stay outside the visual footprint of street lamps', () => {
+  const state = newTestGame(), lamp = state.world.lamps[0], kid = {
+    kind: 'kid', x: lamp.x, y: lamp.y - 25 - PLAYER_FOOT_OFFSET_Y - 20,
+    visitX: lamp.x, visitY: lamp.baseY + 40, waitingAtHouse: false, goingHome: false, emerging: 0, hide: 0, speed: 34, angle: Math.PI / 2,
+    hp: 1, maxHp: 1, houseWait: 4, monsterVariant: 0, cool: 4
+  };
+  state.player.x = MAP.width - 100; state.player.y = MAP.height - 100; state.enemies = [kid];
+
+  for (let step = 0; step < 30; step++) {
+    stepGame(state, {}, .1);
+    const footY = kid.y + PLAYER_FOOT_OFFSET_Y;
+    assert.ok(Math.abs(kid.x - lamp.x) >= 30 || footY <= lamp.y - 25 || footY >= lamp.baseY + 25);
+  }
 });
 
 test('player can move up beside either edge of a lamp base', () => {

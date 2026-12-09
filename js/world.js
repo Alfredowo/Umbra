@@ -96,7 +96,7 @@ export function createWorld() {
   return { buildings, buildingGrid, trees: [], gardens, lamps, lampGrid, decorations, cars, houses: buildings.filter(building => building.kind === 'house') };
 }
 
-export function blocked(x, y, r, world, edgeX = r, edgeY = r, maxX = MAP.width, maxY = MAP.height) {
+export function blocked(x, y, r, world, edgeX = r, edgeY = r, maxX = MAP.width, maxY = MAP.height, lampPaddingX = 0, lampPaddingY = lampPaddingX) {
   if (x < edgeX || y < edgeY || x > maxX - edgeX || y > maxY - edgeY) return true;
   for (const b of buildingsInBounds(world, x - r, y - r, x + r, y + r)) {
     const { left, top, right, bottom } = b.collisionBounds || { left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h };
@@ -105,10 +105,10 @@ export function blocked(x, y, r, world, edgeX = r, edgeY = r, maxX = MAP.width, 
     if (dx * dx + dy * dy < r * r) return true;
   }
   const halfWidth = LAMP_BASE_COLLISION_SIZE.width / 2, halfHeight = LAMP_BASE_COLLISION_SIZE.height / 2;
-  const lampReach = Math.max(halfWidth, halfHeight);
+  const lampReach = Math.max(halfWidth + lampPaddingX, halfHeight + lampPaddingY);
   for (const lamp of lampsInBounds(world, x - lampReach, y - lampReach, x + lampReach, y + lampReach)) {
     const dx = x - lamp.x, dy = y - lamp.baseY;
-    if (Math.abs(dx) < halfWidth && Math.abs(dy) < halfHeight) return true;
+    if (Math.abs(dx) < halfWidth + lampPaddingX && Math.abs(dy) < halfHeight + lampPaddingY) return true;
   }
   return false;
 }

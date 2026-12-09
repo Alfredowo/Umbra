@@ -39,12 +39,12 @@ function createArmorIcon() {
   ctx.drawImage(ART.pickups, tileSize * 3, 0, tileSize, tileSize, 0, 0, icon.width, icon.height);
   return icon;
 }
-function showFullArmorFeedback() {
-  ui.armorIcons.classList.remove('full-shake');
-  void ui.armorIcons.offsetWidth;
-  ui.armorIcons.classList.add('full-shake');
+function showFullResourceFeedback(element) {
+  element.classList.remove('full-shake');
+  void element.offsetWidth;
+  element.classList.add('full-shake');
 }
-ui.armorIcons.addEventListener('animationend', () => ui.armorIcons.classList.remove('full-shake'));
+for (const meter of [ui.armorIcons, ui.focusMeter]) meter.addEventListener('animationend', () => meter.classList.remove('full-shake'));
 
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1); width = innerWidth; height = innerHeight;
@@ -154,7 +154,8 @@ function frame(now) {
   if (state.active && !state.paused) {
     const input = actionInput(); stepGame(state, input, dt); mouseAttackQueued = false;
     for (const event of state.events) {
-      if (event === 'armorFull') { showFullArmorFeedback(); continue }
+      if (event === 'armorFull') { showFullResourceFeedback(ui.armorIcons); continue }
+      if (event === 'focusFull') { showFullResourceFeedback(ui.focusMeter); continue }
       audio.play(event, event === 'realityFlashGlitch' ? state.realityFlashDuration : undefined);
     }
     if (state.over) {
