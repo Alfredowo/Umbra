@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAP,buildingExit,blocked,createWorld} from '../js/world.js';
+import {MAP,PLAYER_FOOT_OFFSET_Y,LAMP_BASE_COLLISION_SIZE,buildingExit,blocked,createWorld} from '../js/world.js';
 
 test('houses fill a 2 by 2 layout per block without rotating the lower row',()=>{
   const world=createWorld();
@@ -10,6 +10,7 @@ test('houses fill a 2 by 2 layout per block without rotating the lower row',()=>
   assert.ok(buildings.every(building=>building.frontage==='south'));
   assert.equal(new Set(buildings.map(building=>building.x)).size,2);
   assert.equal(new Set(buildings.map(building=>building.y)).size,2);
+  assert.deepEqual([...new Set(buildings.map(building=>building.x))].sort((a,b)=>a-b),[220,412]);
   for(const rowY of new Set(buildings.map(building=>building.y))){
     const row=buildings.filter(building=>building.y===rowY).sort((a,b)=>a.x-b.x);
     assert.equal(row.length,2);
@@ -29,16 +30,59 @@ test('house body blocks the player while the front step remains reachable',()=>{
   }
 });
 
-test('autumn trees stay in the yard away from roads and grow beyond old props',()=>{
+test('building collision leaves a little room along each right edge',()=>{
+  const world=createWorld(),building=world.buildings[0],bounds=building.collisionBounds;
+
+  assert.equal(bounds.right,building.x+building.w-8);
+  assert.ok(blocked(bounds.right+4,(bounds.top+bounds.bottom)/2,8,world));
+  assert.ok(!blocked(bounds.right+8,(bounds.top+bounds.bottom)/2,8,world));
+});
+
+test('building collision is slightly inset along each left edge',()=>{
+  const world=createWorld(),building=world.buildings[0],bounds=building.collisionBounds;
+
+  assert.equal(bounds.left,building.x+1);
+  assert.ok(blocked(bounds.left-4,(bounds.top+bounds.bottom)/2,8,world));
+  assert.ok(!blocked(bounds.left-9,(bounds.top+bounds.bottom)/2,8,world));
+});
+
+test('building collision extends lower to catch the player feet at the back edge',()=>{
+  const world=createWorld(),building=world.buildings[0],bounds=building.collisionBounds;
+
+  assert.equal(bounds.bottom,building.y+building.h-8);
+  assert.ok(blocked(building.x+building.w/2,bounds.bottom-2,5,world));
+  assert.ok(!blocked(building.x+building.w/2,bounds.bottom+6,5,world));
+});
+
+test('lamp collision is limited to its base, with upper posts raised to the block corner',()=>{
+  const world=createWorld(),lamp=world.lamps[0];
+
+  assert.equal(lamp.y,MAP.street+43);
+  assert.equal(lamp.baseY,MAP.street+64);
+  assert.deepEqual(LAMP_BASE_COLLISION_SIZE,{width:22,height:22});
+  assert.ok(blocked(lamp.x,lamp.baseY,0,world));
+  assert.ok(!blocked(lamp.x,lamp.baseY-20,0,world));
+  assert.ok(blocked(lamp.x+10,lamp.baseY,0,world));
+  assert.ok(blocked(lamp.x-10,lamp.baseY,0,world));
+  assert.ok(!blocked(lamp.x+12,lamp.baseY,0,world));
+  assert.ok(!blocked(lamp.x-12,lamp.baseY,0,world));
+  assert.equal(PLAYER_FOOT_OFFSET_Y,12);
+});
+
+test('pumpkins and shrubs decorate the grass without adding collisions',()=>{
+  const world=createWorld(),secondWorld=createWorld();
+
+  assert.equal(world.decorations.length,MAP.width/MAP.block*MAP.height/MAP.block*2);
+  assert.equal(world.decorations.filter(item=>item.kind==='pumpkin').length,world.decorations.length/2);
+  assert.equal(world.decorations.filter(item=>item.kind==='shrub').length,world.decorations.length/2);
+  assert.ok(world.decorations.every(item=>!blocked(item.x,item.y,1,world)));
+  assert.notDeepEqual(world.decorations,secondWorld.decorations);
+});
+
+test('city generation no longer places trees',()=>{
   const world=createWorld();
 
-  assert.ok(world.trees.length>0);
-  assert.equal(world.trees.length,world.buildings.length);
-  assert.ok(world.trees.every(tree=>tree.r>=32));
-  assert.ok(world.trees.every(tree=>tree.x%MAP.block-tree.r>MAP.street));
-  assert.ok(world.trees.every(tree=>tree.x%MAP.block+tree.r<MAP.block));
-  assert.ok(world.trees.every(tree=>tree.y%MAP.block-tree.r>MAP.street));
-  assert.ok(world.trees.every(tree=>tree.y%MAP.block+tree.r<MAP.block));
+  assert.deepEqual(world.trees,[]);
 });
 
 test('garden grass patches sit beneath each facade and remain inside the block',()=>{

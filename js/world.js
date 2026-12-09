@@ -1,4 +1,7 @@
 export const MAP={width:5120,height:3840,street:132,block:640};
+export const LAMP_BASE_OFFSET=21;
+export const PLAYER_FOOT_OFFSET_Y=12;
+export const LAMP_BASE_COLLISION_SIZE=Object.freeze({width:22,height:22});
 const streetEnd=size=>Math.max(size,Math.floor((size-1)/MAP.block)*MAP.block+MAP.street);
 export const WALK_BOUNDS={width:streetEnd(MAP.width),height:streetEnd(MAP.height)};
 const CITY_COLUMNS=Math.ceil(MAP.width/MAP.block),CITY_ROWS=Math.ceil(MAP.height/MAP.block);
@@ -17,21 +20,34 @@ function buildingsInBounds(world,left,top,right,bottom){
   return candidates;
 }
 
+function lampsInBounds(world,left,top,right,bottom){
+  const grid=world.lampGrid;
+  if(!grid)return world.lamps||[];
+  const minColumn=Math.max(0,Math.floor(left/MAP.block)),maxColumn=Math.min(CITY_COLUMNS-1,Math.floor(right/MAP.block));
+  const minRow=Math.max(0,Math.floor(top/MAP.block)),maxRow=Math.min(CITY_ROWS-1,Math.floor(bottom/MAP.block));
+  const candidates=[];
+  for(let row=minRow;row<=maxRow;row++)for(let column=minColumn;column<=maxColumn;column++){
+    const bucket=grid.get(blockKey(column,row));
+    if(bucket)candidates.push(...bucket);
+  }
+  return candidates;
+}
+
 function buildingCollisionBounds(x,y,w,h){
-  return{left:x-4,top:y+4,right:x+w+4,bottom:y+h-20};
+  return{left:x+1,top:y+4,right:x+w-8,bottom:y+h-8};
 }
 
 export function createWorld(){
-  const buildings=[],trees=[],gardens=[],lamps=[],cars=[];
+  const buildings=[],gardens=[],lamps=[],decorations=[],cars=[],lampGrid=new Map();
   let n=0;
   for(let y=0;y+MAP.block<=WALK_BOUNDS.height;y+=MAP.block){
     for(let x=0;x+MAP.block<=WALK_BOUNDS.width;x+=MAP.block){
       const blockX=Math.floor(x/MAP.block),blockY=Math.floor(y/MAP.block);
       const placements=[
-        {x:x+232,y:y+230,w:136,h:140,frontage:'south'},
-        {x:x+400,y:y+230,w:136,h:140,frontage:'south'},
-        {x:x+232,y:y+420,w:136,h:140,frontage:'south'},
-        {x:x+400,y:y+420,w:136,h:140,frontage:'south'}
+        {x:x+220,y:y+230,w:136,h:140,frontage:'south'},
+        {x:x+412,y:y+230,w:136,h:140,frontage:'south'},
+        {x:x+220,y:y+420,w:136,h:140,frontage:'south'},
+        {x:x+412,y:y+420,w:136,h:140,frontage:'south'}
       ];
       for(let i=0;i<placements.length;i++){
         const id=n++,isShop=i===3&&(blockX+blockY)%3===0,facadeIndex=isShop?3:(id+blockX)%3,placement=placements[i];
@@ -44,20 +60,27 @@ export function createWorld(){
         gardens.push({buildingId:id,x:gardenX,y:gardenY,w:(MAP.block-MAP.street-64)/2,h:(MAP.block-MAP.street-64)/2,
           roundedCorners:{topLeft:i===0,topRight:i===1,bottomLeft:i===2,bottomRight:i===3}});
       }
-      const treeVariant=(blockX+blockY)%4;
-      trees.push(
-        {x:x+220,y:y+220,r:44,treeIndex:treeVariant},
-        {x:x+420,y:y+220,r:44,treeIndex:(treeVariant+1)%4},
-        {x:x+220,y:y+420,r:44,treeIndex:(treeVariant+2)%4},
-        {x:x+420,y:y+420,r:44,treeIndex:(treeVariant+3)%4}
-      );
       // Keep the visible post pixels close to the lawn corners, clear of the curb.
       lamps.push(
-        {x:x+184,y:y+196},
-        {x:x+588,y:y+196},
+        {x:x+184,y:y+175},
+        {x:x+588,y:y+175},
         {x:x+184,y:y+570},
         {x:x+588,y:y+570}
       );
+      const upperRow=Math.random()<.5,rowStart=upperRow?250:440;
+      const leftDecoration={x:x+188+Math.random()*8,y:y+rowStart+Math.random()*100};
+      const rightDecoration={x:x+572+Math.random()*18,y:y+rowStart+Math.random()*100};
+      if(Math.random()<.5){
+        decorations.push({kind:'pumpkin',...leftDecoration,w:42,h:34},{kind:'shrub',...rightDecoration,w:46,h:36});
+      }else{
+        decorations.push({kind:'shrub',...leftDecoration,w:46,h:36},{kind:'pumpkin',...rightDecoration,w:42,h:34});
+      }
+      const blockLamps=lamps.slice(-4);
+      for(const lamp of blockLamps){
+        lamp.baseY=lamp.y+LAMP_BASE_OFFSET;
+        lamp.blockX=blockX;lamp.blockY=blockY;
+      }
+      lampGrid.set(blockKey(blockX,blockY),blockLamps);
     }
   }
   const buildingGrid=new Map();
@@ -66,7 +89,7 @@ export function createWorld(){
     if(!buildingGrid.has(key))buildingGrid.set(key,[]);
     buildingGrid.get(key).push(building);
   }
-  return {buildings,buildingGrid,trees,gardens,lamps,cars,houses:buildings.filter(building=>building.kind==='house')};
+  return {buildings,buildingGrid,trees:[],gardens,lamps,lampGrid,decorations,cars,houses:buildings.filter(building=>building.kind==='house')};
 }
 
 export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.height){
@@ -76,6 +99,12 @@ export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.heig
     const nearestX=Math.max(left,Math.min(x,right)),nearestY=Math.max(top,Math.min(y,bottom));
     const dx=x-nearestX,dy=y-nearestY;
     if(dx*dx+dy*dy<r*r)return true;
+  }
+  const halfWidth=LAMP_BASE_COLLISION_SIZE.width/2,halfHeight=LAMP_BASE_COLLISION_SIZE.height/2;
+  const lampReach=Math.max(halfWidth,halfHeight);
+  for(const lamp of lampsInBounds(world,x-lampReach,y-lampReach,x+lampReach,y+lampReach)){
+    const dx=x-lamp.x,dy=y-lamp.baseY;
+    if(Math.abs(dx)<halfWidth&&Math.abs(dy)<halfHeight)return true;
   }
   return false;
 }
