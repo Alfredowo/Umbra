@@ -13,6 +13,11 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 4. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
 7. **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate.
 8. **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
+9. **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
+10. **Señuelo:** agregar un objeto que distraiga a los enemigos.
+11. **Iconos de objetos en el HUD:** reemplazar los textos de los objetos por iconos.
+12. **Textos y nombres de interfaz:** quitar del HUD las indicaciones de teclas que sobren y mejorar los nombres de objetos y efectos.
+13. **Rendimiento y migración a Godot:** migrar el juego a Godot y optimizar las etapas avanzadas con muchos enemigos. Investigar si el lag actual proviene de la lógica del juego o del entorno web/escritorio, y comprobar si la migración lo resuelve.
 
 ## Criterio para cerrar un pendiente
 
