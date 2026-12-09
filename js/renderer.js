@@ -36,14 +36,22 @@ export const artReady=Promise.all(artLoads);
 export function onArtProgress(listener){artProgressListener=listener;listener(loadedArt,artLoads.length)}
 export const WORLD_ZOOM=1.7;
 const BUILDING_OCCLUSION_HEIGHT=40;
-const PLAYER_OCCLUSION_HALF_WIDTH=12;
+const PEDESTRIAN_OCCLUSION_HALF_WIDTH=12;
 export function buildingOcclusionBounds(building){
   return{x:building.x,y:building.y,width:building.w,height:BUILDING_OCCLUSION_HEIGHT};
 }
-export function buildingOccludesPlayer(player,building){
-  const footY=player.y+PLAYER_FOOT_OFFSET_Y;
+export function groundActorDepthY(actor){return actor.y+PLAYER_FOOT_OFFSET_Y}
+export function buildingOccludesActor(actor,building){
+  const footY=groundActorDepthY(actor),halfWidth=actor.vehicleType&&actor.vehicleType!=='specter'?32:PEDESTRIAN_OCCLUSION_HALF_WIDTH;
   return footY>=building.y+10&&footY<=building.collisionBounds.top&&
-    player.x+PLAYER_OCCLUSION_HALF_WIDTH>building.x&&player.x-PLAYER_OCCLUSION_HALF_WIDTH<building.x+building.w;
+    actor.x+halfWidth>building.x&&actor.x-halfWidth<building.x+building.w;
+}
+export function buildingOccludesPlayer(player,building){return buildingOccludesActor(player,building)}
+export function groundDepthLayers(actors,lamps){
+  return[
+    ...actors.map(actor=>({kind:'actor',depthY:groundActorDepthY(actor),actor})),
+    ...lamps.map(lamp=>({kind:'lamp',depthY:lamp.baseY,lamp}))
+  ].sort((a,b)=>a.depthY-b.depthY||(a.kind===b.kind?0:a.kind==='lamp'?-1:1));
 }
 export function cameraPosition(player,width,height){
   const axis=(position,bound,viewSize)=>{
@@ -287,13 +295,7 @@ export function lampIsInFrontOfActor(lampBaseY,actorY){return actorY<lampBaseY}
 function drawLampPost(ctx,lamp){
   drawAtlasFit(ctx,ART.props,1,2,2,lamp.x,lamp.y,LAMP_POST_SIZE.width,LAMP_POST_SIZE.height);
 }
-function drawForegroundLampPosts(ctx,world,camera,view,actorY){
-  for(const lamp of world.lamps){
-    if(!lampIsInFrontOfActor(lamp.baseY,actorY)||!worldPointVisible(lamp.x,lamp.y,view,LAMP_POST_SIZE.height))continue;
-    drawLampPost(ctx,lamp);
-  }
-}
-function drawCity(ctx,w,h,s,world,camera,time,playerY){
+function drawCity(ctx,w,h,s,world,camera,time){
   ctx.save();ctx.translate(Math.round(w/2-camera.x),Math.round(h/2-camera.y));
   const left=camera.x-w/2-200,right=camera.x+w/2+200,top=camera.y-h/2-200,bottom=camera.y+h/2+200;
   const step=MAP.block;
@@ -325,25 +327,17 @@ function drawCity(ctx,w,h,s,world,camera,time,playerY){
     if(lamp.x<left-LAMP_LIGHT_RADIUS||lamp.x>right+LAMP_LIGHT_RADIUS||lamp.y<top-LAMP_LIGHT_RADIUS||lamp.y>bottom+LAMP_LIGHT_RADIUS)continue;
     drawLampLight(ctx,lamp.x,lamp.y);
   }
-  const cityObjects=[];
+  const cityObjects=[],visibleBuildings=[];
   for(const b of world.buildings){
     if(b.x<left-180||b.x>right+100||b.y<top-150||b.y>bottom+100)continue;
+    visibleBuildings.push(b);
     cityObjects.push({kind:'building',depth:b.y+b.h,object:b});
   }
-  for(const lamp of world.lamps){
-    if(lamp.x<left-LAMP_POST_SIZE.width/2||lamp.x>right+LAMP_POST_SIZE.width/2||lamp.y<top-LAMP_POST_SIZE.height/2||lamp.y>bottom+LAMP_POST_SIZE.height/2)continue;
-    cityObjects.push({kind:'lamp',depth:lamp.baseY,object:lamp});
-  }
-  const depthOrder={building:0,lamp:1};
-  cityObjects.sort((a,b)=>a.depth-b.depth||depthOrder[a.kind]-depthOrder[b.kind]);
+  cityObjects.sort((a,b)=>a.depth-b.depth);
   for(const cityObject of cityObjects){
     const object=cityObject.object;
-    if(cityObject.kind==='building'){
-      const facade=object.facadeIndex??(object.kind==='shop'?3:((object.id??0)%3));
-      drawAtlasFit(ctx,ART.rooftops,facade,2,2,object.x+object.w/2,object.y+object.h/2,object.w,object.h);
-    }else if(!lampIsInFrontOfActor(object.baseY,playerY)){
-      drawLampPost(ctx,object);
-    }
+    const facade=object.facadeIndex??(object.kind==='shop'?3:((object.id??0)%3));
+    drawAtlasFit(ctx,ART.rooftops,facade,2,2,object.x+object.w/2,object.y+object.h/2,object.w,object.h);
   }
   for(const decoration of world.decorations||[]){
     if(decoration.x<left-40||decoration.x>right+40||decoration.y<top-40||decoration.y>bottom+40)continue;
@@ -354,6 +348,7 @@ function drawCity(ctx,w,h,s,world,camera,time,playerY){
   drawExteriorStreet(ctx);
   drawMapBoundary(ctx);
   ctx.restore();
+  return visibleBuildings;
 }
 
 function drawHealthBar(ctx,x,y,hp,maxHp,width,color){
@@ -599,13 +594,13 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   const realityFlashKids=s.realityFlashKids||new Set();
   s.camera=camera;
   ctx.save();ctx.translate(width/2,height/2);ctx.scale(WORLD_ZOOM,WORLD_ZOOM);ctx.translate(-width/2,-height/2);
-  drawCity(ctx,width,height,s,world,camera,time,p.y+PLAYER_FOOT_OFFSET_Y);
+  const visibleBuildings=drawCity(ctx,width,height,s,world,camera,time);
   const playerMoving=Boolean(p.dash>0||previousPlayerPosition&&Math.hypot(p.x-previousPlayerPosition.x,p.y-previousPlayerPosition.y)>.35);
   previousPlayerPosition={x:p.x,y:p.y};
   const moveX=p.lastMoveX??0,moveY=p.lastMoveY??-1,moveAngle=Math.atan2(moveY,moveX);
   ctx.save();ctx.translate(width/2-camera.x,height/2-camera.y);
   for(const d of s.drops)if(worldPointVisible(d.x,d.y,view,32))drawDrop(ctx,d);
-  for(const e of s.enemies)if(e.hide<=0&&worldPointVisible(e.x,e.y,view,90)){
+  for(const e of s.enemies)if(e.airborne&&e.hide<=0&&worldPointVisible(e.x,e.y,view,90)){
     if(e.kind==='kid'&&e.emerging>0)ctx.globalAlpha=.62+.38*(1-e.emerging/.55);
     if(e.kind==='specter'&&e.emerging>0){
       const progress=1-e.emerging/.9;ctx.save();ctx.globalAlpha=.45*(1-progress);drawCombatSprite(ctx,11,e.x,e.y+8,28+progress*40,17+progress*11);ctx.restore();
@@ -640,19 +635,37 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   for(const b of s.shots)if(projectileVisible(b,view))drawProjectile(ctx,b);
   for(const q of s.particles)if(worldPointVisible(q.x,q.y,view,16)){ctx.globalAlpha=Math.min(1,q.life*3);drawCombatSprite(ctx,q.life>.42?14:15,q.x,q.y,q.life>.42?8:16,q.life>.42?8:16)}ctx.globalAlpha=1;
   const playerFlashing=s.player.invuln>0||s.player.hitFlash>0;
-  if(!playerFlashing||Math.floor(realTime/100)%8<5){
-    drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving,0,'',p.invuln>0||p.hitFlash>0);
-    if(p.dash>0){const dashX=p.dashX??moveX,dashY=p.dashY??moveY,dashAngle=Math.atan2(dashY,dashX);ctx.globalAlpha=.24;drawPerson(ctx,p.x-dashX*23,p.y-dashY*23,'player',dashX,dashY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,dashAngle,playerMoving);ctx.globalAlpha=1}
+  const groundActors=s.enemies.filter(e=>!e.airborne&&e.hide<=0&&worldPointVisible(e.x,e.y,view,90));
+  groundActors.push(p);
+  const visibleLamps=world.lamps.filter(lamp=>worldPointVisible(lamp.x,lamp.y,view,LAMP_POST_SIZE.height));
+  for(const depthEntry of groundDepthLayers(groundActors,visibleLamps)){
+    if(depthEntry.kind==='lamp'){drawLampPost(ctx,depthEntry.lamp);continue}
+    const actor=depthEntry.actor;
+    if(actor===p){
+      if(!playerFlashing||Math.floor(realTime/100)%8<5){
+        drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving,0,'',p.invuln>0||p.hitFlash>0);
+        if(p.dash>0){const dashX=p.dashX??moveX,dashY=p.dashY??moveY,dashAngle=Math.atan2(dashY,dashX);ctx.globalAlpha=.24;drawPerson(ctx,p.x-dashX*23,p.y-dashY*23,'player',dashX,dashY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,dashAngle,playerMoving);ctx.globalAlpha=1}
+      }
+    }else{
+      if(actor.kind==='kid'&&actor.emerging>0)ctx.globalAlpha=.62+.38*(1-actor.emerging/.55);
+      if(actor.kind==='specter'&&actor.emerging>0){
+        const progress=1-actor.emerging/.9;ctx.save();ctx.globalAlpha=.45*(1-progress);drawCombatSprite(ctx,11,actor.x,actor.y+8,28+progress*40,17+progress*11);ctx.restore();
+        ctx.globalAlpha=.12+.48*progress;
+      }
+      const monsterVariant=actor.kind==='kid'?(actor.monsterVariant??0):0;
+      drawPerson(ctx,actor.x,actor.y,actor.kind,0,0,time,actor.vehicleType,actor.hp,actor.maxHp,actor.rankLabel,actor.uniform,actor.weaponIndex,actor.angle??Math.PI/2,actor.speed>0,monsterVariant,actor.rankId,false,realityFlashKids.has(actor)?flashVisual?.childReveal??0:0);
+      if(actor.rankId==='alienTroop'&&actor.spawnProtection>0)drawAlienSpawnShield(ctx,actor,time);
+      ctx.globalAlpha=1;
+    }
+    for(const building of visibleBuildings){
+      if(!buildingOccludesActor(actor,building))continue;
+      const facade=building.facadeIndex??(building.kind==='shop'?3:((building.id??0)%3));
+      const occlusion=buildingOcclusionBounds(building);
+      ctx.save();ctx.beginPath();ctx.rect(occlusion.x,occlusion.y,occlusion.width,occlusion.height);ctx.clip();
+      drawAtlasFit(ctx,ART.rooftops,facade,2,2,building.x+building.w/2,building.y+building.h/2,building.w,building.h);
+      ctx.restore();
+    }
   }
-  for(const building of world.buildings){
-    if(!buildingOccludesPlayer(p,building))continue;
-    const facade=building.facadeIndex??(building.kind==='shop'?3:((building.id??0)%3));
-    const occlusion=buildingOcclusionBounds(building);
-    ctx.save();ctx.beginPath();ctx.rect(occlusion.x,occlusion.y,occlusion.width,occlusion.height);ctx.clip();
-    drawAtlasFit(ctx,ART.rooftops,facade,2,2,building.x+building.w/2,building.y+building.h/2,building.w,building.h);
-    ctx.restore();
-  }
-  drawForegroundLampPosts(ctx,world,camera,view,p.y+PLAYER_FOOT_OFFSET_Y);
   if(p.attackAnim>0){
     const aimAngle=Math.atan2(p.fy,p.fx),progress=Math.max(0,Math.min(1,1-p.attackAnim/Math.max(.01,p.attackDuration||.16)));
     if(p.attackWeapon===1){

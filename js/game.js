@@ -61,6 +61,9 @@ function rotateToward(current,target,maxDelta){
 }
 const actorGroup=e=>e.airborne?'air':'ground';
 const actorRadius=e=>e.airborne?30:e.kind==='kid'?12:e.vehicleType==='tank'?32:e.vehicleType==='mech'?38:e.vehicleType?28:15;
+const isPedestrianActor=e=>!e.airborne&&(!e.vehicleType||e.vehicleType==='specter');
+const actorCollisionY=(actor,y)=>y+(isPedestrianActor(actor)?PLAYER_FOOT_OFFSET_Y:0);
+const actorBlocked=(actor,x,y,radius,world)=>blocked(x,actorCollisionY(actor,y),radius,world);
 const actorsCrowded=(a,b)=>actorGroup(a)===actorGroup(b)&&distance(a,b)<actorRadius(a)+actorRadius(b);
 function segmentDistance(px,py,x1,y1,x2,y2){
   const dx=x2-x1,dy=y2-y1,len=dx*dx+dy*dy;
@@ -235,7 +238,7 @@ function patrolWaypoint(s,actor){
   let best=null,bestDistance=-Infinity;
   for(let i=0;i<48;i++){
     const point={x:minX+radius+Math.random()*Math.max(0,maxX-minX-radius*2),y:minY+radius+Math.random()*Math.max(0,maxY-minY-radius*2)};
-    if(blocked(point.x,point.y,radius,s.world))continue;
+    if(actorBlocked(actor,point.x,point.y,radius,s.world))continue;
     const separation=distance(actor,point);
     if(separation>bestDistance){best=point;bestDistance=separation}
   }
@@ -248,7 +251,7 @@ function spawnCityPatrol(s,column,row){
   let best=null,bestClearance=-Infinity;
   for(let i=0;i<80;i++){
     const point={x:minX+Math.random()*(maxX-minX),y:minY+Math.random()*(maxY-minY)};
-    if(blocked(point.x,point.y,radius,s.world))continue;
+    if(actorBlocked({kind:'cop',airborne:Boolean(rank.airborne),vehicleType:rank.vehicleType},point.x,point.y,radius,s.world))continue;
     const clearance=s.enemies.reduce((nearest,other)=>{
       if(other.kind!=='cop'||!other.isPatrol)return nearest;
       return Math.min(nearest,distance(point,other)-radius-actorRadius(other)-260);
@@ -335,7 +338,7 @@ function testSpawnPoint(s,rank){
     const distanceFromPlayer=minRadius+Math.random()*(maxRadius-minRadius);
     const point={x:s.player.x+Math.cos(angle)*distanceFromPlayer,y:s.player.y+Math.sin(angle)*distanceFromPlayer};
     if(point.x<radius+20||point.y<radius+20||point.x>MAP.width-radius-20||point.y>MAP.height-radius-20)continue;
-    if(!actor.airborne&&rank.id!=='specter'&&blocked(point.x,point.y,radius,s.world))continue;
+    if(!actor.airborne&&rank.id!=='specter'&&actorBlocked(actor,point.x,point.y,radius,s.world))continue;
     const candidate={...actor,...point};
     if(s.enemies.some(other=>actorsCrowded(candidate,other)))continue;
     return point;
@@ -672,7 +675,7 @@ function moveActor(s,actor,dx,dy,speed,dt,radius){
       const minimum=actorRadius(actor)+actorRadius(other),oldDistance=distance(actor,other),newDistance=Math.hypot(nx-other.x,ny-other.y);
       return newDistance<minimum&&newDistance<=oldDistance;
     });
-    if((airborne||actor.intangible||!blocked(nx,ny,radius,s.world))&&!collidesWithActor){
+    if((airborne||actor.intangible||!actorBlocked(actor,nx,ny,radius,s.world))&&!collidesWithActor){
       const oldX=actor.x,oldY=actor.y;actor.x=nx;actor.y=ny;updateActorSpatialIndex(s,actor,oldX,oldY);
       const targetAngle=Math.atan2(dy,dx);
       actor.angle=actor.vehicleType?rotateToward(actor.angle??targetAngle,targetAngle,ENEMY_SPRITE_TURN_RATE*dt):targetAngle;

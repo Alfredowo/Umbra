@@ -6,7 +6,7 @@ globalThis.Image=class TestImage{
   set src(value){this.source=value}
 };
 
-const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles,buildingOccludesPlayer,buildingOcclusionBounds}=await import('../js/renderer.js');
+const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles,buildingOccludesPlayer,buildingOcclusionBounds,buildingOccludesActor,groundActorDepthY,groundDepthLayers}=await import('../js/renderer.js');
 const {REALITY_FLASH_DURATION,REALITY_FLASH_PRELUDE,REALITY_FLASH_TRANSITION_IN,REALITY_FLASH_CHILD_DURATION,REALITY_FLASH_TRANSITION_OUT}=await import('../js/game.js');
 const {MAP}=await import('../js/world.js');
 
@@ -14,9 +14,25 @@ test('house facade leaves only the top of the player visible at its upper edge',
   const building={x:100,y:200,w:136,h:140,collisionBounds:{left:101,top:232,right:228,bottom:332}};
 
   assert.ok(buildingOccludesPlayer({x:150,y:217},building));
+  assert.ok(buildingOccludesActor({kind:'kid',x:150,y:217},building));
   assert.ok(!buildingOccludesPlayer({x:150,y:197},building));
   assert.ok(!buildingOccludesPlayer({x:250,y:217},building));
   assert.deepEqual(buildingOcclusionBounds(building),{x:100,y:200,width:136,height:40});
+});
+
+test('ground NPC lamp depth is measured from its feet',()=>{
+  const npc={kind:'cop',x:150,y:88};
+
+  assert.equal(groundActorDepthY(npc),100);
+  assert.equal(lampIsInFrontOfActor(100,groundActorDepthY(npc)),false);
+  assert.equal(lampIsInFrontOfActor(101,groundActorDepthY(npc)),true);
+});
+
+test('ground NPCs and lamps are drawn in feet-depth order',()=>{
+  const above={kind:'kid',x:150,y:70},below={kind:'cop',x:150,y:90},lamp={x:150,y:80,baseY:90};
+  const layers=groundDepthLayers([below,above],[lamp]);
+
+  assert.deepEqual(layers.map(layer=>layer.kind==='lamp'?layer.lamp:layer.actor),[above,lamp,below]);
 });
 
 test('sidewalk sprite bands sit outside the asphalt on both edges of each street',()=>{
