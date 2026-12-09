@@ -1,188 +1,188 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-globalThis.Image=class TestImage{
-  constructor(){this.complete=true;this.naturalWidth=64;this.naturalHeight=64}
-  set src(value){this.source=value}
+globalThis.Image = class TestImage {
+  constructor() { this.complete = true; this.naturalWidth = 64; this.naturalHeight = 64 }
+  set src(value) { this.source = value }
 };
 
-const {realityFlashVisualState,realityFlashProcessingSize,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles,buildingOccludesPlayer,buildingOcclusionBounds,buildingOccludesActor,groundActorDepthY,groundDepthLayers}=await import('../js/renderer.js');
-const {REALITY_FLASH_DURATION,REALITY_FLASH_PRELUDE,REALITY_FLASH_TRANSITION_IN,REALITY_FLASH_CHILD_DURATION,REALITY_FLASH_TRANSITION_OUT}=await import('../js/game.js');
-const {MAP}=await import('../js/world.js');
+const { realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers } = await import('../js/renderer.js');
+const { REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION, REALITY_FLASH_TRANSITION_OUT } = await import('../js/game.js');
+const { MAP } = await import('../js/world.js');
 
-let distortionImage=null,distortionOutput=null,distortionReadbackSize=null,distortionSurfaceDrawSize=null;
-const distortionSurfaceContext={drawImage(_canvas,_x,_y,width,height){distortionSurfaceDrawSize={width,height}},getImageData(_x,_y,width,height){distortionReadbackSize={width,height};return distortionImage},putImageData(image){distortionOutput=image.data}};
-const distortionSurface={width:0,height:0,getContext:()=>distortionSurfaceContext};
-function distortionContext(image,width,height){
-  distortionImage=image;distortionOutput=null;distortionReadbackSize=null;distortionSurfaceDrawSize=null;
-  const canvas={width,height,ownerDocument:{createElement:()=>distortionSurface}};
-  return{canvas,save(){},restore(){},setTransform(){},drawImage(){}};
+let distortionImage = null, distortionOutput = null, distortionReadbackSize = null, distortionSurfaceDrawSize = null;
+const distortionSurfaceContext = { drawImage(_canvas, _x, _y, width, height) { distortionSurfaceDrawSize = { width, height } }, getImageData(_x, _y, width, height) { distortionReadbackSize = { width, height }; return distortionImage }, putImageData(image) { distortionOutput = image.data } };
+const distortionSurface = { width: 0, height: 0, getContext: () => distortionSurfaceContext };
+function distortionContext(image, width, height) {
+  distortionImage = image; distortionOutput = null; distortionReadbackSize = null; distortionSurfaceDrawSize = null;
+  const canvas = { width, height, ownerDocument: { createElement: () => distortionSurface } };
+  return { canvas, save() { }, restore() { }, setTransform() { }, drawImage() { } };
 }
 
-test('house facade leaves only the top of the player visible at its upper edge',()=>{
-  const building={x:100,y:200,w:136,h:140,collisionBounds:{left:101,top:232,right:228,bottom:332}};
+test('house facade leaves only the top of the player visible at its upper edge', () => {
+  const building = { x: 100, y: 200, w: 136, h: 140, collisionBounds: { left: 101, top: 232, right: 228, bottom: 332 } };
 
-  assert.ok(buildingOccludesPlayer({x:150,y:217},building));
-  assert.ok(buildingOccludesActor({kind:'kid',x:150,y:217},building));
-  assert.ok(!buildingOccludesPlayer({x:150,y:197},building));
-  assert.ok(!buildingOccludesPlayer({x:250,y:217},building));
-  assert.deepEqual(buildingOcclusionBounds(building),{x:100,y:200,width:136,height:40});
+  assert.ok(buildingOccludesPlayer({ x: 150, y: 217 }, building));
+  assert.ok(buildingOccludesActor({ kind: 'kid', x: 150, y: 217 }, building));
+  assert.ok(!buildingOccludesPlayer({ x: 150, y: 197 }, building));
+  assert.ok(!buildingOccludesPlayer({ x: 250, y: 217 }, building));
+  assert.deepEqual(buildingOcclusionBounds(building), { x: 100, y: 200, width: 136, height: 40 });
 });
 
-test('ground NPC lamp depth is measured from its feet',()=>{
-  const npc={kind:'cop',x:150,y:88};
+test('ground NPC lamp depth is measured from its feet', () => {
+  const npc = { kind: 'cop', x: 150, y: 88 };
 
-  assert.equal(groundActorDepthY(npc),100);
-  assert.equal(lampIsInFrontOfActor(100,groundActorDepthY(npc)),false);
-  assert.equal(lampIsInFrontOfActor(101,groundActorDepthY(npc)),true);
+  assert.equal(groundActorDepthY(npc), 100);
+  assert.equal(lampIsInFrontOfActor(100, groundActorDepthY(npc)), false);
+  assert.equal(lampIsInFrontOfActor(101, groundActorDepthY(npc)), true);
 });
 
-test('ground NPCs and lamps are drawn in feet-depth order',()=>{
-  const above={kind:'kid',x:150,y:70},below={kind:'cop',x:150,y:90},lamp={x:150,y:80,baseY:90};
-  const layers=groundDepthLayers([below,above],[lamp]);
+test('ground NPCs and lamps are drawn in feet-depth order', () => {
+  const above = { kind: 'kid', x: 150, y: 70 }, below = { kind: 'cop', x: 150, y: 90 }, lamp = { x: 150, y: 80, baseY: 90 };
+  const layers = groundDepthLayers([below, above], [lamp]);
 
-  assert.deepEqual(layers.map(layer=>layer.kind==='lamp'?layer.lamp:layer.actor),[above,lamp,below]);
+  assert.deepEqual(layers.map(layer => layer.kind === 'lamp' ? layer.lamp : layer.actor), [above, lamp, below]);
 });
 
-test('sidewalk sprite bands sit outside the asphalt on both edges of each street',()=>{
-  const vertical=sidewalkBands(2),horizontal=sidewalkBands(2,'horizontal');
+test('sidewalk sprite bands sit outside the asphalt on both edges of each street', () => {
+  const vertical = sidewalkBands(2), horizontal = sidewalkBands(2, 'horizontal');
 
-  assert.deepEqual(vertical.slice(0,2).map(({x,width,y,height})=>[x,width,y,height]),[[1248,32,132,508],[1412,32,132,508]]);
-  assert.deepEqual(horizontal.slice(0,2).map(({y,height,x,width})=>[y,height,x,width]),[[1248,32,132,508],[1412,32,132,508]]);
-  assert.equal(vertical.length,12);
-  assert.equal(horizontal.length,16);
-  assert.ok(vertical.every(band=>band.height>0));
-  assert.ok(horizontal.every(band=>band.width>0));
-  assert.ok(vertical.every(band=>Math.floor(band.y/MAP.block)===Math.floor((band.y+band.height-1)/MAP.block)));
-  assert.ok(horizontal.every(band=>Math.floor(band.x/MAP.block)===Math.floor((band.x+band.width-1)/MAP.block)));
+  assert.deepEqual(vertical.slice(0, 2).map(({ x, width, y, height }) => [x, width, y, height]), [[1248, 32, 132, 508], [1412, 32, 132, 508]]);
+  assert.deepEqual(horizontal.slice(0, 2).map(({ y, height, x, width }) => [y, height, x, width]), [[1248, 32, 132, 508], [1412, 32, 132, 508]]);
+  assert.equal(vertical.length, 12);
+  assert.equal(horizontal.length, 16);
+  assert.ok(vertical.every(band => band.height > 0));
+  assert.ok(horizontal.every(band => band.width > 0));
+  assert.ok(vertical.every(band => Math.floor(band.y / MAP.block) === Math.floor((band.y + band.height - 1) / MAP.block)));
+  assert.ok(horizontal.every(band => Math.floor(band.x / MAP.block) === Math.floor((band.x + band.width - 1) / MAP.block)));
 });
 
-test('sidewalk corner sprites cover the four curb turns at an intersection',()=>{
-  const corners=sidewalkCornerTiles(2,3);
+test('sidewalk corner sprites cover the four curb turns at an intersection', () => {
+  const corners = sidewalkCornerTiles(2, 3);
 
-  assert.deepEqual(corners.map(({x,y,index,size})=>[x,y,index,size]),[
-    [1248,1888,0,32],[1412,1888,1,32],[1248,2052,2,32],[1412,2052,3,32]
+  assert.deepEqual(corners.map(({ x, y, index, size }) => [x, y, index, size]), [
+    [1248, 1888, 0, 32], [1412, 1888, 1, 32], [1248, 2052, 2, 32], [1412, 2052, 3, 32]
   ]);
 });
 
-test('autumn leaf litter is stable, sparse, and bounded to each paving cell',()=>{
-  let populated=0,empty=0;
-  let sampleCell=null,sampleCluster=null;
-  for(let row=-20;row<20;row++)for(let column=-20;column<20;column++){
-    const cluster=autumnLeafClusterAt(column,row);
-    if(cluster){
+test('autumn leaf litter is stable, sparse, and bounded to each paving cell', () => {
+  let populated = 0, empty = 0;
+  let sampleCell = null, sampleCluster = null;
+  for (let row = -20; row < 20; row++)for (let column = -20; column < 20; column++) {
+    const cluster = autumnLeafClusterAt(column, row);
+    if (cluster) {
       populated++;
-      if(!sampleCell){sampleCell={column,row};sampleCluster=cluster}
-    }else empty++;
+      if (!sampleCell) { sampleCell = { column, row }; sampleCluster = cluster }
+    } else empty++;
   }
-  assert.ok(populated>0&&empty>populated);
-  assert.ok(populated/1600>=.18&&populated/1600<=.25);
-  assert.deepEqual(autumnLeafClusterAt(sampleCell.column,sampleCell.row),sampleCluster);
-  assert.ok(sampleCluster.x>=0&&sampleCluster.x<112&&sampleCluster.y>=0&&sampleCluster.y<112);
-  assert.ok(sampleCluster.leaves.length>=2&&sampleCluster.leaves.length<=4);
-  assert.ok(sampleCluster.leaves.every(leaf=>leaf.color.startsWith('#')));
+  assert.ok(populated > 0 && empty > populated);
+  assert.ok(populated / 1600 >= .18 && populated / 1600 <= .25);
+  assert.deepEqual(autumnLeafClusterAt(sampleCell.column, sampleCell.row), sampleCluster);
+  assert.ok(sampleCluster.x >= 0 && sampleCluster.x < 112 && sampleCluster.y >= 0 && sampleCluster.y < 112);
+  assert.ok(sampleCluster.leaves.length >= 2 && sampleCluster.leaves.length <= 4);
+  assert.ok(sampleCluster.leaves.every(leaf => leaf.color.startsWith('#')));
 });
 
-test('street lamp light is a translucent golden radial glow that fades at its edge',()=>{
-  const stops=[],calls=[];let fillStyle;
-  const gradient={addColorStop:(position,color)=>stops.push({position,color})};
-  const ctx={
-    save(){},restore(){},beginPath(){},fill(){calls.push('fill')},
-    createRadialGradient:(...args)=>{calls.push(args);return gradient},
-    arc:(...args)=>calls.push(args),
-    set fillStyle(value){fillStyle=value}
+test('street lamp light is a translucent golden radial glow that fades at its edge', () => {
+  const stops = [], calls = []; let fillStyle;
+  const gradient = { addColorStop: (position, color) => stops.push({ position, color }) };
+  const ctx = {
+    save() { }, restore() { }, beginPath() { }, fill() { calls.push('fill') },
+    createRadialGradient: (...args) => { calls.push(args); return gradient },
+    arc: (...args) => calls.push(args),
+    set fillStyle(value) { fillStyle = value }
   };
 
-  drawLampLight(ctx,40,70,64);
+  drawLampLight(ctx, 40, 70, 64);
 
-  assert.deepEqual(calls[0],[40,70,0,40,70,64]);
-  assert.deepEqual(calls[1],[40,70,64,0,Math.PI*2]);
-  assert.equal(fillStyle,gradient);
-  assert.equal(calls[2],'fill');
-  assert.ok(stops.length>=3);
-  const parsedStops=stops.map(({color})=>{
-    const [,red,green,blue,alpha]=color.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/)||[];
-    assert.ok(Number(red)>Number(green)&&Number(green)>Number(blue));
-    assert.ok(Number(green)/Number(red)>.48&&Number(green)/Number(red)<.68);
+  assert.deepEqual(calls[0], [40, 70, 0, 40, 70, 64]);
+  assert.deepEqual(calls[1], [40, 70, 64, 0, Math.PI * 2]);
+  assert.equal(fillStyle, gradient);
+  assert.equal(calls[2], 'fill');
+  assert.ok(stops.length >= 3);
+  const parsedStops = stops.map(({ color }) => {
+    const [, red, green, blue, alpha] = color.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/) || [];
+    assert.ok(Number(red) > Number(green) && Number(green) > Number(blue));
+    assert.ok(Number(green) / Number(red) > .48 && Number(green) / Number(red) < .68);
     return Number(alpha);
   });
-  assert.ok(parsedStops[0]>=.28&&parsedStops[0]<=.32);
-  assert.ok(parsedStops.every((alpha,index)=>index===0||alpha<parsedStops[index-1]));
-  assert.deepEqual(stops.map(stop=>stop.position),[0,.16,.42,.72,1]);
-  assert.ok(parsedStops[1]<=.17&&parsedStops[2]<=.06&&parsedStops[3]<=.02);
-  assert.equal(stops.at(-1).position,1);
-  assert.equal(stops.at(-1).color.endsWith(', 0)'),true);
+  assert.ok(parsedStops[0] >= .28 && parsedStops[0] <= .32);
+  assert.ok(parsedStops.every((alpha, index) => index === 0 || alpha < parsedStops[index - 1]));
+  assert.deepEqual(stops.map(stop => stop.position), [0, .16, .42, .72, 1]);
+  assert.ok(parsedStops[1] <= .17 && parsedStops[2] <= .06 && parsedStops[3] <= .02);
+  assert.equal(stops.at(-1).position, 1);
+  assert.equal(stops.at(-1).color.endsWith(', 0)'), true);
 });
 
-test('street lamps keep their original bounds while the light pool remains large',()=>{
-  assert.deepEqual(LAMP_POST_SIZE,{width:40,height:52});
-  assert.equal(LAMP_LIGHT_RADIUS,82);
+test('street lamps keep their original bounds while the light pool remains large', () => {
+  assert.deepEqual(LAMP_POST_SIZE, { width: 40, height: 52 });
+  assert.equal(LAMP_LIGHT_RADIUS, 82);
 });
 
-test('lamp posts render over actors above their base and behind actors below it',()=>{
-  assert.equal(lampIsInFrontOfActor(100,90),true);
-  assert.equal(lampIsInFrontOfActor(100,110),false);
-  assert.equal(lampIsInFrontOfActor(100,100),false);
+test('lamp posts render over actors above their base and behind actors below it', () => {
+  assert.equal(lampIsInFrontOfActor(100, 90), true);
+  assert.equal(lampIsInFrontOfActor(100, 110), false);
+  assert.equal(lampIsInFrontOfActor(100, 100), false);
 });
 
-test('reality flash reveals selected children, holds reality, then returns to monsters',()=>{
-  const revealStart=REALITY_FLASH_PRELUDE/REALITY_FLASH_DURATION;
-  const revealProgress=(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN)/REALITY_FLASH_DURATION;
-  const returnStart=(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN+REALITY_FLASH_CHILD_DURATION)/REALITY_FLASH_DURATION;
-  const returnProgress=(returnStart+1)/2;
-  const opening=realityFlashVisualState(0);
-  const rupture=realityFlashVisualState((revealStart+revealProgress)/2);
-  const reality=realityFlashVisualState((revealProgress+returnStart)/2);
-  const extendedReality=realityFlashVisualState(returnStart);
-  const returning=realityFlashVisualState(returnProgress);
-  const returnRupture=realityFlashVisualState(returnProgress);
-  const returned=realityFlashVisualState(1);
+test('reality flash reveals selected children, holds reality, then returns to monsters', () => {
+  const revealStart = REALITY_FLASH_PRELUDE / REALITY_FLASH_DURATION;
+  const revealProgress = (REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN) / REALITY_FLASH_DURATION;
+  const returnStart = (REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION) / REALITY_FLASH_DURATION;
+  const returnProgress = (returnStart + 1) / 2;
+  const opening = realityFlashVisualState(0);
+  const rupture = realityFlashVisualState((revealStart + revealProgress) / 2);
+  const reality = realityFlashVisualState((revealProgress + returnStart) / 2);
+  const extendedReality = realityFlashVisualState(returnStart);
+  const returning = realityFlashVisualState(returnProgress);
+  const returnRupture = realityFlashVisualState(returnProgress);
+  const returned = realityFlashVisualState(1);
 
-  assert.equal(opening.childReveal,0);
-  assert.ok(rupture.childReveal>0&&rupture.childReveal<1);
-  assert.ok(rupture.distortion>.5);
-  assert.equal(reality.childReveal,1);
-  assert.equal(extendedReality.childReveal,1);
-  assert.ok(returning.childReveal>0&&returning.childReveal<1);
-  assert.equal(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN+REALITY_FLASH_CHILD_DURATION+REALITY_FLASH_TRANSITION_OUT,REALITY_FLASH_DURATION);
-  assert.ok(reality.distortion<.01);
-  assert.ok(returnRupture.childReveal>0&&returnRupture.childReveal<1);
-  assert.ok(returnRupture.distortion>.2);
-  assert.equal(returned.childReveal,0);
+  assert.equal(opening.childReveal, 0);
+  assert.ok(rupture.childReveal > 0 && rupture.childReveal < 1);
+  assert.ok(rupture.distortion > .5);
+  assert.equal(reality.childReveal, 1);
+  assert.equal(extendedReality.childReveal, 1);
+  assert.ok(returning.childReveal > 0 && returning.childReveal < 1);
+  assert.equal(REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION + REALITY_FLASH_TRANSITION_OUT, REALITY_FLASH_DURATION);
+  assert.ok(reality.distortion < .01);
+  assert.ok(returnRupture.childReveal > 0 && returnRupture.childReveal < 1);
+  assert.ok(returnRupture.distortion > .2);
+  assert.equal(returned.childReveal, 0);
 });
 
-test('reality flash glitch visibly separates color channels at full rupture strength',()=>{
-  const width=20,height=1,image={data:new Uint8ClampedArray(width*4)};
-  for(let x=0;x<width;x++){
-    const i=x*4;image.data[i]=x*10;image.data[i+1]=x*10;image.data[i+2]=x*10;image.data[i+3]=255;
+test('reality flash glitch visibly separates color channels at full rupture strength', () => {
+  const width = 20, height = 1, image = { data: new Uint8ClampedArray(width * 4) };
+  for (let x = 0; x < width; x++) {
+    const i = x * 4; image.data[i] = x * 10; image.data[i + 1] = x * 10; image.data[i + 2] = x * 10; image.data[i + 3] = 255;
   }
-  const ctx=distortionContext(image,width,height);
+  const ctx = distortionContext(image, width, height);
 
-  drawRealityFlashDistortion(ctx,width,height,0,1,0);
+  drawRealityFlashDistortion(ctx, width, height, 0, 1, 0);
 
-  const pixel=10*4;
-  assert.ok(distortionOutput[pixel]-distortionOutput[pixel+2]>=60);
+  const pixel = 10 * 4;
+  assert.ok(distortionOutput[pixel] - distortionOutput[pixel + 2] >= 60);
 });
 
-test('reality flash pixel processing stays bounded on high-resolution canvases',()=>{
-  assert.deepEqual(realityFlashProcessingSize(3840,2160),{width:960,height:540});
-  assert.deepEqual(realityFlashProcessingSize(320,180),{width:320,height:180});
-  const ctx=distortionContext({data:new Uint8ClampedArray(960*540*4)},3840,2160);
+test('reality flash pixel processing stays bounded on high-resolution canvases', () => {
+  assert.deepEqual(realityFlashProcessingSize(3840, 2160), { width: 960, height: 540 });
+  assert.deepEqual(realityFlashProcessingSize(320, 180), { width: 320, height: 180 });
+  const ctx = distortionContext({ data: new Uint8ClampedArray(960 * 540 * 4) }, 3840, 2160);
 
-  drawRealityFlashDistortion(ctx,3840,2160,.5,1,0);
+  drawRealityFlashDistortion(ctx, 3840, 2160, .5, 1, 0);
 
-  assert.deepEqual(distortionSurfaceDrawSize,{width:960,height:540});
-  assert.deepEqual(distortionReadbackSize,{width:960,height:540});
+  assert.deepEqual(distortionSurfaceDrawSize, { width: 960, height: 540 });
+  assert.deepEqual(distortionReadbackSize, { width: 960, height: 540 });
 });
 
-test('reality flash horizontal displacement keeps its previous low-amplitude motion',()=>{
-  const width=80,image={data:new Uint8ClampedArray(width*4)};
-  for(let x=0;x<width;x++){
-    const i=x*4;image.data[i]=x*2;image.data[i+1]=x*2;image.data[i+2]=x*2;image.data[i+3]=255;
+test('reality flash horizontal displacement keeps its previous low-amplitude motion', () => {
+  const width = 80, image = { data: new Uint8ClampedArray(width * 4) };
+  for (let x = 0; x < width; x++) {
+    const i = x * 4; image.data[i] = x * 2; image.data[i + 1] = x * 2; image.data[i + 2] = x * 2; image.data[i + 3] = 255;
   }
-  const ctx=distortionContext(image,width,1);
+  const ctx = distortionContext(image, width, 1);
 
-  drawRealityFlashDistortion(ctx,width,1,.5,1,0);
+  drawRealityFlashDistortion(ctx, width, 1, .5, 1, 0);
 
-  assert.equal(distortionOutput[20*4+1],42);
+  assert.equal(distortionOutput[20 * 4 + 1], 42);
 });
