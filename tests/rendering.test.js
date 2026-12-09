@@ -6,9 +6,18 @@ globalThis.Image=class TestImage{
   set src(value){this.source=value}
 };
 
-const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles}=await import('../js/renderer.js');
+const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles,buildingOccludesPlayer,buildingOcclusionBounds}=await import('../js/renderer.js');
 const {REALITY_FLASH_DURATION,REALITY_FLASH_PRELUDE,REALITY_FLASH_TRANSITION_IN,REALITY_FLASH_CHILD_DURATION,REALITY_FLASH_TRANSITION_OUT}=await import('../js/game.js');
 const {MAP}=await import('../js/world.js');
+
+test('house facade leaves only the top of the player visible at its upper edge',()=>{
+  const building={x:100,y:200,w:136,h:140,collisionBounds:{left:101,top:232,right:228,bottom:332}};
+
+  assert.ok(buildingOccludesPlayer({x:150,y:217},building));
+  assert.ok(!buildingOccludesPlayer({x:150,y:197},building));
+  assert.ok(!buildingOccludesPlayer({x:250,y:217},building));
+  assert.deepEqual(buildingOcclusionBounds(building),{x:100,y:200,width:136,height:40});
+});
 
 test('sidewalk sprite bands sit outside the asphalt on both edges of each street',()=>{
   const vertical=sidewalkBands(2),horizontal=sidewalkBands(2,'horizontal');

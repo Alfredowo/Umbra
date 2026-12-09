@@ -34,7 +34,7 @@ function lampsInBounds(world,left,top,right,bottom){
 }
 
 function buildingCollisionBounds(x,y,w,h){
-  return{left:x+1,top:y+4,right:x+w-8,bottom:y+h-8};
+  return{left:x+1,top:y+32,right:x+w-8,bottom:y+h-8};
 }
 
 export function createWorld(){
