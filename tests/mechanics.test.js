@@ -267,6 +267,38 @@ test('ranged weapons consume ammunition and fall back to a paid punch when empty
   assert.equal(state.shots.filter(shot=>shot.owner==='player').length,1);
 });
 
+test('enemy ammo drops give an unowned weapon when none with ammo is owned',()=>{
+  const state=newTestGame(),p=state.player,originalRandom=Math.random;
+  p.owned=Array(WEAPONS.length).fill(false);p.owned[0]=true;p.owned[1]=true;p.ammo=Array(WEAPONS.length).fill(0);
+  p.weapon=1;p.fx=1;p.fy=0;
+  state.alerted=true;state.nextReinforcementScore=Number.MAX_SAFE_INTEGER;
+  state.enemies.push({kind:'cop',rankId:'officer',rankLabel:'Policía',x:p.x+25,y:p.y,hp:1,maxHp:1,speed:0,points:10,weaponIndex:null,cool:10,windup:0});
+
+  Math.random=()=>0;
+  try{stepGame(state,{attack:true},.01)}finally{Math.random=originalRandom}
+
+  assert.equal(p.owned[2],true);
+  assert.equal(p.ammo[2],8);
+  assert.equal(p.owned[3],false);
+  assert.equal(state.drops.some(drop=>drop.type==='ammo'),false);
+});
+
+test('enemy ammo drops choose only ammunition for weapons already owned',()=>{
+  const state=newTestGame(),p=state.player,originalRandom=Math.random;
+  p.owned=Array(WEAPONS.length).fill(false);p.owned[0]=true;p.owned[1]=true;p.owned[6]=true;p.ammo=Array(WEAPONS.length).fill(0);
+  p.weapon=1;p.fx=1;p.fy=0;
+  state.alerted=true;state.nextReinforcementScore=Number.MAX_SAFE_INTEGER;
+  state.enemies.push({kind:'cop',rankId:'officer',rankLabel:'Policía',x:p.x+25,y:p.y,hp:1,maxHp:1,speed:0,points:10,weaponIndex:null,cool:10,windup:0});
+
+  Math.random=()=>0;
+  try{stepGame(state,{attack:true},.01)}finally{Math.random=originalRandom}
+
+  assert.equal(p.ammo[6],30);
+  assert.deepEqual(p.ammo,[0,0,0,0,0,0,30,0,0]);
+  assert.equal(p.owned[2],false);
+  assert.equal(p.owned[3],false);
+});
+
 test('shotgun fires five pellets for one ammunition unit',()=>{
   const state=newTestGame(),p=state.player;
   p.weapon=3;p.ammo[3]=2;
