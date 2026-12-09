@@ -433,6 +433,18 @@ test('player world collision is measured at the feet against buildings',()=>{
   assert.ok(player.y<building.collisionBounds.top-16);
 });
 
+test('pedestrian world collision is measured at the feet against buildings',()=>{
+  const state=newTestGame(),building=state.world.buildings[0],kid={kind:'kid',x:building.x+building.w/2,y:building.collisionBounds.top-40,
+    visitX:building.x+building.w/2,visitY:building.y+building.h+17,waitingAtHouse:false,goingHome:false,emerging:0,hide:0,speed:34,angle:Math.PI/2,
+    hp:1,maxHp:1,houseWait:4,monsterVariant:0,cool:4};
+  state.player.x=MAP.width-100;state.player.y=MAP.height-100;state.enemies=[kid];
+
+  for(let step=0;step<30;step++)stepGame(state,{},.1);
+
+  assert.ok(kid.y<building.collisionBounds.top-17);
+  assert.ok(kid.y>building.collisionBounds.top-25);
+});
+
 test('player can move up beside either edge of a lamp base',()=>{
   const state=newTestGame(),player=state.player,lamp=state.world.lamps[0];
   state.enemies.length=0;
