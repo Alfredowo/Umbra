@@ -6,9 +6,18 @@ globalThis.Image=class TestImage{
   set src(value){this.source=value}
 };
 
-const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles,buildingOccludesPlayer,buildingOcclusionBounds,buildingOccludesActor,groundActorDepthY,groundDepthLayers}=await import('../js/renderer.js');
+const {realityFlashVisualState,realityFlashProcessingSize,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,lampIsInFrontOfActor,sidewalkBands,sidewalkCornerTiles,buildingOccludesPlayer,buildingOcclusionBounds,buildingOccludesActor,groundActorDepthY,groundDepthLayers}=await import('../js/renderer.js');
 const {REALITY_FLASH_DURATION,REALITY_FLASH_PRELUDE,REALITY_FLASH_TRANSITION_IN,REALITY_FLASH_CHILD_DURATION,REALITY_FLASH_TRANSITION_OUT}=await import('../js/game.js');
 const {MAP}=await import('../js/world.js');
+
+let distortionImage=null,distortionOutput=null,distortionReadbackSize=null,distortionSurfaceDrawSize=null;
+const distortionSurfaceContext={drawImage(_canvas,_x,_y,width,height){distortionSurfaceDrawSize={width,height}},getImageData(_x,_y,width,height){distortionReadbackSize={width,height};return distortionImage},putImageData(image){distortionOutput=image.data}};
+const distortionSurface={width:0,height:0,getContext:()=>distortionSurfaceContext};
+function distortionContext(image,width,height){
+  distortionImage=image;distortionOutput=null;distortionReadbackSize=null;distortionSurfaceDrawSize=null;
+  const canvas={width,height,ownerDocument:{createElement:()=>distortionSurface}};
+  return{canvas,save(){},restore(){},setTransform(){},drawImage(){}};
+}
 
 test('house facade leaves only the top of the player visible at its upper edge',()=>{
   const building={x:100,y:200,w:136,h:140,collisionBounds:{left:101,top:232,right:228,bottom:332}};
@@ -147,13 +156,23 @@ test('reality flash glitch visibly separates color channels at full rupture stre
   for(let x=0;x<width;x++){
     const i=x*4;image.data[i]=x*10;image.data[i+1]=x*10;image.data[i+2]=x*10;image.data[i+3]=255;
   }
-  let output;
-  const ctx={getImageData:()=>image,putImageData:result=>{output=result.data}};
+  const ctx=distortionContext(image,width,height);
 
   drawRealityFlashDistortion(ctx,width,height,0,1,0);
 
   const pixel=10*4;
-  assert.ok(output[pixel]-output[pixel+2]>=60);
+  assert.ok(distortionOutput[pixel]-distortionOutput[pixel+2]>=60);
+});
+
+test('reality flash pixel processing stays bounded on high-resolution canvases',()=>{
+  assert.deepEqual(realityFlashProcessingSize(3840,2160),{width:960,height:540});
+  assert.deepEqual(realityFlashProcessingSize(320,180),{width:320,height:180});
+  const ctx=distortionContext({data:new Uint8ClampedArray(960*540*4)},3840,2160);
+
+  drawRealityFlashDistortion(ctx,3840,2160,.5,1,0);
+
+  assert.deepEqual(distortionSurfaceDrawSize,{width:960,height:540});
+  assert.deepEqual(distortionReadbackSize,{width:960,height:540});
 });
 
 test('reality flash horizontal displacement keeps its previous low-amplitude motion',()=>{
@@ -161,10 +180,9 @@ test('reality flash horizontal displacement keeps its previous low-amplitude mot
   for(let x=0;x<width;x++){
     const i=x*4;image.data[i]=x*2;image.data[i+1]=x*2;image.data[i+2]=x*2;image.data[i+3]=255;
   }
-  let output;
-  const ctx={getImageData:()=>image,putImageData:result=>{output=result.data}};
+  const ctx=distortionContext(image,width,1);
 
   drawRealityFlashDistortion(ctx,width,1,.5,1,0);
 
-  assert.equal(output[20*4+1],42);
+  assert.equal(distortionOutput[20*4+1],42);
 });

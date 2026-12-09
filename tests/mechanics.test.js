@@ -172,7 +172,7 @@ test('reality flash sound plays the loaded MP3 through the effects bus',()=>{
 
   assert.equal(source.buffer,audio.realityFlashBuffer);
   assert.equal(source.playbackRate.value,.5);
-  assert.equal(sampleGain.gain.value,.3);
+  assert.equal(sampleGain.gain.value,.15);
   assert.deepEqual(calls,[['source-connect',sampleGain],['gain-connect',audio.effectsGain],['start',2]]);
 });
 
