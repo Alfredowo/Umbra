@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_RANKS, KID_POINTS, getAvailableEnemyRanks, createKidMonsterVariants, createGame, startGame, stepGame, awakenPolice, INITIAL_CITY_PATROL_COUNT, REINFORCEMENT_SCORE_STEP, shouldCallReinforcement, activePoliceLimit, getCityPatrolQuota, getCityPatrolTarget, shouldPursuePolice } from '../js/game.js';
+import { ENEMY_RANKS, KID_POINTS, getAvailableEnemyRanks, createKidMonsterVariants, createGame, startGame, stepGame, awakenPolice, INITIAL_CITY_PATROL_COUNT, REINFORCEMENT_SCORE_STEP, shouldCallReinforcement, activePoliceLimit, getCityPatrolQuota, getCityPatrolTarget, shouldPursuePolice, secondCandyDropChance } from '../js/game.js';
 import { MAP, blocked, segmentIntersectsBuilding } from '../js/world.js';
 import { createWorld } from '../js/world.js';
 
 test('children give fewer points than police', () => {
   assert.equal(KID_POINTS, 50);
   assert.ok(KID_POINTS < ENEMY_RANKS.find(rank => rank.id === 'officer').points);
+});
+
+test('second candy chance rises by enemy rank from Patrol and caps at forty percent', () => {
+  assert.equal(secondCandyDropChance(1), 0);
+  assert.equal(secondCandyDropChance(2), .1);
+  assert.ok(Math.abs(secondCandyDropChance(3) - .15) < Number.EPSILON * 2);
+  assert.equal(secondCandyDropChance(4), .2);
+  assert.equal(secondCandyDropChance(8), .4);
 });
 
 test('the opening ranks unlock gradually and without a sergeant', () => {

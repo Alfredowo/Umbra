@@ -275,11 +275,12 @@ body {
   filter: drop-shadow(0 1px 2px #080a10)
 }
 
-.armor-icons.full-shake {
-  animation: armor-full-shake .48s ease-in-out
+.armor-icons.full-shake,
+.focus-meter.full-shake {
+  animation: full-resource-shake .48s ease-in-out
 }
 
-@keyframes armor-full-shake {
+@keyframes full-resource-shake {
 
   0%,
   100% {
@@ -287,31 +288,31 @@ body {
   }
 
   12% {
-    transform: translateX(-6px) rotate(-7deg)
+      transform: translateX(-.7px) rotate(-.5deg)
   }
 
   25% {
-    transform: translateX(6px) rotate(7deg)
+      transform: translateX(.7px) rotate(.5deg)
   }
 
   38% {
-    transform: translateX(-5px) rotate(-6deg)
+      transform: translateX(-.6px) rotate(-.45deg)
   }
 
   51% {
-    transform: translateX(5px) rotate(6deg)
+      transform: translateX(.6px) rotate(.45deg)
   }
 
   64% {
-    transform: translateX(-4px) rotate(-5deg)
+      transform: translateX(-.4px) rotate(-.3deg)
   }
 
   77% {
-    transform: translateX(4px) rotate(4deg)
+      transform: translateX(.4px) rotate(.3deg)
   }
 
   90% {
-    transform: translateX(-2px) rotate(-2deg)
+      transform: translateX(-.2px) rotate(-.15deg)
   }
 }
 
@@ -729,9 +730,13 @@ h2 {
   letter-spacing: .14em
 }
 
-.pause-screen,
-.end-screen {
+.pause-screen {
   background: radial-gradient(ellipse at center, #111725d9, #090d17e8)
+}
+
+.end-screen {
+  background: radial-gradient(ellipse at center, rgba(84, 26, 35, .18), rgba(34, 10, 18, .26));
+  backdrop-filter: blur(1px)
 }
 
 .pause-screen p,
