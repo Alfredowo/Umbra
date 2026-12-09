@@ -670,8 +670,7 @@ body {
 }
 
 .start-screen .eyebrow,
-.pause-screen .eyebrow,
-.end-screen .eyebrow {
+.pause-screen .eyebrow {
   color: #d5a05e
 }
 

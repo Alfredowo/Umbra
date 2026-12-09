@@ -11,6 +11,12 @@ test('start screen omits the Halloween subtitle and U mark', () => {
   assert.doesNotMatch(startScreen, /UNA NOCHE DE HALLOWEEN|title-mark|>\s*U\s*</i);
 });
 
+test('death screen omits the end-of-night label', () => {
+  const endScreen = html.match(/<section class="end-screen"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(endScreen);
+  assert.doesNotMatch(endScreen, /FIN DE LA NOCHE/i);
+});
+
 test('full armor and Ultra Instinto feedback share a subtle shake', () => {
   assert.match(styles, /\.armor-icons\.full-shake,\s*\.focus-meter\.full-shake\s*\{\s*animation: full-resource-shake/);
   const animation = styles.match(/@keyframes full-resource-shake\s*\{([\s\S]*?)\n\}/)?.[1];

@@ -471,15 +471,29 @@ test('Subidón regenerates energy at the increased rate', () => {
   assert.equal(state.player.energy, 54);
 });
 
-test('the player flamethrower spends fuel every 0.25 seconds', () => {
+test('the player flamethrower spends fuel every 0.15 seconds', () => {
   const state = newTestGame(), p = state.player;
   p.owned[8] = true; p.weapon = 8; p.ammo[8] = 10;
 
   stepGame(state, { attack: true, aimX: 1 }, .01);
   assert.equal(state.playerFlame.growthDuration, .12);
-  stepGame(state, { attack: true, aimX: 1 }, .25);
+  stepGame(state, { attack: true, aimX: 1 }, .15);
 
   assert.equal(p.ammo[8], 8);
+});
+
+test('an exosuit drops a flamethrower with 50 fuel', () => {
+  const state = newTestGame(), p = state.player;
+  p.x = 1500; p.y = 1500; p.owned[8] = false; p.ammo[8] = 0;
+  state.alerted = true;
+  defeatEnemyWithRandomValues(state, {
+    kind: 'cop', rankId: 'exosuit', rankLabel: 'Soldado exotraje', tier: 6, x: p.x + 25, y: p.y,
+    hp: 1, maxHp: 1, speed: 0, points: 9000, weaponIndex: 8, vehicleType: 'exosuit', airborne: false,
+    cool: 100, fireRate: 1.25, shotSpeed: 270, shotDamage: 1, contactDamage: 2, windup: 0, angle: 0
+  });
+
+  assert.equal(p.owned[8], true);
+  assert.equal(p.ammo[8], 50);
 });
 
 test('a robot pickup grants ten laser charges', () => {
