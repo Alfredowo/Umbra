@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,6 +8,7 @@
   <title>Umbra</title>
   <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
   <main id="game" class="game">
     <canvas id="world" aria-label="Juego de Halloween en vista superior"></canvas>
@@ -49,7 +51,8 @@
       </div>
       <div id="focus-meter" class="focus-meter" hidden>
         <div class="focus-label"><span>ULTRA INSTINTO</span><span id="focus-value">0%</span></div>
-        <div id="focus-track" class="focus-track" role="progressbar" aria-label="Carga de Ultra Instinto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="focus-fill"></i></div>
+        <div id="focus-track" class="focus-track" role="progressbar" aria-label="Carga de Ultra Instinto"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="focus-fill"></i></div>
         <div id="focus-mode" class="focus-mode">RECOGE DULCE ESPECIAL</div>
       </div>
     </div>
@@ -96,17 +99,24 @@
       <p id="test-message" class="test-message" role="status" aria-live="polite"></p>
     </aside>
     <section class="pause-screen" id="pause-screen" hidden>
-      <p class="eyebrow">NOCHE EN PAUSA</p><h2>PAUSA</h2><p>Pulsa ESC para continuar</p>
+      <p class="eyebrow">NOCHE EN PAUSA</p>
+      <h2>PAUSA</h2>
+      <p>Pulsa ESC para continuar</p>
       <div class="pause-actions"><button id="pause-settings" class="menu-button">AJUSTES</button></div>
     </section>
     <section class="end-screen" id="end-screen" hidden>
-      <p class="eyebrow">FIN DE LA NOCHE</p><h2>TE ALCANZARON</h2><p id="end-copy"></p>
+      <p class="eyebrow">FIN DE LA NOCHE</p>
+      <h2>TE ALCANZARON</h2>
+      <p id="end-copy"></p>
       <div class="final-score"><span>PUNTAJE FINAL</span><strong id="final-score">0</strong></div>
       <button id="restart" class="start-button">VOLVER A INTENTAR</button>
     </section>
     <section id="settings-screen" class="settings-screen" hidden aria-label="Ajustes">
       <div id="settings-panel" class="settings-panel">
-        <div class="settings-heading"><h2 class="settings-title">AJUSTES</h2><div class="settings-nav"><button id="close-settings" class="menu-button">VOLVER</button></div></div>
+        <div class="settings-heading">
+          <h2 class="settings-title">AJUSTES</h2>
+          <div class="settings-nav"><button id="close-settings" class="menu-button">VOLVER</button></div>
+        </div>
         <div class="volume-settings">
           <label for="music-volume">MÚSICA <output id="music-volume-value">70%</output></label>
           <input id="music-volume" type="range" min="0" max="100" value="70">
@@ -133,4 +143,5 @@
   </main>
   <script type="module" src="js/main.js"></script>
 </body>
+
 </html>
