@@ -154,7 +154,7 @@ export function realityFlashChildLimit(visibleChildCount,random=Math.random){
   return count-1;
 }
 export function realityFlashHasEnoughVisibleChildren(enemies,view,viewport){
-  const center=view||{x:0,y:0},halfWidth=(viewport?.width||1280)/2+90,halfHeight=(viewport?.height||720)/2+90;
+  const center=view||{x:0,y:0},halfWidth=(viewport?.width||1280)*0.3,halfHeight=(viewport?.height||720)*0.3;
   let visibleCount=0,visibleChildCount=0;
   for(const enemy of enemies){
     if(!(enemy.hide<=0)||Math.abs(enemy.x-center.x)>halfWidth||Math.abs(enemy.y-center.y)>halfHeight)continue;
