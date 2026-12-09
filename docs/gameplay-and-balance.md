@@ -18,7 +18,7 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 | Curarse | Q |
 | Pausar | Escape |
 
-La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques al terminar cada enfriamiento.
+Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques al terminar cada enfriamiento.
 
 ## Mapa y cámara
 

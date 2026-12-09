@@ -32,6 +32,7 @@ test('the test room and normal game start with their expected player resources',
   const normal=createGame(createWorld());
   startGame(normal);
   assert.deepEqual([normal.player.hp,normal.player.maxHp,normal.player.energy,normal.player.score,normal.player.candy,normal.player.heals], [5,5,100,0,0,0]);
+  assert.deepEqual([normal.player.fx,normal.player.fy,normal.player.lastMoveX,normal.player.lastMoveY],[0,1,0,1]);
   assert.equal(normal.player.armor,0);
   assert.deepEqual(normal.player.owned,[true,false,false,false,false,false,false,false,false]);
   assert.equal(normal.enemies.filter(enemy=>enemy.kind==='cop'&&enemy.isPatrol).length,6);
@@ -42,6 +43,7 @@ test('the test room and normal game start with their expected player resources',
   assert.equal(testRoom.player.heals,99);
   assert.equal(testRoom.player.armor,3);
   assert.equal(testRoom.player.focus,FOCUS_METER_MAX);
+  assert.deepEqual([testRoom.player.fx,testRoom.player.fy,testRoom.player.lastMoveX,testRoom.player.lastMoveY],[0,1,0,1]);
   assert.ok(testRoom.player.owned.every(Boolean));
   assert.equal(testRoom.enemies.length,0);
 });

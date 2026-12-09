@@ -182,7 +182,7 @@ export function createGame(world){
   const state={world,active:false,paused:false,over:false,testMode:false,elapsed:0,worldTime:0,focusActive:false,focusRequiresRelease:false,realityFlashSpent:0,realityFlashTrigger:null,realityFlashTimer:0,realityFlashDuration:0,realityFlashActive:false,realityFlashKids:null,autoAimActive:false,autoAimTarget:null,actorSpatialIndex:null,kills:0,alerted:false,nextReinforcementScore:REINFORCEMENT_SCORE_STEP,policeSpawned:0,helicoptersSpawned:0,mechsSpawned:0,ufosSpawned:0,spectersSpawned:0,ufoRespawnTimer:0,patrolSpawnTimer:0,
     enemies:[],drops:[],shots:[],flames:[],playerLaserBeam:null,playerFlame:null,laserTriggerHeld:false,flameTriggerHeld:false,particles:[],events:[],toast:'',toastTime:0,boost:0,camera:null,viewport:{width:1280,height:720},
     player:{x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:0,focus:0,ufoWaves:0,armor:0,score:0,weapon:0,owned:[true,false,false,false,false,false,false,false,false],
-      ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0,hitFlash:0}};
+      ammo:[0,0,0,0,0,0,0,0,0],heals:0,fx:0,fy:1,lastMoveX:0,lastMoveY:1,dashX:0,dashY:1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0,hitFlash:0}};
   for(let i=0;i<6;i++)state.enemies.push(makeKid(state.player,world,90,420));
   return state;
 }
@@ -1015,7 +1015,7 @@ export function startGame(s,{testMode=false}={}){
   s.player={x:MAP.width/2,y:MAP.height/2,hp:5,maxHp:5,energy:100,energySpentThisStep:false,energyRegenDelay:0,candy:testMode?TEST_CONSUMABLE_COUNT:0,focus:testMode?FOCUS_METER_MAX:0,ufoWaves:testMode?TEST_CONSUMABLE_COUNT:0,armor:testMode?VEST_DURABILITY:0,heals:testMode?TEST_CONSUMABLE_COUNT:0,score:0,weapon:0,
     owned:testMode?Array(WEAPONS.length).fill(true):[true,false,false,false,false,false,false,false,false],
     ammo:testMode?WEAPONS.map((_,index)=>index<2?0:99):Array(WEAPONS.length).fill(0),
-    fx:0,fy:-1,lastMoveX:0,lastMoveY:-1,dashX:0,dashY:-1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0,hitFlash:0};
+    fx:0,fy:1,lastMoveX:0,lastMoveY:1,dashX:0,dashY:1,attackWait:0,attackAnim:0,attackDuration:.16,attackWeapon:0,dash:0,invuln:0,hitFlash:0};
   if(testMode)return;
   const buildingsByBlock=new Map();
   for(const building of w.buildings){
