@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioSfx } from '../js/audio.js';
-import { createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
+import { createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
 import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, createWorld } from '../js/world.js';
 
 function newTestGame() {
@@ -214,15 +214,34 @@ test('reality flash MP3 is preloaded once and decoded for the active audio conte
   }
 });
 
-test('reality flashes favor half the visible children and never reveal none or all', () => {
+test('reality flashes transform at least half the children in range and never reveal all when several are visible', () => {
   assert.equal(realityFlashChildLimit(0, () => .5), 0);
   assert.equal(realityFlashChildLimit(1, () => 0), 1);
   assert.equal(realityFlashChildLimit(1, () => .99), 1);
-  assert.deepEqual([.01, .2, .5, .7, .95].map(roll => realityFlashChildLimit(6, () => roll)), [1, 2, 3, 4, 5]);
-  assert.equal(realityFlashChildLimit(8, () => .5), 4);
+  assert.deepEqual([.01, .2, .5, .7, .95].map(roll => realityFlashChildLimit(6, () => roll)), [3, 3, 4, 4, 5]);
+  assert.equal(realityFlashChildLimit(8, () => .5), 5);
   assert.equal(realityFlashChildLimit(8, () => .999), 7);
-  assert.equal(realityFlashChildLimit(5, () => .3), 2);
-  assert.equal(realityFlashChildLimit(5, () => .7), 3);
+  assert.equal(realityFlashChildLimit(5, () => .3), 3);
+  assert.equal(realityFlashChildLimit(5, () => .7), 4);
+  for (let count = 2; count <= 12; count++) for (let i = 0; i < 100; i++) {
+    const revealCount = realityFlashChildLimit(count, () => i / 100);
+    assert.ok(revealCount >= Math.ceil(count / 2));
+    assert.ok(revealCount < count);
+  }
+});
+
+test('reality flash transforms only children inside the centered 60 percent range', () => {
+  const center = { x: 1000, y: 1000 }, viewport = { width: 400, height: 300 };
+  const kids = [
+    { kind: 'kid', x: 1000, y: 1000, hide: 0 },
+    { kind: 'kid', x: 1120, y: 1090, hide: 0 },
+    { kind: 'kid', x: 1121, y: 1000, hide: 0 },
+    { kind: 'kid', x: 1000, y: 1091, hide: 0 },
+    { kind: 'kid', x: 1000, y: 1000, hide: 1 },
+    { kind: 'cop', x: 1000, y: 1000, hide: 0 }
+  ];
+
+  assert.deepEqual(realityFlashChildrenInRange(kids, center, viewport), kids.slice(0, 2));
 });
 
 test('a focus candy requires releasing the control before Ultra Instinto activates', () => {

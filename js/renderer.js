@@ -1,5 +1,5 @@
 import { MAP, WALK_BOUNDS, LAMP_BASE_OFFSET, PLAYER_FOOT_OFFSET_Y } from './world.js';
-import { realityFlashChildLimit, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION } from './game.js';
+import { realityFlashChildLimit, realityFlashChildrenInRange, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION } from './game.js';
 
 function rect(ctx, x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h) }
 let loadedArt = 0, artProgressListener = () => { };
@@ -598,7 +598,7 @@ export function render(ctx, width, height, s, world, time, realTime = time) {
   const flashVisual = s.realityFlashActive ? realityFlashVisualState(flashProgress) : null;
   if (!s.realityFlashActive) s.realityFlashKids = null;
   else if (!s.realityFlashKids) {
-    const visibleKids = s.enemies.filter(e => e.kind === 'kid' && e.hide <= 0 && worldPointVisible(e.x, e.y, view, 90));
+    const visibleKids = realityFlashChildrenInRange(s.enemies, camera, s.viewport);
     const shuffledKids = visibleKids.slice(), revealCount = realityFlashChildLimit(visibleKids.length);
     for (let i = shuffledKids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
