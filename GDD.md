@@ -9,7 +9,7 @@ Este GDD resume la intención de Umbral y enlaza los documentos especializados. 
 
 Juego de acción y supervivencia en una ciudad durante Halloween. El jugador recorre calles en vista top-down, combate con armas que va encontrando y administra vida, energía, munición, curaciones y dulces. Atacar a alguien alerta a la policía; el puntaje hace que aparezcan unidades de mayor rango y vehículos más resistentes.
 
-La presentación busca una identidad propia con gráficos minimalistas y lectura clara de personajes y recursos. Como referencias de tono o presentación se han mencionado *Hollow Knight*, *Celeste*, *Undertale*, *Stardew Valley*, *Blasphemous*, *Enter the Gungeon*, *Hotline Miami* y *Katana ZERO*; no se pretende copiar sus personajes, arte ni sistemas.
+La presentación busca una identidad propia con ilustración 2D texturizada y lectura clara de personajes y recursos. Como referencias de tono o presentación se han mencionado *Hollow Knight*, *Celeste*, *Undertale*, *Stardew Valley*, *Blasphemous*, *Enter the Gungeon*, *Hotline Miami* y *Katana ZERO*; no se pretende copiar sus personajes, arte ni sistemas.
 
 ## Historia y tono
 

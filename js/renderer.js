@@ -13,7 +13,10 @@ function loadArt(path){
   artLoads.push(loaded);image.src=new URL(path,import.meta.url).href;return image;
 }
 const ART={
-  paving:loadArt('../assets/sprites/optimized/night-paving-tile.webp'),
+  paving:loadArt('../assets/sprites/optimized/autumn-asphalt-tile.png'),
+  sidewalk:loadArt('../assets/sprites/optimized/autumn-sidewalk-tile.png'),
+  sidewalkCorners:loadArt('../assets/sprites/optimized/autumn-sidewalk-corner-atlas.png'),
+  gardenGrass:loadArt('../assets/sprites/optimized/autumn-garden-grass-tile.png'),
   hero:loadArt('../assets/sprites/optimized/hero-walk-sheet.webp'),
   actors:loadArt('../assets/sprites/optimized/npc-walk-atlas.webp'),
   monsters:loadArt('../assets/sprites/optimized/monster-walk-atlas.webp'),
@@ -21,7 +24,8 @@ const ART={
   helicopterBody:loadArt('../assets/sprites/helicopter-body-sheet.png'),
   soldierWalk:loadArt('../assets/sprites/soldier-walk-sheet.png'),
   exosuitWalk:loadArt('../assets/sprites/exosuit-walk-sheet.png'),
-  roofs:loadArt('../assets/sprites/optimized/rooftop-atlas.webp'),
+  houses:loadArt('../assets/sprites/optimized/autumn-house-atlas.png'),
+  trees:loadArt('../assets/sprites/optimized/autumn-garden-tree-atlas.png'),
   vehicles:loadArt('../assets/sprites/optimized/vehicles-atlas.webp'),
   fire:loadArt('../assets/sprites/optimized/flamethrower-fire-atlas.webp'),
   props:loadArt('../assets/sprites/optimized/city-props-atlas.webp'),
@@ -97,8 +101,8 @@ const LAMP_LIGHT_STOPS=[
   [.72,'rgba(187, 96, 41, 0.015)'],
   [1,'rgba(164, 82, 34, 0)']
 ];
-export const LAMP_POST_SIZE=Object.freeze({width:56,height:74});
-export const LAMP_LIGHT_RADIUS=64;
+export const LAMP_POST_SIZE=Object.freeze({width:68,height:92});
+export const LAMP_LIGHT_RADIUS=82;
 function visualHash(column,row,salt=0){
   let value=Math.imul(column|0,0x45d9f3b)^Math.imul(row|0,0x119de1f3)^Math.imul(salt|0,0x3449);
   value=Math.imul(value^(value>>>16),0x45d9f3b);
@@ -185,6 +189,91 @@ function drawExteriorStreet(ctx){
   rect(ctx,0,height+road-3,width+road,3,edge);rect(ctx,0,height+road-8,width+road,2,shadow);
   rect(ctx,width+road-3,0,3,height+road,edge);rect(ctx,width+road-8,0,2,height+road,shadow);
 }
+export function sidewalkBands(streetIndex,orientation='vertical'){
+  const roadStart=streetIndex*MAP.block,width=32;
+  const isHorizontal=orientation==='horizontal',length=isHorizontal?MAP.width:MAP.height;
+  const intervals=[];
+  for(let start=MAP.street;start<length;start+=MAP.block){
+    const end=Math.min(length,start+MAP.block-MAP.street);
+    if(end>start)intervals.push({start,size:end-start});
+  }
+  return intervals.flatMap(({start,size})=>isHorizontal?[
+    {x:start,y:roadStart-width,width:size,height:width},
+    {x:start,y:roadStart+MAP.street,width:size,height:width}
+  ]:[
+    {x:roadStart-width,y:start,width,height:size},
+    {x:roadStart+MAP.street,y:start,width,height:size}
+  ]);
+}
+export function sidewalkCornerTiles(column,row){
+  const roadX=column*MAP.block,roadY=row*MAP.block,size=32;
+  return[
+    {x:roadX-size,y:roadY-size,index:0,size},
+    {x:roadX+MAP.street,y:roadY-size,index:1,size},
+    {x:roadX-size,y:roadY+MAP.street,index:2,size},
+    {x:roadX+MAP.street,y:roadY+MAP.street,index:3,size}
+  ];
+}
+function drawSidewalkBand(ctx,image,band,orientation,roadSide){
+  if(!image.complete||!image.naturalWidth)return;
+  const tile=64,cornerSize=32,left=band.x,top=band.y,right=left+band.width,bottom=top+band.height;
+  const fillLeft=left+(orientation==='horizontal'?cornerSize:0),fillTop=top+(orientation==='vertical'?cornerSize:0);
+  const fillRight=right-(orientation==='horizontal'?cornerSize:0),fillBottom=bottom-(orientation==='vertical'?cornerSize:0);
+  if(fillRight>fillLeft&&fillBottom>fillTop){
+    ctx.save();ctx.beginPath();ctx.rect(fillLeft,fillTop,fillRight-fillLeft,fillBottom-fillTop);ctx.clip();
+    for(let x=Math.floor(fillLeft/tile)*tile;x<fillRight;x+=tile)for(let y=Math.floor(fillTop/tile)*tile;y<fillBottom;y+=tile){
+      ctx.drawImage(image,x,y,tile,tile);
+    }
+    ctx.restore();
+  }
+  const curbColor='#a1928170';
+  if(orientation==='vertical'){
+    if(bottom-top>cornerSize*2)rect(ctx,roadSide==='right'?right-3:left,top+cornerSize,3,bottom-top-cornerSize*2,curbColor);
+  }else if(right-left>cornerSize*2){
+    rect(ctx,left+cornerSize,roadSide==='bottom'?bottom-3:top,right-left-cornerSize*2,3,curbColor);
+  }
+}
+function drawSidewalks(ctx,left,right,top,bottom){
+  const firstColumn=Math.floor(left/MAP.block),lastColumn=Math.ceil(right/MAP.block);
+  const firstRow=Math.floor(top/MAP.block),lastRow=Math.ceil(bottom/MAP.block);
+  for(let index=firstColumn;index<=lastColumn;index++){
+    for(const [band,roadSide] of sidewalkBands(index).map((band,side)=>[band,side%2===0?'right':'left'])){
+      if(band.y+band.height>=top&&band.y<=bottom)drawSidewalkBand(ctx,ART.sidewalk,band,'vertical',roadSide);
+    }
+  }
+  for(let index=firstRow;index<=lastRow;index++){
+    for(const [band,roadSide] of sidewalkBands(index,'horizontal').map((band,side)=>[band,side%2===0?'bottom':'top'])){
+      if(band.x+band.width>=left&&band.x<=right)drawSidewalkBand(ctx,ART.sidewalk,band,'horizontal',roadSide);
+    }
+  }
+}
+function drawSidewalkCorners(ctx,left,right,top,bottom){
+  const firstColumn=Math.floor(left/MAP.block),lastColumn=Math.ceil(right/MAP.block);
+  const firstRow=Math.floor(top/MAP.block),lastRow=Math.ceil(bottom/MAP.block);
+  for(let column=firstColumn;column<=lastColumn;column++)for(let row=firstRow;row<=lastRow;row++){
+    for(const corner of sidewalkCornerTiles(column,row)){
+      if(corner.x+corner.size<left||corner.x>right||corner.y+corner.size<top||corner.y>bottom)continue;
+      drawAtlas(ctx,ART.sidewalkCorners,corner.index,2,2,corner.x+corner.size/2,corner.y+corner.size/2,corner.size,corner.size);
+    }
+  }
+}
+function drawGardenGrass(ctx,image,garden){
+  if(!image.complete||!image.naturalWidth)return;
+  const tile=128,left=garden.x,top=garden.y,right=left+garden.w,bottom=top+garden.h,radius=16;
+  const corners=garden.roundedCorners||{topLeft:true,topRight:true,bottomLeft:true,bottomRight:true};
+  const topLeft=corners.topLeft?radius:0,topRight=corners.topRight?radius:0;
+  const bottomLeft=corners.bottomLeft?radius:0,bottomRight=corners.bottomRight?radius:0;
+  ctx.save();ctx.beginPath();
+  ctx.moveTo(left+topLeft,top);ctx.lineTo(right-topRight,top);if(topRight)ctx.quadraticCurveTo(right,top,right,top+topRight);
+  ctx.lineTo(right,bottom-bottomRight);if(bottomRight)ctx.quadraticCurveTo(right,bottom,right-bottomRight,bottom);
+  ctx.lineTo(left+bottomLeft,bottom);if(bottomLeft)ctx.quadraticCurveTo(left,bottom,left,bottom-bottomLeft);
+  ctx.lineTo(left,top+topLeft);if(topLeft)ctx.quadraticCurveTo(left,top,left+topLeft,top);ctx.clip();
+  ctx.filter='brightness(.72) saturate(.78)';
+  for(let x=Math.floor(left/tile)*tile;x<right;x+=tile)for(let y=Math.floor(top/tile)*tile;y<bottom;y+=tile){
+    ctx.drawImage(image,x,y,tile,tile);
+  }
+  ctx.restore();
+}
 function drawCity(ctx,w,h,s,world,camera,time){
   ctx.save();ctx.translate(Math.round(w/2-camera.x),Math.round(h/2-camera.y));
   const left=camera.x-w/2-200,right=camera.x+w/2+200,top=camera.y-h/2-200,bottom=camera.y+h/2+200;
@@ -193,7 +282,7 @@ function drawCity(ctx,w,h,s,world,camera,time){
   rect(ctx,0,0,MAP.width,MAP.height,'#191827');drawPaving(ctx,left,right,top,bottom);
   ctx.save();ctx.beginPath();ctx.rect(0,0,WALK_BOUNDS.width,WALK_BOUNDS.height);ctx.clip();
   // Keep the streets translucent so the block paving continues beneath them.
-  ctx.fillStyle='#1b1a2cda';ctx.beginPath();
+  ctx.fillStyle='#1b1a2c82';ctx.beginPath();
   for(let x=Math.floor(left/step)*step;x<right;x+=step){
     ctx.rect(x,0,MAP.street,MAP.height);
   }
@@ -201,35 +290,49 @@ function drawCity(ctx,w,h,s,world,camera,time){
     ctx.rect(0,y,MAP.width,MAP.street);
   }
   ctx.fill();
+  drawSidewalks(ctx,left,right,top,bottom);
+  drawSidewalkCorners(ctx,left,right,top,bottom);
+  for(const garden of world.gardens){
+    if(garden.x>right||garden.x+garden.w<left||garden.y>bottom||garden.y+garden.h<top)continue;
+    drawGardenGrass(ctx,ART.gardenGrass,garden);
+  }
   drawAutumnLeaves(ctx,left,right,top,bottom);
-  // Fine warm curb seams give the streets a softer neighborhood edge.
-  ctx.save();ctx.strokeStyle='#80695320';ctx.lineWidth=1;ctx.beginPath();
-  for(let x=Math.floor(left/step)*step;x<right;x+=step){
-    ctx.moveTo(x+7,0);ctx.lineTo(x+7,MAP.height);ctx.moveTo(x+MAP.street-7,0);ctx.lineTo(x+MAP.street-7,MAP.height);
-  }
-  for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
-    ctx.moveTo(0,y+7);ctx.lineTo(MAP.width,y+7);ctx.moveTo(0,y+MAP.street-7);ctx.lineTo(MAP.width,y+MAP.street-7);
-  }
-  ctx.stroke();ctx.restore();
   // Quiet olive blocks keep streets legible under combat.
   for(let x=Math.floor(left/step)*step;x<right;x+=step)for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
-    rect(ctx,x+MAP.street+9,y+MAP.street+10,step-MAP.street-20,step-MAP.street-20,'#62604a13');
+    rect(ctx,x+MAP.street+9,y+MAP.street+10,step-MAP.street-20,step-MAP.street-20,'#62604a20');
+  }
+  // Pools stay on the ground; posts are depth-sorted with other world objects.
+  for(const lamp of world.lamps){
+    if(lamp.x<left-LAMP_LIGHT_RADIUS||lamp.x>right+LAMP_LIGHT_RADIUS||lamp.y<top-LAMP_LIGHT_RADIUS||lamp.y>bottom+LAMP_LIGHT_RADIUS)continue;
+    drawLampLight(ctx,lamp.x,lamp.y);
+  }
+  const cityObjects=[];
+  for(const t of world.trees){
+    if(t.x<left-60||t.x>right+60||t.y<top-60||t.y>bottom+60)continue;
+    cityObjects.push({kind:'tree',depth:t.y-3+t.r*2.3/2,object:t});
   }
   for(const b of world.buildings){
     if(b.x<left-180||b.x>right+100||b.y<top-150||b.y>bottom+100)continue;
-    const roof=b.roofIndex??(b.kind==='shop'?3:((b.id??0)%3)),width=b.w+20,height=b.h+20;
-    drawAtlas(ctx,ART.roofs,roof,2,2,b.x+b.w/2,b.y+b.h/2,width,height);
-    if(b.id%3===0)drawAtlas(ctx,ART.props,0,2,2,b.x+b.w/2,b.y-6,86,28);
-    if(b.id%5===0)drawAtlas(ctx,ART.props,2,2,2,b.x+b.w+15,b.y+b.h-7,39,31);
+    cityObjects.push({kind:'building',depth:b.y+b.h,object:b});
   }
-  for(const t of world.trees){
-    if(t.x<left-60||t.x>right+60||t.y<top-60||t.y>bottom+60)continue;
-    drawAtlas(ctx,ART.props,3,2,2,t.x,t.y-2,t.r*2.8,t.r*2.5);
+  for(const lamp of world.lamps){
+    if(lamp.x<left-LAMP_POST_SIZE.width/2||lamp.x>right+LAMP_POST_SIZE.width/2||lamp.y<top-LAMP_POST_SIZE.height/2||lamp.y>bottom+LAMP_POST_SIZE.height/2)continue;
+    cityObjects.push({kind:'lamp',depth:lamp.y+LAMP_POST_SIZE.height/2,object:lamp});
   }
-  // Translucent orange light pools sit behind fully opaque lamps.
-  for(let x=Math.floor(left/step)*step+MAP.street;x<right;x+=step)for(let y=Math.floor(top/step)*step+MAP.street;y<bottom;y+=step){
-    drawLampLight(ctx,x+18,y+20);
-    drawAtlas(ctx,ART.props,1,2,2,x+18,y+20,LAMP_POST_SIZE.width,LAMP_POST_SIZE.height);
+  const depthOrder={tree:0,building:1,lamp:2};
+  cityObjects.sort((a,b)=>a.depth-b.depth||depthOrder[a.kind]-depthOrder[b.kind]);
+  for(const cityObject of cityObjects){
+    const object=cityObject.object;
+    if(cityObject.kind==='tree'){
+      ctx.save();ctx.filter='brightness(.9) saturate(.9)';
+      drawAtlasFit(ctx,ART.trees,object.treeIndex??0,2,2,object.x,object.y-3,object.r*2.35,object.r*2.3);
+      ctx.restore();
+    }else if(cityObject.kind==='building'){
+      const facade=object.facadeIndex??(object.kind==='shop'?3:((object.id??0)%3));
+      drawAtlasFit(ctx,ART.houses,facade,2,2,object.x+object.w/2,object.y+object.h/2,object.w,object.h);
+    }else{
+      drawAtlas(ctx,ART.props,1,2,2,object.x,object.y,LAMP_POST_SIZE.width,LAMP_POST_SIZE.height);
+    }
   }
   ctx.restore();
   drawExteriorStreet(ctx);
