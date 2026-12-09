@@ -45,7 +45,7 @@ export const REALITY_FLASH_PRELUDE = .1165, REALITY_FLASH_TRANSITION_IN = .066, 
 export const REALITY_FLASH_DURATION = REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION + REALITY_FLASH_TRANSITION_OUT;
 const MECH_LASER_LOCK_TIME = .2;
 const MECH_LASER_TRACK_SPEED = 260;
-const FLAMETHROWER_FUEL_INTERVAL = .25;
+const FLAMETHROWER_FUEL_INTERVAL = .15;
 const FOCUS_METER_MAX = 100, FOCUS_CANDY_CHARGE = 45, FOCUS_DRAIN_RATE = 8, FOCUS_TIME_SCALE = .35;
 const VEST_DURABILITY = 3;
 const CITY_PATROL_COLUMNS = Math.ceil(MAP.width / MAP.block), CITY_PATROL_ROWS = Math.ceil(MAP.height / MAP.block), MAX_ACTIVE_MECHS = 3;
@@ -495,7 +495,7 @@ function hitEnemy(s, e, damage, canHitIntangible = false) {
     const tier = e.tier || 0;
     const weaponChance = Math.min(.52, .28 + tier * .035), ammoChance = Math.min(.72, .32 + tier * .055), healChance = Math.min(.48, .18 + tier * .04);
     if (e.rankId === 'mech') drop(s, 'laser', e.x, e.y, { amount: LASER_WEAPON_AMMO });
-    else if (e.rankId === 'exosuit') drop(s, 'flamethrower', e.x, e.y, { amount: 60 });
+    else if (e.rankId === 'exosuit') drop(s, 'flamethrower', e.x, e.y, { amount: 50 });
     else if (e.weaponIndex && Math.random() < weaponChance) {
       const index = e.rankId === 'patrol' && Math.random() < .5 ? 3 : e.weaponIndex;
       drop(s, ({ 2: 'pistol', 3: 'shotgun', 4: 'bazooka', 5: 'grenade', 6: 'machinegun', 8: 'flamethrower' })[index], e.x, e.y);
