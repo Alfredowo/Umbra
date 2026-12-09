@@ -372,7 +372,11 @@ export function spawnTestEnemies(s,enemyId,count=1){
 function drop(s,type,x,y,extra={}){s.drops.push({type,x,y,...extra,bob:Math.random()*6,life:30})}
 function dropAmmo(s,x,y){
   const owned=[2,3,4,5,6,8].filter(index=>s.player.owned[index]);
-  const weaponIndex=owned.length?owned[Math.floor(Math.random()*owned.length)]:(Math.random()<.5?2:3);
+  if(!owned.length){
+    drop(s,Math.random()<.5?'pistol':'shotgun',x,y);
+    return;
+  }
+  const weaponIndex=owned[Math.floor(Math.random()*owned.length)];
   const amount=[0,0,8,5,2,2,30,LASER_WEAPON_AMMO,60][weaponIndex];
   drop(s,'ammo',x,y,{weaponIndex,amount});
 }
