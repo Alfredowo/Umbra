@@ -12,29 +12,39 @@ function loadArt(path){
   });
   artLoads.push(loaded);image.src=new URL(path,import.meta.url).href;return image;
 }
-const ART={
-  paving:loadArt('../assets/sprites/optimized/autumn-asphalt-tile.png'),
-  sidewalk:loadArt('../assets/sprites/optimized/autumn-sidewalk-tile.png'),
-  sidewalkCorners:loadArt('../assets/sprites/optimized/autumn-sidewalk-corner-atlas.png'),
-  gardenGrass:loadArt('../assets/sprites/optimized/autumn-garden-grass-tile.png'),
-  hero:loadArt('../assets/sprites/optimized/hero-walk-sheet.webp'),
-  actors:loadArt('../assets/sprites/optimized/npc-walk-atlas.webp'),
-  monsters:loadArt('../assets/sprites/optimized/monster-walk-atlas.webp'),
-  robotWalk:loadArt('../assets/sprites/optimized/robot-walk-sheet.webp'),
-  helicopterBody:loadArt('../assets/sprites/helicopter-body-sheet.png'),
-  soldierWalk:loadArt('../assets/sprites/soldier-walk-sheet.png'),
-  exosuitWalk:loadArt('../assets/sprites/exosuit-walk-sheet.png'),
-  rooftops:loadArt('../assets/sprites/rooftop-atlas.png'),
-  vehicles:loadArt('../assets/sprites/optimized/vehicles-atlas.webp'),
-  fire:loadArt('../assets/sprites/optimized/flamethrower-fire-atlas.webp'),
-  props:loadArt('../assets/sprites/optimized/city-props-atlas.webp'),
-  pickups:loadArt('../assets/sprites/optimized/pickup-atlas.webp'),
-  effects:loadArt('../assets/sprites/optimized/combat-effects-atlas.webp'),
-  ui:loadArt('../assets/sprites/optimized/game-ui-atlas.webp')
+export const ART={
+  paving:loadArt('../assets/sprites/autumn-asphalt-tile.webp'),
+  sidewalk:loadArt('../assets/sprites/autumn-sidewalk-tile.webp'),
+  sidewalkCorners:loadArt('../assets/sprites/autumn-sidewalk-corner-atlas.webp'),
+  gardenGrass:loadArt('../assets/sprites/autumn-garden-grass-tile.webp'),
+  hero:loadArt('../assets/sprites/hero-walk-sheet.webp'),
+  actors:loadArt('../assets/sprites/npc-walk-atlas.webp'),
+  monsters:loadArt('../assets/sprites/monster-walk-atlas.webp'),
+  robotWalk:loadArt('../assets/sprites/robot-walk-sheet.webp'),
+  helicopterBody:loadArt('../assets/sprites/helicopter-body-sheet.webp'),
+  soldierWalk:loadArt('../assets/sprites/soldier-walk-sheet.webp'),
+  exosuitWalk:loadArt('../assets/sprites/exosuit-walk-sheet.webp'),
+  rooftops:loadArt('../assets/sprites/autumn-house-facade-atlas.webp'),
+  vehicles:loadArt('../assets/sprites/vehicles-atlas.webp'),
+  fire:loadArt('../assets/sprites/flamethrower-fire-atlas.webp'),
+  props:loadArt('../assets/sprites/city-props-atlas.webp'),
+  pickups:loadArt('../assets/sprites/pickup-atlas.webp'),
+  effects:loadArt('../assets/sprites/combat-effects-atlas.webp'),
+  ui:loadArt('../assets/sprites/game-ui-atlas.webp')
 };
 export const artReady=Promise.all(artLoads);
 export function onArtProgress(listener){artProgressListener=listener;listener(loadedArt,artLoads.length)}
 export const WORLD_ZOOM=1.7;
+const BUILDING_OCCLUSION_HEIGHT=40;
+const PLAYER_OCCLUSION_HALF_WIDTH=12;
+export function buildingOcclusionBounds(building){
+  return{x:building.x,y:building.y,width:building.w,height:BUILDING_OCCLUSION_HEIGHT};
+}
+export function buildingOccludesPlayer(player,building){
+  const footY=player.y+PLAYER_FOOT_OFFSET_Y;
+  return footY>=building.y+10&&footY<=building.collisionBounds.top&&
+    player.x+PLAYER_OCCLUSION_HALF_WIDTH>building.x&&player.x-PLAYER_OCCLUSION_HALF_WIDTH<building.x+building.w;
+}
 export function cameraPosition(player,width,height){
   const axis=(position,bound,viewSize)=>{
     const halfView=viewSize/(2*WORLD_ZOOM),margin=halfView*.5,minimum=halfView-margin,maximum=bound-halfView+margin;
@@ -633,6 +643,14 @@ export function render(ctx,width,height,s,world,time,realTime=time){
   if(!playerFlashing||Math.floor(realTime/100)%8<5){
     drawPerson(ctx,p.x,p.y,'player',moveX,moveY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,moveAngle,playerMoving,0,'',p.invuln>0||p.hitFlash>0);
     if(p.dash>0){const dashX=p.dashX??moveX,dashY=p.dashY??moveY,dashAngle=Math.atan2(dashY,dashX);ctx.globalAlpha=.24;drawPerson(ctx,p.x-dashX*23,p.y-dashY*23,'player',dashX,dashY,realTime,null,p.hp,p.maxHp,'','#384c5d',null,dashAngle,playerMoving);ctx.globalAlpha=1}
+  }
+  for(const building of world.buildings){
+    if(!buildingOccludesPlayer(p,building))continue;
+    const facade=building.facadeIndex??(building.kind==='shop'?3:((building.id??0)%3));
+    const occlusion=buildingOcclusionBounds(building);
+    ctx.save();ctx.beginPath();ctx.rect(occlusion.x,occlusion.y,occlusion.width,occlusion.height);ctx.clip();
+    drawAtlasFit(ctx,ART.rooftops,facade,2,2,building.x+building.w/2,building.y+building.h/2,building.w,building.h);
+    ctx.restore();
   }
   drawForegroundLampPosts(ctx,world,camera,view,p.y+PLAYER_FOOT_OFFSET_Y);
   if(p.attackAnim>0){

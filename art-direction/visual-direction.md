@@ -2,7 +2,7 @@
 
 **Estado:** dirección visual aprobada; la renovación ilustrada del vecindario conserva la cámara cenital y requiere revisión de legibilidad en juego.
 
-![Escena conceptual cenital de combate para Umbral](umbral-combat-concept-draft.png)
+![Escena conceptual cenital de combate para Umbral](umbral-combat-concept-draft.webp)
 
 ## Intención
 
@@ -67,6 +67,6 @@ Validar en la ventana real del juego con un bloque de ciudad, el protagonista, d
 
 ## Hoja conceptual del protagonista
 
-![Protagonista con hoodie y cubrebocas en ocho orientaciones](umbral-hero-directions-draft.png)
+![Protagonista con hoodie y cubrebocas en ocho orientaciones](umbral-hero-directions-draft.webp)
 
 Concepto de silueta en ocho direcciones: hoodie negro con gorro, cubrebocas sencillo y pocos detalles. Es una referencia para revisar el diseño; todavía requiere limpieza y prueba a la escala real del juego antes de convertirse en un spritesheet de producción.

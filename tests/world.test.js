@@ -30,6 +30,14 @@ test('house body blocks the player while the front step remains reachable',()=>{
   }
 });
 
+test('building collision starts lower than the roof edge to let the player tuck behind it',()=>{
+  const world=createWorld(),building=world.buildings[0],bounds=building.collisionBounds;
+
+  assert.equal(bounds.top,building.y+32);
+  assert.ok(!blocked(building.x+building.w/2,bounds.top-6,1,world));
+  assert.ok(blocked(building.x+building.w/2,bounds.top+6,1,world));
+});
+
 test('building collision leaves a little room along each right edge',()=>{
   const world=createWorld(),building=world.buildings[0],bounds=building.collisionBounds;
 
