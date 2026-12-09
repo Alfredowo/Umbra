@@ -1,20 +1,22 @@
 # Umbral — dirección visual
 
-**Estado:** dirección visual aprobada; algunos criterios de legibilidad aún requieren validación dentro del juego.
+**Estado:** dirección visual aprobada; la renovación ilustrada del vecindario conserva la cámara cenital y requiere revisión de legibilidad en juego.
 
 ![Escena conceptual cenital de combate para Umbral](umbral-combat-concept-draft.png)
 
 ## Intención
 
-Dar a Umbral una identidad nocturna y melancólica con pixel art cuidado, color y luz ambiental, sin llenar de decoración el espacio donde se esquivan proyectiles. La escena de combate es la prioridad visual.
+Dar a Umbral una identidad nocturna y melancólica con ilustración 2D texturizada, color y luz ambiental, sin llenar de decoración el espacio donde se esquivan proyectiles. La escena de combate es la prioridad visual.
 
 ## Cámara y composición
 
-- Cámara cenital ortográfica, vista desde arriba; el juego sigue siendo 2D.
-- Sin perspectiva de calles, horizonte ni paredes o fachadas que tapen actores.
+- Cámara cenital ortográfica para el movimiento y el combate; el juego sigue siendo 2D.
+- Las casas se presentan como fachadas ilustradas en perspectiva elevada, con puertas y pórticos orientados hacia el mismo lado. Se ordenan en una cuadrícula de 2×2 por cuadra; no se rotan las casas ni se cambia la proyección cenital de actores, proyectiles o calles.
+- Las fachadas, jardines y árboles respetan las colisiones y el espacio de combate; su escala no debe tapar actores ni trayectorias.
 - El suelo usa adoquín/asfalto azul violáceo oscuro con grietas y variación de bajo contraste. Hojas pequeñas en tonos cobre, calabaza y ocre aparecen de forma escasa en las calles; el centro conserva suficiente pavimento despejado para leer el combate.
 - La textura y los adornos se concentran cerca del perímetro; el centro conserva aire para leer jugador, enemigos y trayectorias.
-- Profundidad solo con iluminación, sombras de contacto cortas y oclusión local sutil; sin polígonos 3D visibles.
+- Banquetas con textura propia de losas de concreto y bordillos recorren ambos lados de las calles, siempre fuera del asfalto; sprites de esquina redondean las cuatro curvas en cada intersección. Césped texturizado cubre los jardines de las casas y árboles otoñales los enmarcan dentro de las cuadras, fuera de las calles.
+- Árboles de copa rojiza, naranja, cobre y ocre enmarcan los bordes de las cuadras. La profundidad se resuelve con ilustración 2D, iluminación y sombras suaves; sin polígonos 3D visibles.
 
 ## Protagonista
 
@@ -51,9 +53,9 @@ Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni 
 
 ## Recursos ya integrados
 
-El render usa imágenes locales en `assets/sprites/`: textura de adoquín, techos cenitales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hojas de policía, soldado, exotraje abierto con el humano visible, niños, alienígena y espectro. El fuselaje del helicóptero se dibuja separado de las palas, que giran continuamente. Los personajes animados tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
+El render usa imágenes locales en `assets/sprites/`: texturas de asfalto, césped y banquetas, fachadas, árboles otoñales, props de ciudad, coche civil, vehículos enemigos, pickups, hoja animada del protagonista y hojas de policía, soldado, exotraje abierto con el humano visible, niños, alienígena y espectro. El fuselaje del helicóptero se dibuja separado de las palas, que giran continuamente. Los personajes animados tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
 
-La cámara y las reglas de combate siguen siendo top-down 2D. Los tejados no muestran fachadas, las calles no tienen horizonte y los props se mantienen pequeños y separados del campo central. Las hojas caídas se generan en una cuadrícula determinista para que no cambien al moverse la cámara. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI.
+La cámara y las reglas de combate siguen siendo top-down 2D aunque las casas muestren sus fachadas. Las hojas caídas se generan en una cuadrícula determinista para que no cambien al moverse la cámara. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI. Las ventanas y farolas aportan luz ámbar concentrada que se desvanece gradualmente.
 
 ### Cierre del mapa
 

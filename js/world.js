@@ -1,14 +1,6 @@
 export const MAP={width:5120,height:3840,street:132,block:640};
 const streetEnd=size=>Math.max(size,Math.floor((size-1)/MAP.block)*MAP.block+MAP.street);
 export const WALK_BOUNDS={width:streetEnd(MAP.width),height:streetEnd(MAP.height)};
-// Alpha bounds of the four 2x2 rooftop atlas frames; right and bottom are exclusive.
-const ROOF_ALPHA_BOUNDS=[
-  [104,106,576,558],
-  [69,106,541,555],
-  [106,70,568,507],
-  [73,71,535,510]
-];
-const ROOF_CELL_WIDTH=1281/2,ROOF_CELL_HEIGHT=1228/2,BUILDING_SPRITE_PADDING=10;
 const CITY_COLUMNS=Math.ceil(MAP.width/MAP.block),CITY_ROWS=Math.ceil(MAP.height/MAP.block);
 const blockKey=(column,row)=>row*CITY_COLUMNS+column;
 
@@ -25,35 +17,47 @@ function buildingsInBounds(world,left,top,right,bottom){
   return candidates;
 }
 
-function buildingCollisionBounds(x,y,w,h,roofIndex){
-  const [left,top,right,bottom]=ROOF_ALPHA_BOUNDS[roofIndex];
-  const spriteWidth=w+BUILDING_SPRITE_PADDING*2,spriteHeight=h+BUILDING_SPRITE_PADDING*2;
-  return {
-    left:x-BUILDING_SPRITE_PADDING+left/ROOF_CELL_WIDTH*spriteWidth,
-    top:y-BUILDING_SPRITE_PADDING+top/ROOF_CELL_HEIGHT*spriteHeight,
-    right:x-BUILDING_SPRITE_PADDING+right/ROOF_CELL_WIDTH*spriteWidth,
-    bottom:y-BUILDING_SPRITE_PADDING+bottom/ROOF_CELL_HEIGHT*spriteHeight
-  };
+function buildingCollisionBounds(x,y,w,h){
+  return{left:x-4,top:y+4,right:x+w+4,bottom:y+h-20};
 }
 
 export function createWorld(){
-  const buildings=[],trees=[],cars=[];
+  const buildings=[],trees=[],gardens=[],lamps=[],cars=[];
   let n=0;
-  for(let y=0;y<MAP.height-480;y+=MAP.block){
-    for(let x=0;x<MAP.width-480;x+=MAP.block){
+  for(let y=0;y+MAP.block<=WALK_BOUNDS.height;y+=MAP.block){
+    for(let x=0;x+MAP.block<=WALK_BOUNDS.width;x+=MAP.block){
+      const blockX=Math.floor(x/MAP.block),blockY=Math.floor(y/MAP.block);
       const placements=[
-        {x:x+150,y:y+145,w:132,h:120},
-        {x:x+340,y:y+145,w:132,h:120},
-        {x:x+150,y:y+370,w:132,h:112},
-        {x:x+340,y:y+370,w:132,h:112}
+        {x:x+232,y:y+230,w:136,h:140,frontage:'south'},
+        {x:x+400,y:y+230,w:136,h:140,frontage:'south'},
+        {x:x+232,y:y+420,w:136,h:140,frontage:'south'},
+        {x:x+400,y:y+420,w:136,h:140,frontage:'south'}
       ];
       for(let i=0;i<placements.length;i++){
-        const id=n++,roofIndex=i===3?3:id%3,placement=placements[i];
-        buildings.push({id,blockX:Math.floor(x/MAP.block),blockY:Math.floor(y/MAP.block),...placement,
-          kind:i===3?'shop':'house',roofIndex,
-          collisionBounds:buildingCollisionBounds(placement.x,placement.y,placement.w,placement.h,roofIndex)});
+        const id=n++,isShop=i===3&&(blockX+blockY)%3===0,facadeIndex=isShop?3:(id+blockX)%3,placement=placements[i];
+        const building={id,blockX,blockY,...placement,
+          kind:isShop?'shop':'house',facadeIndex,
+          collisionBounds:buildingCollisionBounds(placement.x,placement.y,placement.w,placement.h)};
+        buildings.push(building);
+        const gardenX=x+(i%2===0?MAP.street+32:MAP.block/2+66);
+        const gardenY=y+(i<2?MAP.street+32:MAP.block/2+66);
+        gardens.push({buildingId:id,x:gardenX,y:gardenY,w:(MAP.block-MAP.street-64)/2,h:(MAP.block-MAP.street-64)/2,
+          roundedCorners:{topLeft:i===0,topRight:i===1,bottomLeft:i===2,bottomRight:i===3}});
       }
-      trees.push({x:x+570,y:y+310,r:23},{x:x+290,y:y+555,r:24});
+      const treeVariant=(blockX+blockY)%4;
+      trees.push(
+        {x:x+220,y:y+220,r:44,treeIndex:treeVariant},
+        {x:x+420,y:y+220,r:44,treeIndex:(treeVariant+1)%4},
+        {x:x+220,y:y+420,r:44,treeIndex:(treeVariant+2)%4},
+        {x:x+420,y:y+420,r:44,treeIndex:(treeVariant+3)%4}
+      );
+      // Keep the visible post pixels close to the lawn corners, clear of the curb.
+      lamps.push(
+        {x:x+184,y:y+196},
+        {x:x+588,y:y+196},
+        {x:x+184,y:y+570},
+        {x:x+588,y:y+570}
+      );
     }
   }
   const buildingGrid=new Map();
@@ -62,7 +66,7 @@ export function createWorld(){
     if(!buildingGrid.has(key))buildingGrid.set(key,[]);
     buildingGrid.get(key).push(building);
   }
-  return {buildings,buildingGrid,trees,cars,houses:buildings.filter(building=>building.kind==='house')};
+  return {buildings,buildingGrid,trees,gardens,lamps,cars,houses:buildings.filter(building=>building.kind==='house')};
 }
 
 export function blocked(x,y,r,world,edgeX=r,edgeY=r,maxX=MAP.width,maxY=MAP.height){

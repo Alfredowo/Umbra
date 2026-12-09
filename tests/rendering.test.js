@@ -6,7 +6,29 @@ globalThis.Image=class TestImage{
   set src(value){this.source=value}
 };
 
-const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS}=await import('../js/renderer.js');
+const {realityFlashVisualState,drawRealityFlashDistortion,autumnLeafClusterAt,drawLampLight,LAMP_POST_SIZE,LAMP_LIGHT_RADIUS,sidewalkBands,sidewalkCornerTiles}=await import('../js/renderer.js');
+const {MAP}=await import('../js/world.js');
+
+test('sidewalk sprite bands sit outside the asphalt on both edges of each street',()=>{
+  const vertical=sidewalkBands(2),horizontal=sidewalkBands(2,'horizontal');
+
+  assert.deepEqual(vertical.slice(0,2).map(({x,width,y,height})=>[x,width,y,height]),[[1248,32,132,508],[1412,32,132,508]]);
+  assert.deepEqual(horizontal.slice(0,2).map(({y,height,x,width})=>[y,height,x,width]),[[1248,32,132,508],[1412,32,132,508]]);
+  assert.equal(vertical.length,12);
+  assert.equal(horizontal.length,16);
+  assert.ok(vertical.every(band=>band.height>0));
+  assert.ok(horizontal.every(band=>band.width>0));
+  assert.ok(vertical.every(band=>Math.floor(band.y/MAP.block)===Math.floor((band.y+band.height-1)/MAP.block)));
+  assert.ok(horizontal.every(band=>Math.floor(band.x/MAP.block)===Math.floor((band.x+band.width-1)/MAP.block)));
+});
+
+test('sidewalk corner sprites cover the four curb turns at an intersection',()=>{
+  const corners=sidewalkCornerTiles(2,3);
+
+  assert.deepEqual(corners.map(({x,y,index,size})=>[x,y,index,size]),[
+    [1248,1888,0,32],[1412,1888,1,32],[1248,2052,2,32],[1412,2052,3,32]
+  ]);
+});
 
 test('autumn leaf litter is stable, sparse, and bounded to each paving cell',()=>{
   let populated=0,empty=0;
@@ -57,9 +79,9 @@ test('street lamp light is a translucent golden radial glow that fades at its ed
   assert.equal(stops.at(-1).color.endsWith(', 0)'),true);
 });
 
-test('street lamps grow without enlarging their light pools',()=>{
-  assert.deepEqual(LAMP_POST_SIZE,{width:56,height:74});
-  assert.equal(LAMP_LIGHT_RADIUS,64);
+test('street lamps and their light pools use the enlarged neighborhood scale',()=>{
+  assert.deepEqual(LAMP_POST_SIZE,{width:68,height:92});
+  assert.equal(LAMP_LIGHT_RADIUS,82);
 });
 
 test('reality flash reveals selected children, holds reality, then returns to monsters',()=>{
