@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+
+test('start screen omits the Halloween subtitle and U mark', () => {
+  const startScreen = html.match(/<section class="start-screen"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(startScreen);
+  assert.doesNotMatch(startScreen, /UNA NOCHE DE HALLOWEEN|title-mark|>\s*U\s*</i);
+});
 
 test('full armor and Ultra Instinto feedback share a subtle shake', () => {
   assert.match(styles, /\.armor-icons\.full-shake,\s*\.focus-meter\.full-shake\s*\{\s*animation: full-resource-shake/);

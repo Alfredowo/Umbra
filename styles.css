@@ -669,23 +669,6 @@ body {
   font-size: 10px
 }
 
-.title-mark {
-  width: 54px;
-  height: 54px;
-  border: 1px solid #b98d5b;
-  display: grid;
-  place-items: center;
-  color: #e5c58d;
-  background: linear-gradient(145deg, #202638bd, #171522bd);
-  font: 36px Georgia, serif;
-  margin: 0 0 32px;
-  box-shadow: inset 0 0 0 4px #101522, 0 8px 28px #07091275
-}
-
-.title-mark span {
-  transform: none
-}
-
 .start-screen .eyebrow,
 .pause-screen .eyebrow,
 .end-screen .eyebrow {
@@ -721,13 +704,6 @@ h2 {
   background: linear-gradient(135deg, #906347, #68454a);
   outline: 1px solid #dfc08d;
   outline-offset: 3px
-}
-
-.start-hint {
-  margin-top: 22px;
-  color: #8a8985;
-  font-size: 9px;
-  letter-spacing: .14em
 }
 
 .pause-screen {
