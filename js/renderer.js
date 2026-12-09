@@ -1,5 +1,5 @@
 import {MAP,WALK_BOUNDS,LAMP_BASE_OFFSET,PLAYER_FOOT_OFFSET_Y} from './world.js';
-import {realityFlashChildLimit} from './game.js';
+import {realityFlashChildLimit,REALITY_FLASH_DURATION,REALITY_FLASH_PRELUDE,REALITY_FLASH_TRANSITION_IN,REALITY_FLASH_CHILD_DURATION} from './game.js';
 
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 let loadedArt=0,artProgressListener=()=>{};
@@ -514,8 +514,11 @@ const smoothstep=(start,end,value)=>{const t=clamp((value-start)/(end-start),0,1
 const pulse=(center,width,value)=>Math.exp(-(((value-center)/width)**2));
 export function realityFlashVisualState(progress){
   const t=clamp(progress,0,1);
-  const monsterPerception=1-smoothstep(.2625,.35,t)+smoothstep(.625,.95,t);
-  const distortion=clamp(pulse(.3125,.05,t)+.55*pulse(.956,.0225,t),0,1);
+  const revealStart=REALITY_FLASH_PRELUDE/REALITY_FLASH_DURATION;
+  const revealEnd=(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN)/REALITY_FLASH_DURATION;
+  const returnStart=(REALITY_FLASH_PRELUDE+REALITY_FLASH_TRANSITION_IN+REALITY_FLASH_CHILD_DURATION)/REALITY_FLASH_DURATION;
+  const monsterPerception=1-smoothstep(revealStart,revealEnd,t)+smoothstep(returnStart,1,t);
+  const distortion=clamp(pulse((revealStart+revealEnd)*.5,(revealEnd-revealStart)*.32,t)+.55*pulse((returnStart+1)*.5,(1-returnStart)*.32,t),0,1);
   return{childReveal:1-clamp(monsterPerception,0,1),distortion,monsterPerception:clamp(monsterPerception,0,1)};
 }
 let realityFlashSource=null;
