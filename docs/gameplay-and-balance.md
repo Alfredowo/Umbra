@@ -40,7 +40,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 ### Vida
 
 - Vida inicial y máxima: **5 unidades**, presentadas como corazones.
-- Los golpes reducen la vida. El jugador no recibe daño durante el dash (**0.19 s**) ni durante **1.1 s** después de recibir un golpe.
+- Los golpes reducen la vida solo cuando el jugador ya no tiene cargas de chaleco. No recibe daño durante el dash (**0.19 s**) ni durante **1.1 s** después de un impacto.
 - La partida termina al llegar a **0** de vida. La ficción y la pantalla final lo presentan como que la policía alcanzó al protagonista.
 - Un botiquín guardado restaura hasta **2 unidades**. La curación real es `min(2, vida máxima - vida actual)`, así que no puede superar cinco corazones.
 - Los botiquines se acumulan y solo se consumen al pulsar Q cuando falta vida.
