@@ -564,6 +564,19 @@ export function drawRealityFlashDistortion(ctx, width, height, time, distortion,
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(realityFlashCanvas, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 
+export function ultraInstinctDashAfterimages(player, focusActive) {
+  if (!focusActive || player.dash <= 0) return [];
+  const filters = [
+    'sepia(1) saturate(7) hue-rotate(135deg)',
+    'sepia(1) saturate(8) hue-rotate(170deg)',
+    'sepia(1) saturate(8) hue-rotate(215deg)',
+    'sepia(1) saturate(9) hue-rotate(270deg)'
+  ];
+  return [52, 39, 26, 13].map((distance, index) => ({
+    distance, filter: filters[index], alpha: .12 + index * .045, frameDelay: (4 - index) * 38
+  }));
+}
+
 let previousPlayerPosition = null;
 function drawOffscreenIndicators(ctx, width, height, s, camera) {
   if (!s.active || s.over) return;
@@ -657,9 +670,15 @@ export function render(ctx, width, height, s, world, time, realTime = time) {
     if (depthEntry.kind === 'lamp') { drawLampPost(ctx, depthEntry.lamp); continue }
     const actor = depthEntry.actor;
     if (actor === p) {
+      const dashX = p.dashX ?? moveX, dashY = p.dashY ?? moveY, dashAngle = Math.atan2(dashY, dashX);
+      for (const afterimage of ultraInstinctDashAfterimages(p, s.focusActive)) {
+        ctx.save(); ctx.globalAlpha = afterimage.alpha * Math.min(1, p.dash / .19); ctx.filter = afterimage.filter;
+        drawPerson(ctx, p.x - dashX * afterimage.distance, p.y - dashY * afterimage.distance, 'player', dashX, dashY, realTime - afterimage.frameDelay, null, p.hp, p.maxHp, '', '#384c5d', null, dashAngle, true);
+        ctx.restore();
+      }
       if (!playerFlashing || Math.floor(realTime / 100) % 8 < 5) {
         drawPerson(ctx, p.x, p.y, 'player', moveX, moveY, realTime, null, p.hp, p.maxHp, '', '#384c5d', null, moveAngle, playerMoving, 0, '', p.invuln > 0 || p.hitFlash > 0);
-        if (p.dash > 0) { const dashX = p.dashX ?? moveX, dashY = p.dashY ?? moveY, dashAngle = Math.atan2(dashY, dashX); ctx.globalAlpha = .24; drawPerson(ctx, p.x - dashX * 23, p.y - dashY * 23, 'player', dashX, dashY, realTime, null, p.hp, p.maxHp, '', '#384c5d', null, dashAngle, playerMoving); ctx.globalAlpha = 1 }
+        if (p.dash > 0 && !s.focusActive) { ctx.globalAlpha = .24; drawPerson(ctx, p.x - dashX * 23, p.y - dashY * 23, 'player', dashX, dashY, realTime, null, p.hp, p.maxHp, '', '#384c5d', null, dashAngle, playerMoving); ctx.globalAlpha = 1 }
       }
     } else {
       if (actor.kind === 'kid' && actor.emerging > 0) ctx.globalAlpha = .62 + .38 * (1 - actor.emerging / .55);
