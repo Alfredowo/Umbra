@@ -19,6 +19,8 @@ const ui = {
   focusMeter: document.querySelector('#focus-meter'), focusValue: document.querySelector('#focus-value'), focusFill: document.querySelector('#focus-fill'), focusTrack: document.querySelector('#focus-track'), focusMode: document.querySelector('#focus-mode'),
   weaponList: document.querySelector('#weapon-list'), candy: document.querySelector('#candy-count'), candyItem: document.querySelector('#candy-item'), ufoWaves: document.querySelector('#ufo-wave-count'), ufoWaveItem: document.querySelector('#ufo-wave-item'), heals: document.querySelector('#heal-count'), healItem: document.querySelector('#heal-item'), score: document.querySelector('#score-value'), clock: document.querySelector('#clock')
 };
+const localTestRoom = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+ui.openTest.hidden = !localTestRoom;
 for (const enemy of TEST_ENEMIES) {
   const option = document.createElement('option'); option.value = enemy.id; option.textContent = enemy.label; ui.testEnemy.append(option);
 }
@@ -220,7 +222,7 @@ window.addEventListener('blur', clearHeldInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldInput() });
 ui.start.addEventListener('click', begin);
 ui.restart.addEventListener('click', () => begin({ testMode: state.testMode }));
-ui.openTest.addEventListener('click', () => begin({ testMode: true }));
+if (localTestRoom) ui.openTest.addEventListener('click', () => begin({ testMode: true }));
 ui.spawnTest.addEventListener('click', generateTestEnemies);
 ui.resetTest.addEventListener('click', resetTestRoom);
 ui.exitTest.addEventListener('click', leaveTestRoom);
@@ -232,7 +234,7 @@ for (const [slider, output, key] of [[ui.musicVolume, ui.musicVolumeValue, 'musi
   slider.addEventListener('input', () => { output.value = slider.value + '%'; output.textContent = output.value; audio.setVolume(key, Number(slider.value) / 100) });
 }
 onArtProgress(updateAssetProgress);
-artReady.then(() => { drawResourceIcons(); resourcesLoaded = true; ui.start.disabled = false; ui.openTest.disabled = false; ui.loading.hidden = true }).catch(error => {
+artReady.then(() => { drawResourceIcons(); resourcesLoaded = true; ui.start.disabled = false; ui.openTest.disabled = !localTestRoom; ui.loading.hidden = true }).catch(error => {
   resourcesFailed = true; ui.loadingText.textContent = 'NO SE PUDO CARGAR EL JUEGO';
   ui.loadingCount.textContent = 'REVISA TU CONEXIÓN Y VUELVE A INTENTAR'; ui.reloadAssets.hidden = false;
   console.error('Falló la carga de los recursos visuales.', error);
