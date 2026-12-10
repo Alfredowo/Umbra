@@ -4,6 +4,48 @@ import { readFile } from 'node:fs/promises';
 
 const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const main = await readFile(new URL('../js/main.js', import.meta.url), 'utf8');
+
+test('consumable counters use icons in the top HUD instead of text labels in the lower inventory', () => {
+  const vitals = html.match(/<section class="vitals">([\s\S]*?)<\/section>/)?.[1];
+  const inventory = html.match(/<section class="inventory">([\s\S]*?)<\/section>/)?.[1];
+
+  assert.ok(vitals);
+  assert.ok(inventory);
+  assert.match(vitals, /id="resource-items"/);
+  assert.doesNotMatch(inventory, /candy-count|ufo-wave-count|heal-count|DULCES|ONDAS OVNI|CURACIONES/);
+  assert.match(main, /ui\.candy\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.candy/);
+  assert.match(main, /ui\.ufoWaves\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.ufoWaves/);
+  assert.match(main, /ui\.heals\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.heals/);
+  assert.equal((vitals.match(/class="resource-icon" width="32" height="32"/g) || []).length, 3);
+  assert.match(main, /context\.drawImage\(ART\.pickups, tileSize \* index/);
+  assert.match(main, /context\.arc\(wave\.width \/ 2, wave\.height \/ 2/);
+});
+
+test('vitals HUD keeps the energy bar without status or percentage labels', () => {
+  const vitals = html.match(/<section class="vitals">([\s\S]*?)<\/section>/)?.[1];
+
+  assert.ok(vitals);
+  assert.match(vitals, /id="energy-fill"/);
+  assert.doesNotMatch(vitals, /ESTADO|ENERGÍA|energy-value/);
+  assert.doesNotMatch(main, /ui\.energy\.textContent/);
+});
+
+test('consumable HUD icons mirror horizontally like the armor icons', () => {
+  assert.match(styles, /\.resource-icon\s*\{[^}]*transform:\s*scaleX\(-1\)/s);
+  assert.match(styles, /\.resource-icon\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px/s);
+  assert.match(styles, /#heal-icon\s*\{\s*position:\s*relative;\s*top:\s*-3px/);
+});
+
+test('lower equipment panel is headed ARMAS without a selected-weapon label', () => {
+  const inventory = html.match(/<section class="inventory">([\s\S]*?)<\/section>/)?.[1];
+
+  assert.ok(inventory);
+  assert.match(inventory, /class="eyebrow">ARMAS<\/div>/);
+  assert.doesNotMatch(inventory, /id="weapon"|owned-weapons-label/);
+  assert.doesNotMatch(main, /ui\.weapon\.textContent/);
+  assert.match(styles, /\.owned-weapons\s*\{[^}]*margin-top:\s*8px/s);
+});
 
 test('start screen omits the Halloween subtitle and U mark', () => {
   const startScreen = html.match(/<section class="start-screen"[\s\S]*?<\/section>/)?.[0];

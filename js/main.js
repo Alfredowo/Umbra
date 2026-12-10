@@ -15,9 +15,9 @@ const ui = {
   start: document.querySelector('#start'), restart: document.querySelector('#restart'), openTest: document.querySelector('#open-test'), testEnemy: document.querySelector('#test-enemy'), testCount: document.querySelector('#test-count'), spawnTest: document.querySelector('#spawn-test'), resetTest: document.querySelector('#reset-test'), exitTest: document.querySelector('#exit-test'), testMessage: document.querySelector('#test-message'), loading: document.querySelector('#assets-loading'), loadingText: document.querySelector('#asset-status'), loadingCount: document.querySelector('#asset-count'), loadingProgress: document.querySelector('#asset-progress'), reloadAssets: document.querySelector('#asset-retry'), openSettings: document.querySelector('#open-settings'), pauseSettings: document.querySelector('#pause-settings'), closeSettings: document.querySelector('#close-settings'), settingsScreen: document.querySelector('#settings-screen'), endCopy: document.querySelector('#end-copy'), finalScore: document.querySelector('#final-score'), boost: document.querySelector('#boost-indicator'), boostFill: document.querySelector('#boost-fill'), sugarGlow: document.querySelector('#sugar-glow'), ultraGlow: document.querySelector('#ultra-glow'),
   musicVolume: document.querySelector('#music-volume'), effectsVolume: document.querySelector('#effects-volume'), masterVolume: document.querySelector('#master-volume'),
   musicVolumeValue: document.querySelector('#music-volume-value'), effectsVolumeValue: document.querySelector('#effects-volume-value'), masterVolumeValue: document.querySelector('#master-volume-value'),
-  hearts: document.querySelector('#hearts'), armorIcons: document.querySelector('#armor-icons'), energy: document.querySelector('#energy-value'), fill: document.querySelector('#energy-fill'),
+  hearts: document.querySelector('#hearts'), armorIcons: document.querySelector('#armor-icons'), fill: document.querySelector('#energy-fill'),
   focusMeter: document.querySelector('#focus-meter'), focusValue: document.querySelector('#focus-value'), focusFill: document.querySelector('#focus-fill'), focusTrack: document.querySelector('#focus-track'), focusMode: document.querySelector('#focus-mode'),
-  weapon: document.querySelector('#weapon'), weaponList: document.querySelector('#weapon-list'), candy: document.querySelector('#candy-count'), ufoWaves: document.querySelector('#ufo-wave-count'), heals: document.querySelector('#heal-count'), score: document.querySelector('#score-value'), clock: document.querySelector('#clock')
+  weaponList: document.querySelector('#weapon-list'), candy: document.querySelector('#candy-count'), candyItem: document.querySelector('#candy-item'), ufoWaves: document.querySelector('#ufo-wave-count'), ufoWaveItem: document.querySelector('#ufo-wave-item'), heals: document.querySelector('#heal-count'), healItem: document.querySelector('#heal-item'), score: document.querySelector('#score-value'), clock: document.querySelector('#clock')
 };
 for (const enemy of TEST_ENEMIES) {
   const option = document.createElement('option'); option.value = enemy.id; option.textContent = enemy.label; ui.testEnemy.append(option);
@@ -38,6 +38,19 @@ function createArmorIcon() {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(ART.pickups, tileSize * 3, 0, tileSize, tileSize, 0, 0, icon.width, icon.height);
   return icon;
+}
+function drawResourceIcons() {
+  const tileSize = ART.pickups.naturalWidth / 4;
+  for (const [id, index] of [['#candy-icon', 0], ['#heal-icon', 2]]) {
+    const icon = document.querySelector(id), context = icon.getContext('2d');
+    context.imageSmoothingEnabled = false;
+    context.drawImage(ART.pickups, tileSize * index, 0, tileSize, tileSize, 0, 0, icon.width, icon.height);
+  }
+  const wave = document.querySelector('#ufo-wave-icon'), context = wave.getContext('2d');
+  context.shadowColor = '#b994e8'; context.shadowBlur = 7; context.strokeStyle = '#d7b9ff'; context.lineWidth = 2;
+  context.beginPath(); context.arc(wave.width / 2, wave.height / 2, 8, -Math.PI * .78, Math.PI * .78); context.stroke();
+  context.beginPath(); context.arc(wave.width / 2, wave.height / 2, 5, -Math.PI * .68, Math.PI * .68); context.stroke();
+  context.fillStyle = '#fff1bd'; context.beginPath(); context.arc(wave.width / 2, wave.height / 2, 2, 0, Math.PI * 2); context.fill();
 }
 function showFullResourceFeedback(element) {
   element.classList.remove('full-shake');
@@ -107,7 +120,7 @@ function updateHud() {
     ui.armorIcons.setAttribute('aria-label', `Chalecos protectores: ${p.armor} de 3`);
     vitalsSignature = vitalsNow;
   }
-  ui.energy.textContent = String(Math.floor(p.energy)); ui.fill.style.width = p.energy + '%';
+  ui.fill.style.width = p.energy + '%';
   const boostActive = state.active && !state.over && state.boost > 0;
   ui.fill.style.filter = boostActive ? 'brightness(1.45)' : '';
   const focusActive = state.active && !state.over && state.focusActive && !state.paused && p.focus > 0;
@@ -117,10 +130,9 @@ function updateHud() {
   ui.focusFill.style.width = (p.focus / FOCUS_METER_MAX * 100) + '%';
   ui.focusTrack.setAttribute('aria-valuenow', String(Math.round(p.focus)));
   ui.focusMode.textContent = focusActive ? 'ULTRA INSTINTO ACTIVO' : p.focus > 0 ? 'MANTÉN SHIFT' : 'RECOGE DULCE ESPECIAL';
-  ui.weapon.textContent = WEAPONS[p.weapon].name.toUpperCase();
-  ui.candy.textContent = String(p.candy);
-  ui.ufoWaves.textContent = String(p.ufoWaves);
-  ui.heals.textContent = String(p.heals);
+  ui.candy.textContent = 'x ' + p.candy; ui.candyItem.setAttribute('aria-label', `Dulces: ${p.candy}`);
+  ui.ufoWaves.textContent = 'x ' + p.ufoWaves; ui.ufoWaveItem.setAttribute('aria-label', `Ondas OVNI: ${p.ufoWaves}`);
+  ui.heals.textContent = 'x ' + p.heals; ui.healItem.setAttribute('aria-label', `Curaciones: ${p.heals}`);
   ui.score.textContent = p.score.toLocaleString('es-MX');
   ui.boost.hidden = !boostActive;
   ui.sugarGlow.hidden = !boostActive;
@@ -220,7 +232,7 @@ for (const [slider, output, key] of [[ui.musicVolume, ui.musicVolumeValue, 'musi
   slider.addEventListener('input', () => { output.value = slider.value + '%'; output.textContent = output.value; audio.setVolume(key, Number(slider.value) / 100) });
 }
 onArtProgress(updateAssetProgress);
-artReady.then(() => { resourcesLoaded = true; ui.start.disabled = false; ui.openTest.disabled = false; ui.loading.hidden = true }).catch(error => {
+artReady.then(() => { drawResourceIcons(); resourcesLoaded = true; ui.start.disabled = false; ui.openTest.disabled = false; ui.loading.hidden = true }).catch(error => {
   resourcesFailed = true; ui.loadingText.textContent = 'NO SE PUDO CARGAR EL JUEGO';
   ui.loadingCount.textContent = 'REVISA TU CONEXIÓN Y VUELVE A INTENTAR'; ui.reloadAssets.hidden = false;
   console.error('Falló la carga de los recursos visuales.', error);
