@@ -316,19 +316,6 @@ body {
   }
 }
 
-.energy-label,
-.item-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 16px;
-  letter-spacing: .04em;
-  color: #f0ece2
-}
-
-.energy-label span:last-child {
-  color: #f0ca83
-}
-
 .energy-track {
   height: 5px;
   background: #252b39;
@@ -412,22 +399,9 @@ body {
   box-shadow: 0 0 5px #a889b5
 }
 
-.inventory #weapon {
-  font: 500 13px/1.2 Arial, sans-serif;
-  letter-spacing: .03em;
-  padding: 6px 0 11px;
-  overflow-wrap: anywhere
-}
-
 .owned-weapons {
+  margin-top: 8px;
   padding: 0 0 8px
-}
-
-.owned-weapons-label {
-  margin-bottom: 7px;
-  color: #dce0da;
-  font-size: 13px;
-  letter-spacing: .08em
 }
 
 .owned-weapons-list {
@@ -473,15 +447,37 @@ body {
   font-size: 14px
 }
 
-.item-row {
-  border-top: 1px solid #ffffff22;
-  padding-top: 8px
+.resource-items {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  margin-top: 7px
 }
 
-.item-row b {
-  font-weight: 500;
+.resource-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
   color: #f0ca83;
-  font-size: 18px
+  font-size: 14px;
+  font-variant-numeric: tabular-nums
+}
+
+.resource-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  transform: scaleX(-1);
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 2px #080a10)
+}
+
+#heal-icon {
+  position: relative;
+  top: -3px
 }
 
 .clock {
@@ -963,18 +959,18 @@ h2 {
     font-size: 13px
   }
 
-  .energy-label,
-  .item-row {
-    font-size: 14px
+  .resource-item {
+    font-size: 12px
+  }
+
+  .resource-icon {
+    width: 26px;
+    height: 26px
   }
 
   .inventory {
     width: min(52vw, 210px);
     bottom: clamp(76px, 10vh, 88px)
-  }
-
-  .inventory #weapon {
-    font-size: 12px
   }
 
   .score-box {
