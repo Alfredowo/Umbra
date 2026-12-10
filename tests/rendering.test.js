@@ -6,7 +6,7 @@ globalThis.Image = class TestImage {
   set src(value) { this.source = value }
 };
 
-const { ART, realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers, vehicleSpriteSize, drawVehicleSprite } = await import('../js/renderer.js');
+const { ART, realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawAutumnLeaves, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers, vehicleSpriteSize, drawVehicleSprite } = await import('../js/renderer.js');
 const { REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION, REALITY_FLASH_TRANSITION_OUT } = await import('../js/game.js');
 const { MAP } = await import('../js/world.js');
 
@@ -169,6 +169,60 @@ test('street lamp light is a translucent golden radial glow that fades at its ed
   assert.ok(parsedStops[1] <= .17 && parsedStops[2] <= .06 && parsedStops[3] <= .02);
   assert.equal(stops.at(-1).position, 1);
   assert.equal(stops.at(-1).color.endsWith(', 0)'), true);
+});
+
+test('street lamp glows reuse a full-resolution sprite at the active canvas scale', () => {
+  const originalDocument = globalThis.document, drawn = [];
+  let canvases = 0, transform = null;
+  const gradient = { addColorStop() { } };
+  const surfaceContext = {
+    setTransform(...args) { transform = args }, createRadialGradient: () => gradient,
+    beginPath() { }, arc() { }, fill() { }, set fillStyle(_value) { }
+  };
+  const sprite = { width: 0, height: 0, getContext: () => surfaceContext };
+  globalThis.document = { createElement() { canvases++; return sprite } };
+  const ctx = { getTransform: () => ({ a: 2, d: 2 }), drawImage: (...args) => drawn.push(args) };
+
+  try {
+    drawLampLight(ctx, 40, 70, 64);
+    drawLampLight(ctx, 100, 80, 64);
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+  }
+
+  assert.equal(canvases, 1);
+  assert.deepEqual(transform, [2, 0, 0, 2, 0, 0]);
+  assert.deepEqual([sprite.width, sprite.height], [256, 256]);
+  assert.deepEqual(drawn.map(([, x, y, width, height]) => [x, y, width, height]), [[-24, 6, 128, 128], [36, 16, 128, 128]]);
+});
+
+test('autumn leaf clusters are rasterized once and reused at the active canvas scale', () => {
+  const originalDocument = globalThis.document;
+  let cell = null, canvases = 0, draws = 0;
+  for (let row = 50; row < 100 && !cell; row++)for (let column = 50; column < 100 && !cell; column++) {
+    if (autumnLeafClusterAt(column, row)) cell = { column, row };
+  }
+  const leafContext = {
+    setTransform() { }, save() { }, restore() { }, translate() { }, rotate() { }, scale() { },
+    beginPath() { }, moveTo() { }, quadraticCurveTo() { }, lineTo() { }, fill() { }, stroke() { },
+    set fillStyle(_value) { }, set strokeStyle(_value) { }, set lineWidth(_value) { }
+  };
+  const canvas = { width: 0, height: 0, getContext: () => leafContext };
+  globalThis.document = { createElement() { canvases++; return canvas } };
+  const ctx = { getTransform: () => ({ a: 2, d: 2 }), drawImage() { draws++ } };
+  const left = cell.column * 112, top = cell.row * 112;
+
+  try {
+    drawAutumnLeaves(ctx, left, left + 112, top, top + 112);
+    drawAutumnLeaves(ctx, left, left + 112, top, top + 112);
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+  }
+
+  assert.ok(cell);
+  assert.equal(canvases, 1);
+  assert.equal(draws, 2);
+  assert.deepEqual([canvas.width, canvas.height], [96, 80]);
 });
 
 test('street lamps keep their original bounds while the light pool remains large', () => {

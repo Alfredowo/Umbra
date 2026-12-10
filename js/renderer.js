@@ -121,6 +121,10 @@ const LAMP_LIGHT_STOPS = [
 ];
 export const LAMP_POST_SIZE = Object.freeze({ width: 40, height: 52 });
 export const LAMP_LIGHT_RADIUS = 82;
+const lampLightSprites = new Map();
+const AUTUMN_LEAF_SPRITE_WIDTH = 48, AUTUMN_LEAF_SPRITE_HEIGHT = 40, AUTUMN_LEAF_SPRITE_PIXEL_BUDGET = 12_000_000;
+const autumnLeafSprites = new Map();
+let autumnLeafSpritePixels = 0;
 export function autumnLeafClusterAt(column, row) {
   const key = `${column}:${row}`;
   if (autumnLeafClusters.has(key)) return autumnLeafClusters.get(key);
@@ -141,6 +145,24 @@ export function autumnLeafClusterAt(column, row) {
   return cluster;
 }
 export function drawLampLight(ctx, x, y, radius = LAMP_LIGHT_RADIUS) {
+  const transform = ctx.getTransform?.(), scale = transform ? Math.max(Math.abs(transform.a), Math.abs(transform.d)) : 0;
+  if (scale > 0 && typeof document !== 'undefined' && document.createElement && ctx.drawImage) {
+    const key = `${radius}:${scale}`;
+    let sprite = lampLightSprites.get(key);
+    if (!sprite) {
+      const canvas = document.createElement('canvas'), size = Math.ceil(radius * 2 * scale);
+      canvas.width = size; canvas.height = size;
+      const lightContext = canvas.getContext('2d');
+      if (lightContext) {
+        lightContext.setTransform(scale, 0, 0, scale, 0, 0);
+        const gradient = lightContext.createRadialGradient(radius, radius, 0, radius, radius, radius);
+        for (const [position, color] of LAMP_LIGHT_STOPS) gradient.addColorStop(position, color);
+        lightContext.fillStyle = gradient; lightContext.beginPath(); lightContext.arc(radius, radius, radius, 0, Math.PI * 2); lightContext.fill();
+        sprite = canvas; lampLightSprites.set(key, sprite);
+      }
+    }
+    if (sprite) { ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2); return }
+  }
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
   for (const [position, color] of LAMP_LIGHT_STOPS) gradient.addColorStop(position, color);
   ctx.save(); ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -176,18 +198,47 @@ function drawPaving(ctx, left, right, top, bottom) {
     ctx.drawImage(image, x, y, tile, tile);
   }
 }
-function drawAutumnLeaves(ctx, left, right, top, bottom) {
+export function drawAutumnLeaves(ctx, left, right, top, bottom) {
   const cellSize = 112, startColumn = Math.floor(left / cellSize), endColumn = Math.ceil(right / cellSize);
   const startRow = Math.floor(top / cellSize), endRow = Math.ceil(bottom / cellSize);
+  const transform = ctx.getTransform?.(), scale = transform ? Math.max(Math.abs(transform.a), Math.abs(transform.d)) : 0;
   for (let column = startColumn; column < endColumn; column++)for (let row = startRow; row < endRow; row++) {
     const cluster = autumnLeafClusterAt(column, row); if (!cluster) continue;
     const centerX = column * cellSize + cluster.x, centerY = row * cellSize + cluster.y;
-    for (const leaf of cluster.leaves) {
-      ctx.save(); ctx.translate(centerX + leaf.x, centerY + leaf.y); ctx.rotate(leaf.rotation); ctx.scale(leaf.scale, leaf.scale);
-      ctx.fillStyle = leaf.color; ctx.beginPath(); ctx.moveTo(0, -4.5); ctx.quadraticCurveTo(5, -2.5, 4, 0);
-      ctx.quadraticCurveTo(2.5, 3.5, 0, 5); ctx.quadraticCurveTo(-4, 2, 0, -4.5); ctx.fill();
-      ctx.strokeStyle = '#492d3455'; ctx.lineWidth = .75; ctx.beginPath(); ctx.moveTo(0, -3.5); ctx.lineTo(0, 4); ctx.stroke(); ctx.restore();
+    let sprite;
+    if (scale > 0 && typeof document !== 'undefined' && document.createElement && ctx.drawImage) {
+      const key = `${column}:${row}:${scale}`;
+      sprite = autumnLeafSprites.get(key);
+      if (sprite) { autumnLeafSprites.delete(key); autumnLeafSprites.set(key, sprite) }
+      else {
+        const canvas = document.createElement('canvas'), width = Math.ceil(AUTUMN_LEAF_SPRITE_WIDTH * scale), height = Math.ceil(AUTUMN_LEAF_SPRITE_HEIGHT * scale);
+        canvas.width = width; canvas.height = height;
+        const leafContext = canvas.getContext('2d');
+        if (leafContext) {
+          leafContext.setTransform(scale, 0, 0, scale, 0, 0);
+          drawAutumnLeafCluster(leafContext, cluster, AUTUMN_LEAF_SPRITE_WIDTH / 2, AUTUMN_LEAF_SPRITE_HEIGHT / 2);
+          sprite = { canvas, pixels: width * height };
+          autumnLeafSprites.set(key, sprite); autumnLeafSpritePixels += sprite.pixels;
+          while (autumnLeafSpritePixels > AUTUMN_LEAF_SPRITE_PIXEL_BUDGET && autumnLeafSprites.size > 1) {
+            const [oldestKey, oldest] = autumnLeafSprites.entries().next().value;
+            autumnLeafSprites.delete(oldestKey); autumnLeafSpritePixels -= oldest.pixels;
+          }
+        }
+      }
     }
+    if (sprite) {
+      ctx.drawImage(sprite.canvas, centerX - AUTUMN_LEAF_SPRITE_WIDTH / 2, centerY - AUTUMN_LEAF_SPRITE_HEIGHT / 2, AUTUMN_LEAF_SPRITE_WIDTH, AUTUMN_LEAF_SPRITE_HEIGHT);
+    } else {
+      drawAutumnLeafCluster(ctx, cluster, centerX, centerY);
+    }
+  }
+}
+function drawAutumnLeafCluster(ctx, cluster, centerX, centerY) {
+  for (const leaf of cluster.leaves) {
+    ctx.save(); ctx.translate(centerX + leaf.x, centerY + leaf.y); ctx.rotate(leaf.rotation); ctx.scale(leaf.scale, leaf.scale);
+    ctx.fillStyle = leaf.color; ctx.beginPath(); ctx.moveTo(0, -4.5); ctx.quadraticCurveTo(5, -2.5, 4, 0);
+    ctx.quadraticCurveTo(2.5, 3.5, 0, 5); ctx.quadraticCurveTo(-4, 2, 0, -4.5); ctx.fill();
+    ctx.strokeStyle = '#492d3455'; ctx.lineWidth = .75; ctx.beginPath(); ctx.moveTo(0, -3.5); ctx.lineTo(0, 4); ctx.stroke(); ctx.restore();
   }
 }
 function drawMapBoundary(ctx) {
