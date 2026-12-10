@@ -6,9 +6,42 @@ globalThis.Image = class TestImage {
   set src(value) { this.source = value }
 };
 
-const { realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers } = await import('../js/renderer.js');
+const { ART, realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers, vehicleSpriteSize, drawVehicleSprite } = await import('../js/renderer.js');
 const { REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION, REALITY_FLASH_TRANSITION_OUT } = await import('../js/game.js');
 const { MAP } = await import('../js/world.js');
+
+test('patrol, van, tank, and UFO sprites keep their atlas artwork proportions', () => {
+  const originalDocument = globalThis.document, originalImage = ART.vehicles;
+  const drawn = [];
+  let currentSprite = 0;
+  const contentBounds = { patrol: [70, 15, 188, 306], van: [50, 8, 197, 318], tank: [40, 5, 261, 331], ufo: [0, 30, 384, 161] };
+  const spriteByIndex = { 0: 'patrol', 1: 'van', 2: 'tank', 5: 'ufo' };
+  const scanCanvas = {
+    width: 0, height: 0,
+    getContext: () => ({ drawImage(_image, sourceX, sourceY) { currentSprite = Math.floor(sourceY / (1024 / 3)) * 2 + Math.floor(sourceX / 384) }, getImageData(_x, _y, width, height) {
+      const data = new Uint8ClampedArray(width * height * 4);
+      const [left, top, spriteWidth, spriteHeight] = contentBounds[spriteByIndex[currentSprite]];
+      for (let y = top; y < top + spriteHeight; y++)for (let x = left; x < left + spriteWidth; x++) data[(y * width + x) * 4 + 3] = 255;
+      return { data };
+    } })
+  };
+  globalThis.document = { createElement: () => scanCanvas };
+  ART.vehicles = { complete: true, naturalWidth: 768, naturalHeight: 1024 };
+  const ctx = {
+    imageSmoothingEnabled: true, save() { }, restore() { }, translate() { }, rotate() { },
+    drawImage(...args) { drawn.push(args) }
+  };
+  try { for (const type of ['patrol', 'van', 'tank', 'ufo']) drawVehicleSprite(ctx, type, 0, 0, 0, 0) }
+  finally { ART.vehicles = originalImage; if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument }
+
+  for (const [index, type] of ['patrol', 'van', 'tank', 'ufo'].entries()) {
+    const [, , , sourceWidth, sourceHeight, , , width, height] = drawn[index];
+    const [, , expectedWidth, expectedHeight] = contentBounds[type];
+    assert.ok(Math.abs(sourceWidth / sourceHeight - expectedWidth / expectedHeight) < .01, `${type} source crop`);
+    assert.ok(Math.abs(width / height - expectedWidth / expectedHeight) < .01, `${type} rendered proportions`);
+  }
+  assert.deepEqual(vehicleSpriteSize('tank'), { width: 77, height: 93 });
+});
 
 test('Ultra Instinto leaves long-lived colored afterimages while walking and fades the oldest first', () => {
   const player = { x: 100, y: 50, dash: 0, dashX: 1, dashY: 0, lastMoveX: 1, lastMoveY: 0, fx: 1, fy: 0 };

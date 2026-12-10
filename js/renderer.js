@@ -383,6 +383,20 @@ function drawKidSprite(ctx, x, y, time, moving, monsterVariant, showAsChild) {
   const row = Math.abs(monsterVariant) % 4;
   return drawAtlas(ctx, ART.monsters, row * 4 + frame, 4, 4, x, y, 43, 47);
 }
+const VEHICLE_SPRITE_BASE_SIZE = Object.freeze({ patrol: [53, 36], van: [62, 41], tank: [48, 58], helicopter: [64, 55], exosuit: [48, 56], mech: [67, 70], ufo: [73, 50] });
+export function vehicleSpriteSize(vehicleType) {
+  const [baseW, baseH] = VEHICLE_SPRITE_BASE_SIZE[vehicleType] || [52, 42];
+  return { width: Math.round(baseW * 1.4 * 1.15), height: Math.round(baseH * 1.4 * 1.15) };
+}
+export function drawVehicleSprite(ctx, vehicleType, x, y, time, angle) {
+  const spriteIndex = { patrol: 0, van: 1, tank: 2, helicopter: 3, exosuit: 4, mech: 4, ufo: 5 }[vehicleType];
+  if (spriteIndex === undefined) return false;
+  const { width, height } = vehicleSpriteSize(vehicleType);
+  const floatY = vehicleType === 'ufo' ? Math.sin(time / 145) * 2 : vehicleType === 'mech' ? Math.sin(time / 190) : 0;
+  const rotation = vehicleType === 'ufo' ? 0 : angle + Math.PI / 2;
+  const draw = ['patrol', 'van', 'tank', 'ufo'].includes(vehicleType) ? drawAtlasFit : drawAtlas;
+  return draw(ctx, ART.vehicles, spriteIndex, 2, 3, x, floatY, width, height, rotation);
+}
 function drawPerson(ctx, x, y, kind, faceX, faceY, time, vehicleType = null, hp = 1, maxHp = 1, rankLabel = '', uniform = '#384c5d', weaponIndex = null, angle = Math.PI / 2, moving = true, monsterVariant = 0, rankId = '', damageTint = false, childReveal = 0) {
   const vehicle = Boolean(vehicleType);
   ctx.save(); ctx.translate(x, y);
@@ -401,11 +415,7 @@ function drawPerson(ctx, x, y, kind, faceX, faceY, time, vehicleType = null, hp 
     drawAtlas(ctx, ART.helicopterBody, 0, 2, 2, 0, 0, Math.round(76 * 1.15 * 1.08), Math.round(66 * 1.15 * 1.08), rotation);
     drawHelicopterRotor(ctx, 0, 0, rotation, time, 1.06 * 1.15 * 1.08);
   } else if (vehicleSprite !== undefined && vehicleType !== 'specter') {
-    const dimensions = { patrol: [53, 36], van: [62, 41], tank: [59, 48], helicopter: [64, 55], exosuit: [48, 56], mech: [67, 70], ufo: [73, 50] };
-    const [baseW, baseH] = dimensions[vehicleType] || [52, 42], spriteW = Math.round(baseW * 1.4 * 1.15), spriteH = Math.round(baseH * 1.4 * 1.15);
-    const floatY = vehicleType === 'ufo' ? Math.sin(time / 145) * 2 : vehicleType === 'mech' ? Math.sin(time / 190) : 0;
-    const rotation = vehicleType === 'ufo' ? 0 : angle + Math.PI / 2;
-    drawAtlas(ctx, ART.vehicles, vehicleSprite, 2, 3, 0, floatY, spriteW, spriteH, rotation);
+    drawVehicleSprite(ctx, vehicleType, 0, 0, time, angle);
   } else if (kind === 'player') {
     const row = Math.abs(faceX) < .1 ? (faceY >= 0 ? 0 : 3) : (faceX < 0 ? 1 : 2), frame = moving ? Math.floor(time / 110) % 4 : 0;
     if (damageTint) { ctx.save(); ctx.filter = 'sepia(.52) saturate(1.4) hue-rotate(325deg)' }
