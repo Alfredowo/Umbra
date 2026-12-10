@@ -383,10 +383,15 @@ function drawKidSprite(ctx, x, y, time, moving, monsterVariant, showAsChild) {
   const row = Math.abs(monsterVariant) % 4;
   return drawAtlas(ctx, ART.monsters, row * 4 + frame, 4, 4, x, y, 43, 47);
 }
-const VEHICLE_SPRITE_BASE_SIZE = Object.freeze({ patrol: [53, 36], van: [62, 41], tank: [48, 58], helicopter: [64, 55], exosuit: [48, 56], mech: [67, 70], ufo: [73, 50] });
+const LARGE_VEHICLE_SCALE = 1.3, HELICOPTER_SCALE = 1.37;
+const VEHICLE_SPRITE_BASE_SIZE = Object.freeze({ patrol: [53, 36], van: [62, 41], tank: [48, 58], ufo: [73, 50] });
 export function vehicleSpriteSize(vehicleType) {
+  if (vehicleType === 'exosuit') return { width: Math.round(45 * LARGE_VEHICLE_SCALE), height: Math.round(68 * LARGE_VEHICLE_SCALE) };
+  if (vehicleType === 'mech') return { width: Math.round(69 * LARGE_VEHICLE_SCALE), height: Math.round(80 * LARGE_VEHICLE_SCALE) };
+  if (vehicleType === 'helicopter') return { width: Math.round(76 * HELICOPTER_SCALE * 1.08), height: Math.round(66 * HELICOPTER_SCALE * 1.08) };
   const [baseW, baseH] = VEHICLE_SPRITE_BASE_SIZE[vehicleType] || [52, 42];
-  return { width: Math.round(baseW * 1.4 * 1.15), height: Math.round(baseH * 1.4 * 1.15) };
+  const scale = 1.4 * 1.15 * (vehicleType === 'ufo' ? .9 : 1);
+  return { width: Math.round(baseW * scale), height: Math.round(baseH * scale) };
 }
 export function drawVehicleSprite(ctx, vehicleType, x, y, time, angle) {
   const spriteIndex = { patrol: 0, van: 1, tank: 2, helicopter: 3, exosuit: 4, mech: 4, ufo: 5 }[vehicleType];
@@ -400,20 +405,24 @@ export function drawVehicleSprite(ctx, vehicleType, x, y, time, angle) {
 function drawPerson(ctx, x, y, kind, faceX, faceY, time, vehicleType = null, hp = 1, maxHp = 1, rankLabel = '', uniform = '#384c5d', weaponIndex = null, angle = Math.PI / 2, moving = true, monsterVariant = 0, rankId = '', damageTint = false, childReveal = 0) {
   const vehicle = Boolean(vehicleType);
   ctx.save(); ctx.translate(x, y);
-  const shadowWidth = vehicle ? Math.round((vehicleType === 'exosuit' ? 56 : vehicleType === 'mech' ? 84 : vehicleType === 'helicopter' ? 82 * 1.08 : vehicleType === 'ufo' ? 82 : 73) * 1.15) : 30;
-  const shadowHeight = vehicleType === 'helicopter' ? 24 : vehicle ? Math.round((vehicleType === 'exosuit' ? 16 : vehicleType === 'mech' ? 22 : 19) * 1.15) : 13;
+  const vehicleScale = ['exosuit', 'mech'].includes(vehicleType) ? LARGE_VEHICLE_SCALE : vehicleType === 'helicopter' ? HELICOPTER_SCALE : 1.15;
+  const shadowWidth = vehicle ? Math.round((vehicleType === 'exosuit' ? 56 : vehicleType === 'mech' ? 84 : vehicleType === 'helicopter' ? 82 * 1.08 : vehicleType === 'ufo' ? 82 : 73) * vehicleScale) : 30;
+  const shadowHeight = vehicleType === 'helicopter' ? Math.round(24 * vehicleScale) : vehicle ? Math.round((vehicleType === 'exosuit' ? 16 : vehicleType === 'mech' ? 22 : 19) * vehicleScale) : 13;
   drawAtlas(ctx, ART.ui, 10, 4, 4, 0, 8, shadowWidth, shadowHeight);
   const vehicleSprite = { patrol: 0, van: 1, tank: 2, helicopter: 3, exosuit: 4, mech: 4, ufo: 5 }[vehicleType];
   if (vehicleType === 'exosuit') {
     const frame = moving ? Math.floor(time / 135) % 4 : 0;
-    drawAtlasFit(ctx, ART.exosuitWalk, frame, 4, 1, 0, 0, Math.round(45 * 1.15), Math.round(68 * 1.15));
+    const { width, height } = vehicleSpriteSize(vehicleType);
+    drawAtlasFit(ctx, ART.exosuitWalk, frame, 4, 1, 0, 0, width, height);
   } else if (vehicleType === 'mech') {
     const frame = moving ? Math.floor(time / 135) % 4 : 0;
-    drawAtlasFit(ctx, ART.robotWalk, frame, 2, 2, 0, 0, Math.round(69 * 1.15), Math.round(80 * 1.15));
+    const { width, height } = vehicleSpriteSize(vehicleType);
+    drawAtlasFit(ctx, ART.robotWalk, frame, 2, 2, 0, 0, width, height);
   } else if (vehicleType === 'helicopter') {
     const rotation = angle + Math.PI / 2;
-    drawAtlas(ctx, ART.helicopterBody, 0, 2, 2, 0, 0, Math.round(76 * 1.15 * 1.08), Math.round(66 * 1.15 * 1.08), rotation);
-    drawHelicopterRotor(ctx, 0, 0, rotation, time, 1.06 * 1.15 * 1.08);
+    const { width, height } = vehicleSpriteSize(vehicleType);
+    drawAtlas(ctx, ART.helicopterBody, 0, 2, 2, 0, 0, width, height, rotation);
+    drawHelicopterRotor(ctx, 0, 0, rotation, time, 1.06 * HELICOPTER_SCALE * 1.08);
   } else if (vehicleSprite !== undefined && vehicleType !== 'specter') {
     drawVehicleSprite(ctx, vehicleType, 0, 0, time, angle);
   } else if (kind === 'player') {
@@ -438,9 +447,9 @@ function drawPerson(ctx, x, y, kind, faceX, faceY, time, vehicleType = null, hp 
     }
   }
   ctx.shadowBlur = 0;
-  const barY = vehicleType === 'mech' ? -50 : vehicleType === 'helicopter' ? -46 : vehicleType === 'ufo' ? -45 : vehicleType === 'tank' ? -42 : vehicleType === 'exosuit' ? -43 : vehicleType === 'van' ? -37 : vehicleType === 'patrol' ? -33 : vehicle ? -41 : -24;
+  const barY = vehicleType === 'mech' ? -60 : vehicleType === 'helicopter' ? -54 : vehicleType === 'ufo' ? -45 : vehicleType === 'tank' ? -42 : vehicleType === 'exosuit' ? -50 : vehicleType === 'van' ? -37 : vehicleType === 'patrol' ? -33 : vehicle ? -41 : -24;
   const barColor = '#b86b67';
-  const healthBarWidth = vehicle ? Math.round((vehicleType === 'mech' ? 77 : vehicleType === 'helicopter' ? 71 * 1.08 : vehicleType === 'ufo' ? 69 : vehicleType === 'tank' ? 65 : 58) * 1.15) : 31;
+  const healthBarWidth = vehicle ? Math.round((vehicleType === 'mech' ? 77 : vehicleType === 'helicopter' ? 71 * 1.08 : vehicleType === 'ufo' ? 69 : vehicleType === 'tank' ? 65 : 58) * vehicleScale) : 31;
   if (kind !== 'specter' && kind !== 'player') drawHealthBar(ctx, 0, barY, hp, maxHp, healthBarWidth, barColor);
   ctx.restore();
 }

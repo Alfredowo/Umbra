@@ -37,6 +37,7 @@ const ENEMY_FLAME_TURN_RATE = 1.6;
 const ENEMY_SPRITE_TURN_RATE = 5.2;
 const PLAYER_WALK_SPEED = 243;
 const ALIEN_TROOP_COUNT = 3, ALIEN_TROOP_SPAWN_PROTECTION = 1, ALIEN_PROJECTILE_LIFETIME = 3, ALIEN_PROJECTILE_TURN_RATE = 2.4;
+const UFO_DASH_SPEED_MULTIPLIER = 1.7, UFO_DASH_RANGE_MIN = 170, UFO_DASH_RANGE_SPAN = 240, UFO_DASH_DURATION_MIN = .36, UFO_DASH_DURATION_SPAN = .26;
 const AUTO_AIM_SPEED_MULTIPLIER = .85;
 const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 15;
 const LASER_MAX_BEAM_FILL_DURATION = .35, LASER_BEAM_SPEED = Math.max(WALK_BOUNDS.width, WALK_BOUNDS.height) / LASER_MAX_BEAM_FILL_DURATION, LASER_BEAM_DURATION = .9, LASER_AMMO_INTERVAL = .3;
@@ -923,16 +924,16 @@ export function stepGame(s, input, dt) {
       if (e.dashTimer <= 0) {
         e.dashing = !e.dashing;
         if (e.dashing) {
-          const angle = Math.random() * Math.PI * 2, range = 135 + Math.random() * 190;
+          const angle = Math.random() * Math.PI * 2, range = UFO_DASH_RANGE_MIN + Math.random() * UFO_DASH_RANGE_SPAN;
           e.dashTargetX = clamp(p.x + Math.cos(angle) * range, 40, WALK_BOUNDS.width - 40);
           e.dashTargetY = clamp(p.y + Math.sin(angle) * range, 40, WALK_BOUNDS.height - 40);
-          e.dashTimer = .32 + Math.random() * .24;
+          e.dashTimer = UFO_DASH_DURATION_MIN + Math.random() * UFO_DASH_DURATION_SPAN;
         } else e.dashTimer = .28 + Math.random() * .42;
       }
       if (e.dashing) {
         const tx = e.dashTargetX - e.x, ty = e.dashTargetY - e.y;
         if (Math.hypot(tx, ty) < 18) { e.dashing = false; e.dashTimer = .28 + Math.random() * .42 }
-        else moveActor(s, e, tx, ty, enemySpeed * 1.45, worldDt, 25);
+        else moveActor(s, e, tx, ty, enemySpeed * UFO_DASH_SPEED_MULTIPLIER, worldDt, 25);
       }
       if (e.windup > 0) {
         e.windup -= worldDt;
