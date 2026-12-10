@@ -1,10 +1,10 @@
 # Umbral
 
-Prototipo jugable de acción y supervivencia en Halloween, con vista cenital, combate y dificultad creciente. Se ejecuta localmente en el navegador.
+Juego de acción y supervivencia en Halloween con vista cenital. La migración desde el prototipo web a una aplicación de escritorio en Godot está en curso; consulta el estado de portabilidad antes de probar el ejecutable nativo.
 
-## Ejecutar
+## Ejecutar el proyecto Godot
 
-En Windows, inicia `start-game.bat`; abre un servidor local y el juego en el navegador. Como alternativa, ejecuta `python -m http.server 8765` desde la carpeta del proyecto y abre `http://127.0.0.1:8765`.
+Abre esta carpeta en Godot 4.7.2 o ejecuta `godot --path .`. El hito actual incluye la ciudad, la cámara, movimiento, dash y energía del jugador, colisiones con edificios y farolas, inicio y pausa. Combate, enemigos, progresión y audio están pendientes de portabilidad.
 
 ## Documentación
 
@@ -17,3 +17,4 @@ En Windows, inicia `start-game.bat`; abre un servidor local y el juego en el nav
 - [Música y sonido](docs/audio.md)
 - [Dirección visual](art-direction/visual-direction.md)
 - [Sprites y atlas](assets/sprites/README.md)
+- [Estado y etapas de migración a Godot](docs/godot-port.md)

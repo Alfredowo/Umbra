@@ -1,0 +1,178 @@
+extends Node2D
+class_name CityWorld
+
+const MAP_SIZE := Vector2(5120, 3840)
+const STREET_WIDTH := 132.0
+const BLOCK_SIZE := 640.0
+const CITY_COLUMNS := 8
+const CITY_ROWS := 6
+const PLAYER_FOOT_OFFSET := 12.0
+const PLAYER_COLLISION_RADIUS := 5.0
+const LAMP_COLLISION_HALF_SIZE := Vector2(11, 11)
+const LAMP_BASE_OFFSET := 21.0
+
+const ASPHALT := preload("res://assets/sprites/autumn-asphalt-tile.webp")
+const SIDEWALK := preload("res://assets/sprites/autumn-sidewalk-tile.webp")
+const SIDEWALK_CORNERS := preload("res://assets/sprites/autumn-sidewalk-corner-atlas.webp")
+const GARDEN_GRASS := preload("res://assets/sprites/autumn-garden-grass-tile.webp")
+const HOUSES := preload("res://assets/sprites/autumn-house-facade-atlas.webp")
+const PROPS := preload("res://assets/sprites/city-props-atlas.webp")
+
+var buildings: Array[Dictionary] = []
+var gardens: Array[Rect2] = []
+var lamps: Array[Vector2] = []
+var decorations: Array[Dictionary] = []
+var lamp_glow: GradientTexture2D
+
+static func block_count() -> int:
+	return CITY_COLUMNS * CITY_ROWS
+
+static func building_count() -> int:
+	return block_count() * 4
+
+static func building_rect(block_x: int, block_y: int, placement_index: int) -> Rect2:
+	var offsets := [Vector2(220, 230), Vector2(412, 230), Vector2(220, 420), Vector2(412, 420)]
+	if placement_index < 0 or placement_index >= offsets.size():
+		return Rect2()
+	return Rect2(Vector2(block_x, block_y) * BLOCK_SIZE + offsets[placement_index], Vector2(136, 140))
+
+static func building_collision_rect(building: Rect2) -> Rect2:
+	return Rect2(building.position + Vector2(1, 32), building.size - Vector2(9, 40))
+
+static func circle_intersects_rect(center: Vector2, radius: float, rect: Rect2) -> bool:
+	var nearest := Vector2(clampf(center.x, rect.position.x, rect.end.x), clampf(center.y, rect.position.y, rect.end.y))
+	return center.distance_squared_to(nearest) < radius * radius
+
+func _ready() -> void:
+	_build_city()
+	_build_lamp_glow()
+	queue_redraw()
+
+func _build_city() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x554D4252414C
+	for row in CITY_ROWS:
+		for column in CITY_COLUMNS:
+			for index in 4:
+				var building := building_rect(column, row, index)
+				var shop := index == 3 and (column + row) % 3 == 0
+				buildings.append({"rect": building, "facade": 3 if shop else (buildings.size() + column) % 3, "shop": shop})
+				var garden_x := column * BLOCK_SIZE + (STREET_WIDTH + 32 if index % 2 == 0 else BLOCK_SIZE / 2 + 66)
+				var garden_y := row * BLOCK_SIZE + (STREET_WIDTH + 32 if index < 2 else BLOCK_SIZE / 2 + 66)
+				gardens.append(Rect2(garden_x, garden_y, (BLOCK_SIZE - STREET_WIDTH - 64) / 2, (BLOCK_SIZE - STREET_WIDTH - 64) / 2))
+			var block_origin := Vector2(column, row) * BLOCK_SIZE
+			for offset in [Vector2(184, 175), Vector2(588, 175), Vector2(184, 570), Vector2(588, 570)]:
+				lamps.append(block_origin + offset)
+			var upper_row := rng.randf() < 0.5
+			var row_start := 250.0 if upper_row else 440.0
+			var left_kind := "pumpkin" if rng.randf() < 0.5 else "shrub"
+			var right_kind := "shrub" if left_kind == "pumpkin" else "pumpkin"
+			decorations.append({"kind": left_kind, "position": block_origin + Vector2(188 + rng.randf_range(0, 8), row_start + rng.randf_range(0, 100))})
+			decorations.append({"kind": right_kind, "position": block_origin + Vector2(572 + rng.randf_range(0, 18), row_start + rng.randf_range(0, 100))})
+
+func _build_lamp_glow() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.16, 0.42, 0.72, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(0.89, 0.52, 0.22, 0.32), Color(0.86, 0.48, 0.20, 0.16),
+		Color(0.81, 0.43, 0.18, 0.055), Color(0.73, 0.38, 0.16, 0.015), Color(0.64, 0.32, 0.13, 0.0)
+	])
+	lamp_glow = GradientTexture2D.new()
+	lamp_glow.gradient = gradient
+	lamp_glow.width = 164
+	lamp_glow.height = 164
+	lamp_glow.fill = GradientTexture2D.FILL_RADIAL
+	lamp_glow.fill_from = Vector2(0.5, 0.5)
+	lamp_glow.fill_to = Vector2(1.0, 0.5)
+
+func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
+	if position.x < 0 or position.y < 0 or position.x > MAP_SIZE.x or position.y > MAP_SIZE.y:
+		return true
+	var foot := position + Vector2(0, foot_offset)
+	for entry in buildings:
+		var bounds: Rect2 = building_collision_rect(entry["rect"])
+		if circle_intersects_rect(foot, radius, bounds):
+			return true
+	for lamp in lamps:
+		var lamp_center: Vector2 = lamp + Vector2(0, LAMP_BASE_OFFSET)
+		var bounds := Rect2(lamp_center - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2)
+		if bounds.has_point(foot):
+			return true
+	return false
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("191827"))
+	for x in range(0, int(MAP_SIZE.x), 256):
+		for y in range(0, int(MAP_SIZE.y), 256):
+			draw_texture_rect(ASPHALT, Rect2(x, y, 256, 256), false)
+	for x in range(0, int(MAP_SIZE.x), int(BLOCK_SIZE)):
+		draw_rect(Rect2(x, 0, STREET_WIDTH, MAP_SIZE.y), Color("1b1a2c82"))
+	for y in range(0, int(MAP_SIZE.y), int(BLOCK_SIZE)):
+		draw_rect(Rect2(0, y, MAP_SIZE.x, STREET_WIDTH), Color("1b1a2c82"))
+	_draw_sidewalks()
+	_draw_gardens()
+	_draw_lights()
+	_draw_houses_and_decorations()
+
+func _draw_sidewalks() -> void:
+	var tile_size := Vector2(64, 64)
+	for column in range(CITY_COLUMNS + 1):
+		var road_x := column * BLOCK_SIZE
+		for row in CITY_ROWS:
+			var top := row * BLOCK_SIZE + STREET_WIDTH
+			var height := BLOCK_SIZE - STREET_WIDTH
+			for x in [road_x - 32, road_x + STREET_WIDTH]:
+				var band := Rect2(x, top, 32, height)
+				_draw_repeating_tile(SIDEWALK, band, tile_size)
+	for row in range(CITY_ROWS + 1):
+		var road_y := row * BLOCK_SIZE
+		for column in CITY_COLUMNS:
+			var left := column * BLOCK_SIZE + STREET_WIDTH
+			var width := BLOCK_SIZE - STREET_WIDTH
+			for y in [road_y - 32, road_y + STREET_WIDTH]:
+				var band := Rect2(left, y, width, 32)
+				_draw_repeating_tile(SIDEWALK, band, tile_size)
+	for column in range(CITY_COLUMNS + 1):
+		for row in range(CITY_ROWS + 1):
+			var origin := Vector2(column * BLOCK_SIZE, row * BLOCK_SIZE)
+			var corners := [
+				[Vector2(-32, -32), 0], [Vector2(STREET_WIDTH, -32), 1],
+				[Vector2(-32, STREET_WIDTH), 2], [Vector2(STREET_WIDTH, STREET_WIDTH), 3]
+			]
+			for corner in corners:
+				var position: Vector2 = origin + corner[0]
+				var index: int = corner[1]
+				var half := SIDEWALK_CORNERS.get_size() / 2
+				draw_texture_rect_region(SIDEWALK_CORNERS, Rect2(position, Vector2(32, 32)), Rect2(Vector2(index % 2, index / 2) * half, half))
+
+func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -> void:
+	var start_x := floori(area.position.x / tile_size.x) * int(tile_size.x)
+	var start_y := floori(area.position.y / tile_size.y) * int(tile_size.y)
+	for x in range(start_x, ceili(area.end.x), int(tile_size.x)):
+		for y in range(start_y, ceili(area.end.y), int(tile_size.y)):
+			var tile_rect := Rect2(x, y, tile_size.x, tile_size.y)
+			if area.intersects(tile_rect):
+				var visible_rect := tile_rect.intersection(area)
+				var source_rect := Rect2(visible_rect.position - tile_rect.position, visible_rect.size)
+				draw_texture_rect_region(texture, visible_rect, source_rect)
+
+func _draw_gardens() -> void:
+	for garden in gardens:
+		draw_texture_rect(GARDEN_GRASS, garden, false, Color(0.72, 0.78, 0.72, 1))
+
+func _draw_lights() -> void:
+	for lamp in lamps:
+		draw_texture_rect(lamp_glow, Rect2(lamp - Vector2(82, 82), Vector2(164, 164)), false)
+
+func _draw_houses_and_decorations() -> void:
+	var house_cell := HOUSES.get_size() / 2
+	for entry in buildings:
+		var facade: int = entry["facade"]
+		var source := Rect2(Vector2(facade % 2, facade / 2) * house_cell, house_cell)
+		draw_texture_rect_region(HOUSES, entry["rect"], source)
+	var prop_cell := PROPS.get_size() / 2
+	for decoration in decorations:
+		var index := 2 if decoration["kind"] == "pumpkin" else 3
+		var source := Rect2(Vector2(index % 2, index / 2) * prop_cell, prop_cell)
+		var size := Vector2(42, 34) if index == 2 else Vector2(46, 36)
+		draw_texture_rect_region(PROPS, Rect2(decoration["position"] - size / 2, size), source)
