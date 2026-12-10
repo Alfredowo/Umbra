@@ -23,6 +23,9 @@ test('consumable counters use icons in the top HUD instead of text labels in the
   assert.match(main, /ui\.candyItem\.hidden\s*=\s*p\.candy\s*<=\s*0/);
   assert.match(main, /ui\.ufoWaveItem\.hidden\s*=\s*p\.ufoWaves\s*<=\s*0/);
   assert.match(main, /ui\.healItem\.hidden\s*=\s*p\.heals\s*<=\s*0/);
+  assert.match(main, /syncResourceItemOrder\(p\)/);
+  assert.match(main, /for \(const id of resourceItemOrder\) ui\.resourceItems\.append\(itemById\[id\]\)/);
+  assert.equal((main.match(/resetResourceItemOrder\(\);/g) || []).length, 2);
   assert.match(styles, /\.resource-items\s*\{[^}]*justify-content:\s*flex-start/s);
   assert.match(styles, /\.resource-item\s*\{[^}]*flex:\s*0 0 auto/s);
   assert.equal((vitals.match(/class="resource-icon" width="32" height="32"/g) || []).length, 3);

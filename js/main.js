@@ -2,6 +2,7 @@ import { createWorld, MAP, WALK_BOUNDS } from './world.js';
 import { createGame, stepGame, startGame, spawnTestEnemies, TEST_ENEMIES, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX } from './game.js';
 import { render, WORLD_ZOOM, cameraPosition, artReady, onArtProgress, ART } from './renderer.js';
 import { AudioSfx } from './audio.js';
+import { updateResourceOrder } from './hud-resources.js';
 
 const canvas = document.querySelector('#world'), ctx = canvas.getContext('2d');
 const gameElement = document.querySelector('#game'), aimCursor = document.querySelector('#aim-cursor');
@@ -17,14 +18,14 @@ const ui = {
   musicVolumeValue: document.querySelector('#music-volume-value'), effectsVolumeValue: document.querySelector('#effects-volume-value'), masterVolumeValue: document.querySelector('#master-volume-value'),
   hearts: document.querySelector('#hearts'), armorIcons: document.querySelector('#armor-icons'), fill: document.querySelector('#energy-fill'),
   focusMeter: document.querySelector('#focus-meter'), focusValue: document.querySelector('#focus-value'), focusFill: document.querySelector('#focus-fill'), focusTrack: document.querySelector('#focus-track'), focusMode: document.querySelector('#focus-mode'),
-  weaponList: document.querySelector('#weapon-list'), candy: document.querySelector('#candy-count'), candyItem: document.querySelector('#candy-item'), ufoWaves: document.querySelector('#ufo-wave-count'), ufoWaveItem: document.querySelector('#ufo-wave-item'), heals: document.querySelector('#heal-count'), healItem: document.querySelector('#heal-item'), score: document.querySelector('#score-value'), clock: document.querySelector('#clock')
+  weaponList: document.querySelector('#weapon-list'), resourceItems: document.querySelector('#resource-items'), candy: document.querySelector('#candy-count'), candyItem: document.querySelector('#candy-item'), ufoWaves: document.querySelector('#ufo-wave-count'), ufoWaveItem: document.querySelector('#ufo-wave-item'), heals: document.querySelector('#heal-count'), healItem: document.querySelector('#heal-item'), score: document.querySelector('#score-value'), clock: document.querySelector('#clock')
 };
 const localTestRoom = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
 ui.openTest.hidden = !localTestRoom;
 for (const enemy of TEST_ENEMIES) {
   const option = document.createElement('option'); option.value = enemy.id; option.textContent = enemy.label; ui.testEnemy.append(option);
 }
-let width = innerWidth, height = innerHeight, dpr = 1, last = 0, weaponListSignature = '', vitalsSignature = '';
+let width = innerWidth, height = innerHeight, dpr = 1, last = 0, weaponListSignature = '', vitalsSignature = '', resourceItemOrder = [], resourceOrderSignature = '';
 let resourcesLoaded = false, resourcesFailed = false;
 function openSettings() { ui.settingsScreen.hidden = false }
 function closeSettings() { ui.settingsScreen.hidden = true }
@@ -70,6 +71,7 @@ function resize() {
 function begin({ testMode = false } = {}) {
   if (!resourcesLoaded) return;
   clearHeldInput();
+  resetResourceItemOrder();
   audio.unlock(); audio.startMusic(); startGame(state, { testMode }); ui.startScreen.hidden = true; ui.pause.hidden = true; ui.end.hidden = true; ui.testTools.hidden = !testMode;
   ui.settingsScreen.hidden = true; ui.start.hidden = false; ui.openSettings.textContent = 'AJUSTES';
   gameElement.classList.add('playing'); aimCursor.style.left = pointer.x + 'px'; aimCursor.style.top = pointer.y + 'px';
@@ -84,11 +86,25 @@ function generateTestEnemies() {
   ui.testMessage.textContent = spawned === count ? `Generados: ${spawned}` : `Generados: ${spawned}. No hubo espacio para más.`;
 }
 function resetTestRoom() {
-  clearHeldInput(); startGame(state, { testMode: true }); ui.testMessage.textContent = 'Sala reiniciada.';
+  clearHeldInput(); resetResourceItemOrder(); startGame(state, { testMode: true }); ui.testMessage.textContent = 'Sala reiniciada.';
 }
 function leaveTestRoom() {
   clearHeldInput(); state.active = false; state.paused = false; state.over = false; state.testMode = false;
   ui.testTools.hidden = true; ui.startScreen.hidden = false; ui.pause.hidden = true; ui.end.hidden = true; gameElement.classList.remove('playing');
+}
+function resetResourceItemOrder() {
+  resourceItemOrder = []; resourceOrderSignature = '';
+  for (const item of [ui.candyItem, ui.ufoWaveItem, ui.healItem]) item.hidden = true;
+}
+function syncResourceItemOrder(p) {
+  resourceItemOrder = updateResourceOrder(resourceItemOrder, [
+    { id: 'candy', count: p.candy }, { id: 'wave', count: p.ufoWaves }, { id: 'heal', count: p.heals }
+  ]);
+  const signature = resourceItemOrder.join('|');
+  if (signature === resourceOrderSignature) return;
+  const itemById = { candy: ui.candyItem, wave: ui.ufoWaveItem, heal: ui.healItem };
+  for (const id of resourceItemOrder) ui.resourceItems.append(itemById[id]);
+  resourceOrderSignature = signature;
 }
 function updateHud() {
   const p = state.player;
@@ -135,6 +151,7 @@ function updateHud() {
   ui.candy.textContent = 'x ' + p.candy; ui.candyItem.setAttribute('aria-label', `Dulces: ${p.candy}`); ui.candyItem.hidden = p.candy <= 0;
   ui.ufoWaves.textContent = 'x ' + p.ufoWaves; ui.ufoWaveItem.setAttribute('aria-label', `Ondas OVNI: ${p.ufoWaves}`); ui.ufoWaveItem.hidden = p.ufoWaves <= 0;
   ui.heals.textContent = 'x ' + p.heals; ui.healItem.setAttribute('aria-label', `Curaciones: ${p.heals}`); ui.healItem.hidden = p.heals <= 0;
+  syncResourceItemOrder(p);
   ui.score.textContent = p.score.toLocaleString('es-MX');
   ui.boost.hidden = !boostActive;
   ui.sugarGlow.hidden = !boostActive;
