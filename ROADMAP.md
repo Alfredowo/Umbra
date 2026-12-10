@@ -8,14 +8,13 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 ## Orden sugerido
 
-2. **Aprendizaje de controles:** introducir indicaciones breves y contextuales a medida que aparecen mecánicas, sin detener el ritmo.
-3. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
-4. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
-7. **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate.
-8. **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
-9. **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
-12. **Textos y nombres de interfaz:** quitar del HUD las indicaciones de teclas que sobren y mejorar los nombres de objetos y efectos.
-13. **Rendimiento y migración a Godot:** migrar el juego a Godot y optimizar las etapas avanzadas con muchos enemigos. Investigar si el lag actual proviene de la lógica del juego o del entorno web/escritorio, y comprobar si la migración lo resuelve.
+1. **Aprendizaje y claridad de interfaz:** introducir indicaciones breves y contextuales a medida que aparecen mecánicas, sin detener el ritmo; quitar del HUD las indicaciones de teclas que sobren y mejorar los nombres de objetos y efectos.
+2. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
+3. **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate.
+4. **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
+5. **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
+6. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
+7. **Rendimiento y migración a Godot:** migrar el juego a Godot y optimizar las etapas avanzadas con muchos enemigos. Investigar si el lag actual proviene de la lógica del juego o del entorno web/escritorio, y comprobar si la migración lo resuelve.
 
 ## Criterio para cerrar un pendiente
 
