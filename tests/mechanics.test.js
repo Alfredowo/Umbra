@@ -90,6 +90,20 @@ test('candy refills energy, activates its timed boost and discounts dash energy'
   assert.ok(Math.abs(p.energy - 31.6) < 1e-9);
 });
 
+test('Ultra Instinto slows the Subidón timer with world time and normal speed resumes afterward', () => {
+  const state = newTestGame();
+  state.player.focus = 100;
+  state.boost = 8;
+
+  stepGame(state, { focus: true }, .5);
+  assert.ok(state.focusActive);
+  assert.ok(Math.abs(state.boost - 7.825) < 1e-12);
+
+  stepGame(state, {}, .5);
+  assert.equal(state.focusActive, false);
+  assert.ok(Math.abs(state.boost - 7.325) < 1e-12);
+});
+
 test('Ultra Instinto drains focus and slows world time while player time stays normal', () => {
   const state = newTestGame(), p = state.player;
   p.focus = 100; p.energy = 50;

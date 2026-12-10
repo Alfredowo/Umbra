@@ -564,20 +564,32 @@ export function drawRealityFlashDistortion(ctx, width, height, time, distortion,
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(realityFlashCanvas, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 
-export function ultraInstinctDashAfterimages(player, focusActive) {
-  if (!focusActive || player.dash <= 0) return [];
-  const filters = [
-    'sepia(1) saturate(7) hue-rotate(135deg)',
-    'sepia(1) saturate(8) hue-rotate(170deg)',
-    'sepia(1) saturate(8) hue-rotate(215deg)',
-    'sepia(1) saturate(9) hue-rotate(270deg)'
-  ];
-  return [52, 39, 26, 13].map((distance, index) => ({
-    distance, filter: filters[index], alpha: .12 + index * .045, frameDelay: (4 - index) * 38
-  }));
+const ULTRA_AFTERIMAGE_LIFETIME = 1000, ULTRA_AFTERIMAGE_INTERVAL = 70;
+const ULTRA_AFTERIMAGE_FILTERS = [
+  'sepia(1) saturate(7) hue-rotate(135deg)',
+  'sepia(1) saturate(8) hue-rotate(170deg)',
+  'sepia(1) saturate(8) hue-rotate(215deg)',
+  'sepia(1) saturate(9) hue-rotate(270deg)'
+];
+export function advanceUltraInstinctAfterimages(afterimages, player, focusActive, moving, time, lastCaptureTime = -Infinity, nextId = 0) {
+  const trail = afterimages.filter(image => time - image.time < ULTRA_AFTERIMAGE_LIFETIME);
+  let last = lastCaptureTime, id = nextId;
+  if (focusActive && moving && time - lastCaptureTime >= ULTRA_AFTERIMAGE_INTERVAL) {
+    const faceX = player.dash > 0 ? player.dashX : player.lastMoveX;
+    const faceY = player.dash > 0 ? player.dashY : player.lastMoveY;
+    trail.push({
+      x: player.x, y: player.y, faceX: faceX ?? 0, faceY: faceY ?? 1,
+      time, id, filter: ULTRA_AFTERIMAGE_FILTERS[id % ULTRA_AFTERIMAGE_FILTERS.length]
+    });
+    last = time; id++;
+  }
+  return {
+    afterimages: trail.map(image => ({ ...image, alpha: .28 * Math.max(0, 1 - (time - image.time) / ULTRA_AFTERIMAGE_LIFETIME) })),
+    lastCaptureTime: last, nextId: id
+  };
 }
 
-let previousPlayerPosition = null;
+let previousPlayerPosition = null, playerAfterimages = [], playerAfterimageLastCapture = -Infinity, playerAfterimageNextId = 0;
 function drawOffscreenIndicators(ctx, width, height, s, camera) {
   if (!s.active || s.over) return;
   const centerX = width / 2, centerY = height / 2, margin = 28, halfW = Math.max(1, centerX - margin), halfH = Math.max(1, centerY - margin), groups = new Map();
@@ -624,6 +636,8 @@ export function render(ctx, width, height, s, world, time, realTime = time) {
   ctx.save(); ctx.translate(width / 2, height / 2); ctx.scale(WORLD_ZOOM, WORLD_ZOOM); ctx.translate(-width / 2, -height / 2);
   const visibleBuildings = drawCity(ctx, width, height, s, world, camera, time);
   const playerMoving = Boolean(p.dash > 0 || previousPlayerPosition && Math.hypot(p.x - previousPlayerPosition.x, p.y - previousPlayerPosition.y) > .35);
+  const afterimageState = advanceUltraInstinctAfterimages(playerAfterimages, p, s.focusActive, playerMoving, realTime, playerAfterimageLastCapture, playerAfterimageNextId);
+  playerAfterimages = afterimageState.afterimages; playerAfterimageLastCapture = afterimageState.lastCaptureTime; playerAfterimageNextId = afterimageState.nextId;
   previousPlayerPosition = { x: p.x, y: p.y };
   const moveX = p.lastMoveX ?? 0, moveY = p.lastMoveY ?? -1, moveAngle = Math.atan2(moveY, moveX);
   ctx.save(); ctx.translate(width / 2 - camera.x, height / 2 - camera.y);
@@ -671,9 +685,9 @@ export function render(ctx, width, height, s, world, time, realTime = time) {
     const actor = depthEntry.actor;
     if (actor === p) {
       const dashX = p.dashX ?? moveX, dashY = p.dashY ?? moveY, dashAngle = Math.atan2(dashY, dashX);
-      for (const afterimage of ultraInstinctDashAfterimages(p, s.focusActive)) {
-        ctx.save(); ctx.globalAlpha = afterimage.alpha * Math.min(1, p.dash / .19); ctx.filter = afterimage.filter;
-        drawPerson(ctx, p.x - dashX * afterimage.distance, p.y - dashY * afterimage.distance, 'player', dashX, dashY, realTime - afterimage.frameDelay, null, p.hp, p.maxHp, '', '#384c5d', null, dashAngle, true);
+      for (const afterimage of playerAfterimages) {
+        ctx.save(); ctx.globalAlpha = afterimage.alpha; ctx.filter = afterimage.filter;
+        drawPerson(ctx, afterimage.x, afterimage.y, 'player', afterimage.faceX, afterimage.faceY, afterimage.time, null, p.hp, p.maxHp, '', '#384c5d', null, Math.atan2(afterimage.faceY, afterimage.faceX), true);
         ctx.restore();
       }
       if (!playerFlashing || Math.floor(realTime / 100) % 8 < 5) {

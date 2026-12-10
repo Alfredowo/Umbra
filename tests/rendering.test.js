@@ -6,20 +6,25 @@ globalThis.Image = class TestImage {
   set src(value) { this.source = value }
 };
 
-const { realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, ultraInstinctDashAfterimages, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers } = await import('../js/renderer.js');
+const { realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers } = await import('../js/renderer.js');
 const { REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION, REALITY_FLASH_TRANSITION_OUT } = await import('../js/game.js');
 const { MAP } = await import('../js/world.js');
 
-test('Ultra Instinto dash creates four colored full-body afterimages behind the player', () => {
-  const player = { dash: .15, dashX: 1, dashY: 0 };
-  const afterimages = ultraInstinctDashAfterimages(player, true);
+test('Ultra Instinto leaves long-lived colored afterimages while walking and fades the oldest first', () => {
+  const player = { x: 100, y: 50, dash: 0, dashX: 1, dashY: 0, lastMoveX: 1, lastMoveY: 0, fx: 1, fy: 0 };
+  let state = advanceUltraInstinctAfterimages([], player, true, true, 0);
+  assert.equal(state.afterimages.length, 1);
+  assert.equal(state.afterimages[0].x, player.x);
 
-  assert.equal(afterimages.length, 4);
-  assert.deepEqual(afterimages.map(({ distance }) => distance), [52, 39, 26, 13]);
-  assert.equal(new Set(afterimages.map(({ filter }) => filter)).size, 4);
-  assert.ok(afterimages.every(({ alpha, frameDelay }) => alpha > 0 && alpha < .5 && frameDelay > 0));
-  assert.deepEqual(ultraInstinctDashAfterimages(player, false), []);
-  assert.deepEqual(ultraInstinctDashAfterimages({ ...player, dash: 0 }, true), []);
+  state = advanceUltraInstinctAfterimages(state.afterimages, { ...player, x: 120 }, true, true, 100, state.lastCaptureTime, state.nextId);
+  assert.equal(state.afterimages.length, 2);
+  assert.equal(new Set(state.afterimages.map(({ filter }) => filter)).size, 2);
+
+  state = advanceUltraInstinctAfterimages(state.afterimages, player, false, false, 500, state.lastCaptureTime, state.nextId);
+  assert.equal(state.afterimages.length, 2);
+  assert.ok(state.afterimages[0].alpha < state.afterimages[1].alpha);
+  assert.equal(advanceUltraInstinctAfterimages(state.afterimages, player, false, false, 1200, state.lastCaptureTime, state.nextId).afterimages.length, 0);
+  assert.equal(advanceUltraInstinctAfterimages([], player, false, true, 0).afterimages.length, 0);
 });
 
 let distortionImage = null, distortionOutput = null, distortionReadbackSize = null, distortionSurfaceDrawSize = null;
