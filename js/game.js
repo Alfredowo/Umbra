@@ -1,4 +1,4 @@
-import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, blocked, segmentIntersectsBuilding, buildingExit, randomBuildingExit, randomOffscreenPoint } from './world.js';
+import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, LAMP_BASE_COLLISION_SIZE, blocked, segmentIntersectsBuilding, buildingExit, randomBuildingExit, randomOffscreenPoint } from './world.js';
 
 const WEAPONS = [
   { name: 'Puños', kind: 'melee', cost: 8, range: 43, damage: 1, rate: .34 },
@@ -582,7 +582,7 @@ function dash(s) {
   s.events.push('dash');
 }
 function useCandy(s) {
-  const p = s.player; if (s.boost > 0) { tell(s, 'SUBIDÓN YA ACTIVO'); return }
+  const p = s.player; if (s.boost > 0 && p.energy > 0) { tell(s, 'SUBIDÓN YA ACTIVO'); return }
   if (!p.candy) { tell(s, 'NO LLEVAS DULCES'); return }
   p.candy--; p.energy = 100; s.boost = CANDY_BOOST_DURATION; s.events.push('sweet');
   tell(s, 'SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO');
@@ -725,15 +725,53 @@ function moveActor(s, actor, dx, dy, speed, dt, radius) {
     }
   }
 }
-function findBuildingDetour(s, actor, targetX, targetY, radius) {
+function navigationLamps(world, x1, y1, x2, y2, paddingX, paddingY) {
+  if (!world.lampGrid) return world.lamps || [];
+  const columns = Math.ceil(MAP.width / MAP.block), rows = Math.ceil(MAP.height / MAP.block);
+  const minColumn = Math.max(0, Math.floor((Math.min(x1, x2) - paddingX) / MAP.block));
+  const maxColumn = Math.min(columns - 1, Math.floor((Math.max(x1, x2) + paddingX) / MAP.block));
+  const minRow = Math.max(0, Math.floor((Math.min(y1, y2) - paddingY) / MAP.block));
+  const maxRow = Math.min(rows - 1, Math.floor((Math.max(y1, y2) + paddingY) / MAP.block));
+  const candidates = [];
+  for (let row = minRow; row <= maxRow; row++)for (let column = minColumn; column <= maxColumn; column++) {
+    const lamps = world.lampGrid.get(row * columns + column);
+    if (lamps) candidates.push(...lamps);
+  }
+  return candidates;
+}
+function lampNavigationBounds(lamp, paddingX, paddingY) {
+  const halfWidth = LAMP_BASE_COLLISION_SIZE.width / 2 + paddingX, halfHeight = LAMP_BASE_COLLISION_SIZE.height / 2 + paddingY;
+  return { left: lamp.x - halfWidth, top: lamp.baseY - halfHeight, right: lamp.x + halfWidth, bottom: lamp.baseY + halfHeight };
+}
+function segmentIntersectsBounds(x1, y1, x2, y2, bounds) {
+  return segmentIntersectsBuilding(x1, y1, x2, y2, { buildings: [{ collisionBounds: bounds }] });
+}
+function actorPathBlocked(actor, x1, y1, x2, y2, radius, world) {
+  const pedestrian = isPedestrianActor(actor), pathRadius = radius + (pedestrian ? 14 : 0), verticalOffset = pedestrian ? PLAYER_FOOT_OFFSET_Y : 0;
+  const startY = y1 + verticalOffset, goalY = y2 + verticalOffset;
+  if (segmentIntersectsBuilding(x1, startY, x2, goalY, world, pathRadius)) return true;
+  const paddingX = pedestrian ? 14 : 0, paddingY = pedestrian ? 35 : 0;
+  return navigationLamps(world, x1, startY, x2, goalY, paddingX, paddingY)
+    .some(lamp => segmentIntersectsBounds(x1, startY, x2, goalY, lampNavigationBounds(lamp, paddingX, paddingY)));
+}
+function findActorDetour(s, actor, targetX, targetY, radius) {
   const pedestrian = isPedestrianActor(actor), verticalOffset = pedestrian ? PLAYER_FOOT_OFFSET_Y : 0;
   const pathRadius = radius + (pedestrian ? 14 : 0), startY = actor.y + verticalOffset, goalY = targetY + verticalOffset;
-  if (!segmentIntersectsBuilding(actor.x, startY, targetX, goalY, s.world, pathRadius)) return null;
+  const obstacles = [];
+  for (const building of s.world.buildings) {
+    if (segmentIntersectsBuilding(actor.x, startY, targetX, goalY, { buildings: [building] }, pathRadius)) {
+      obstacles.push(building.collisionBounds || { left: building.x, top: building.y, right: building.x + building.w, bottom: building.y + building.h });
+    }
+  }
+  const paddingX = pedestrian ? 14 : 0, paddingY = pedestrian ? 35 : 0;
+  for (const lamp of navigationLamps(s.world, actor.x, startY, targetX, goalY, paddingX, paddingY)) {
+    const bounds = lampNavigationBounds(lamp, paddingX, paddingY);
+    if (segmentIntersectsBounds(actor.x, startY, targetX, goalY, bounds)) obstacles.push(bounds);
+  }
+  if (!obstacles.length) return null;
 
   let best = null, bestScore = Infinity;
-  for (const building of s.world.buildings) {
-    const bounds = building.collisionBounds || { left: building.x, top: building.y, right: building.x + building.w, bottom: building.y + building.h };
-    if (!segmentIntersectsBuilding(actor.x, startY, targetX, goalY, { buildings: [building] }, pathRadius)) continue;
+  for (const bounds of obstacles) {
     const margin = pathRadius + 12;
     const corners = [
       { x: bounds.left - margin, y: bounds.top - margin - verticalOffset },
@@ -744,8 +782,8 @@ function findBuildingDetour(s, actor, targetX, targetY, radius) {
     for (const point of corners) {
       if (actor.detourVisited?.some(visited => distance(point, visited) < 28)) continue;
       if (actorBlocked(actor, point.x, point.y, radius, s.world) ||
-          segmentIntersectsBuilding(actor.x, startY, point.x, point.y + verticalOffset, s.world, pathRadius)) continue;
-      const reachesGoal = !segmentIntersectsBuilding(point.x, point.y + verticalOffset, targetX, goalY, s.world, pathRadius);
+          actorPathBlocked(actor, actor.x, actor.y, point.x, point.y, radius, s.world)) continue;
+      const reachesGoal = !actorPathBlocked(actor, point.x, point.y, targetX, targetY, radius, s.world);
       const score = distance(actor, point) + distance(point, { x: targetX, y: targetY }) - (reachesGoal ? 1000 : 0);
       if (score < bestScore) { best = point; bestScore = score }
     }
@@ -753,8 +791,7 @@ function findBuildingDetour(s, actor, targetX, targetY, radius) {
   return best;
 }
 function moveActorToward(s, actor, targetX, targetY, speed, dt, radius) {
-  const pedestrian = isPedestrianActor(actor), pathRadius = radius + (pedestrian ? 14 : 0), verticalOffset = pedestrian ? PLAYER_FOOT_OFFSET_Y : 0;
-  const directPathBlocked = segmentIntersectsBuilding(actor.x, actor.y + verticalOffset, targetX, targetY + verticalOffset, s.world, pathRadius);
+  const directPathBlocked = actorPathBlocked(actor, actor.x, actor.y, targetX, targetY, radius, s.world);
   if (!directPathBlocked) { actor.detourTarget = null; actor.detourVisited = [] }
   else {
     actor.detourVisited ||= [];
@@ -764,7 +801,7 @@ function moveActorToward(s, actor, targetX, targetY, speed, dt, radius) {
     }
   }
   if (directPathBlocked && (!actor.detourTarget || actorBlocked(actor, actor.detourTarget.x, actor.detourTarget.y, radius, s.world))) {
-    actor.detourTarget = findBuildingDetour(s, actor, targetX, targetY, radius);
+    actor.detourTarget = findActorDetour(s, actor, targetX, targetY, radius);
   }
   const target = actor.detourTarget || { x: targetX, y: targetY };
   moveActor(s, actor, target.x - actor.x, target.y - actor.y, speed, dt, radius);

@@ -20,7 +20,7 @@ Sprites y atlas creados para la dirección visual aprobada: cámara cenital 2D, 
 - rooftop-atlas.webp: atlas cenital anterior, conservado como referencia; ya no se dibuja en el vecindario.
 - autumn-house-facade-atlas.webp: atlas 2x2 de las fachadas otoñales suministradas; leído por filas para las tres casas y la tienda.
 - `city-props-atlas.webp`: atlas 2×2, leído por filas: reja, farol, calabazas y arbustos otoñales.
-- `pickup-atlas.webp`: atlas 4×4 con dulces, curación, chaleco, armas y munición en orden de lectura.
+- `pickup-atlas.webp`: atlas 4×4 con dulce, jeringa de líquido morado (dulce especial), curación, chaleco, armas y munición en orden de lectura.
 - `flamethrower-fire-atlas.webp`: atlas 4×4 con 16 cuadros de una llamarada cónica animada; se orienta según el ataque y escala con su alcance.
 - `civilian-car.webp`: sprite cenital conservado como recurso; los autos civiles estacionados se quitaron del mapa.
 - `autumn-asphalt-tile.webp`: textura repetible de asfalto azul violáceo nocturno, con grietas finas y hojas mínimas; se dibuja bajo calles, jardines, edificios y actores.

@@ -57,13 +57,14 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 ### Dulces y Subidón
 
 - El dulce se añade al inventario al tocarlo; se activa manualmente con E.
-- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo. El HUD lo llama **Subidón**.
+- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo, salvo cuando la energía llega a **0**; entonces se permite consumir otro dulce para restaurarla. El HUD lo llama **Subidón**.
 - Usar un dulce restaura la energía a **100** y activa el subidón durante **14 s**. Mientras dura, la regeneración sube de **15** a **40 unidades/s**.
 - Mientras Ultra Instinto está activo, el temporizador del Subidón también avanza al **35%** de su velocidad normal, igual que el resto del tiempo de mundo.
 - El dash cuesta hasta **23** unidades en modo normal y **18.4** durante el subidón. Si queda energía positiva pero menos que el costo, el dash se permite y consume lo disponible hasta dejar la barra en **0**; con energía en cero no se puede usar. Los puños y la navaja cuestan **8** normalmente (**6.4** con subidón).
 - Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
 - Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
 - El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
+- Los contadores de dulces, ondas OVNI y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
 - La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento.
 
 ### Ultra Instinto

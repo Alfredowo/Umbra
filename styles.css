@@ -448,14 +448,14 @@ body {
 
 .resource-items {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 3px;
   margin-top: 7px
 }
 
 .resource-item {
   display: flex;
-  flex: 1;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   gap: 1px;
@@ -463,6 +463,10 @@ body {
   color: #f0ca83;
   font-size: 14px;
   font-variant-numeric: tabular-nums
+}
+
+.resource-item[hidden] {
+  display: none
 }
 
 .resource-icon {

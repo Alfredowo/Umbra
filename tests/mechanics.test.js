@@ -90,6 +90,23 @@ test('candy refills energy, activates its timed boost and discounts dash energy'
   assert.ok(Math.abs(p.energy - 31.6) < 1e-9);
 });
 
+test('candy can be reused during Subidón only after energy reaches zero', () => {
+  const state = newTestGame(), p = state.player;
+  p.candy = 2; p.energy = 0; state.boost = 4;
+
+  stepGame(state, { candy: true }, .01);
+
+  assert.equal(p.candy, 1);
+  assert.equal(p.energy, 100);
+  assert.equal(state.boost, CANDY_BOOST_DURATION);
+  assert.ok(state.events.includes('sweet'));
+
+  p.energy = 1; p.candy = 1;
+  stepGame(state, { candy: true }, 0);
+  assert.equal(p.candy, 1);
+  assert.equal(p.energy, 1);
+});
+
 test('Ultra Instinto slows the Subidón timer with world time and normal speed resumes afterward', () => {
   const state = newTestGame();
   state.player.focus = 100;
@@ -843,6 +860,32 @@ test('pedestrians navigate around buildings without colliding at their feet', ()
 
   assert.ok(kid.y > building.collisionBounds.bottom + 5);
   assert.equal(blocked(kid.x, kid.y + PLAYER_FOOT_OFFSET_Y, 23, state.world, 9, 9, MAP.width, MAP.height, 14, 35), false);
+});
+
+test('pedestrians reroute around lamp bases instead of stopping in front of them', () => {
+  const state = newTestGame(), kid = {
+    kind: 'kid', x: 700, y: 200, hp: 1, maxHp: 1, speed: 34, angle: 0,
+    emerging: 0, hide: 0, goingHome: true, homeX: 1200, homeY: 700,
+    visitX: 1200, visitY: 700, waitingAtHouse: false, houseWait: 10, monsterVariant: 0, cool: 4
+  };
+  state.player.x = MAP.width - 20; state.player.y = MAP.height - 20; state.enemies = [kid];
+
+  for (let step = 0; step < 1200 && state.enemies.includes(kid); step++)stepGame(state, {}, .05);
+
+  assert.equal(state.enemies.includes(kid), false, `kid stopped ${Math.hypot(kid.x - kid.homeX, kid.y - kid.homeY).toFixed(1)} units from home`);
+});
+
+test('ground vehicles reroute around lamp bases while pursuing the player', () => {
+  const state = newTestGame(), player = state.player, van = {
+    kind: 'cop', rankId: 'van', x: 700, y: 200, hp: 10, maxHp: 10, speed: 108,
+    vehicleType: 'van', airborne: false, intangible: false, angle: 0, isPatrol: false,
+    pursuing: true, cool: 20, fireRate: 2, weaponIndex: 2, shotSpeed: 250, shotDamage: 1, contactDamage: 1
+  };
+  player.x = 1200; player.y = 700; player.hp = player.maxHp = 100; state.enemies = [van];
+
+  for (let step = 0; step < 1200 && Math.hypot(van.x - player.x, van.y - player.y) > 40; step++)stepGame(state, {}, .05);
+
+  assert.ok(Math.hypot(van.x - player.x, van.y - player.y) <= 40, `van stopped ${Math.hypot(van.x - player.x, van.y - player.y).toFixed(1)} units from player`);
 });
 
 test('pedestrians stay outside the visual footprint of street lamps', () => {
