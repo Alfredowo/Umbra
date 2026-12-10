@@ -1,10 +1,16 @@
 extends Node2D
 
+const PoliceScript := preload("res://scripts/police.gd")
+
 @onready var city = $City
 @onready var player = $Player
 
 var started := false
 var paused := false
+var over := false
+var alerted := false
+var score := 0
+var police: Array[Node2D] = []
 var overlay: ColorRect
 var title_label: Label
 var help_label: Label
@@ -25,9 +31,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_SPACE and started and not paused:
 		player.try_start_dash()
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and started and not paused:
+		_attack_with_fists()
+
 func _process(_delta: float) -> void:
 	if started and not paused:
-		hud_label.text = "♥ ×5     ENERGÍA %d/100     ESPACIO DASH     ESC PAUSA" % roundi(player.energy)
+		var hearts := "♥".repeat(player.health)
+		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     CLIC GOLPE · ESPACIO DASH · ESC PAUSA" % [hearts, roundi(player.energy), score]
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -50,7 +61,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD para moverte · ESPACIO para esquivar · ESC para pausar"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · CLIC IZQUIERDO golpear · ESPACIO esquivar · ESC pausar"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -68,7 +79,10 @@ func _create_interface() -> void:
 	layer.add_child(hud_label)
 
 func _on_action_pressed() -> void:
-	if not started:
+	if over:
+		_reset_run()
+		_start_game()
+	elif not started:
 		_start_game()
 	else:
 		_set_paused(false)
@@ -76,9 +90,75 @@ func _on_action_pressed() -> void:
 func _start_game() -> void:
 	started = true
 	paused = false
+	over = false
 	player.active = true
 	overlay.hide()
-	hud_label.text = "♥ ♥ ♥ ♥ ♥    ENERGÍA 100/100    ESPACIO DASH · WASD · ESC"
+	_spawn_initial_police()
+	hud_label.text = "♥♥♥♥♥     ENERGÍA 100/100     0 PUNTOS"
+
+func _spawn_initial_police() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var sectors := range(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
+	sectors.shuffle()
+	for sector in sectors.slice(0, 6):
+		var sector_index: int = int(sector)
+		var column: int = sector_index % CityWorld.CITY_COLUMNS
+		var row: int = int(sector_index / CityWorld.CITY_COLUMNS)
+		var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
+		var spawn := block_origin + Vector2(320, 320)
+		for attempt in 80:
+			var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
+			if player.position.distance_to(candidate) >= 520.0 and not city.is_position_blocked(candidate, 26.0, 14.0):
+				spawn = candidate
+				break
+		var officer = PoliceScript.new()
+		officer.city_world = city
+		officer.player = player
+		officer.game = self
+		officer.block_origin = block_origin
+		officer.position = spawn
+		add_child(officer)
+		police.append(officer)
+		officer._choose_patrol_target()
+
+func _attack_with_fists() -> void:
+	var target: Node2D = player.start_melee_attack(police)
+	if not player.last_attack_started or target == null:
+		return
+	alerted = true
+	for officer in police:
+		officer.alerted = true
+	if target.take_damage(1):
+		police.erase(target)
+		score += 250
+		target.queue_free()
+	player.queue_redraw()
+
+func on_player_hit() -> void:
+	if player.health <= 0:
+		over = true
+		started = false
+		paused = false
+		player.active = false
+		title_label.text = "FIN DE LA PARTIDA"
+		help_label.text = "La policía te alcanzó. Puntaje: %d" % score
+		action_button.text = "REINTENTAR"
+		overlay.show()
+
+func _reset_run() -> void:
+	for officer in police:
+		officer.queue_free()
+	police.clear()
+	player.position = CityWorld.MAP_SIZE / 2
+	player.health = 5
+	player.energy = 100.0
+	player.energy_regen_delay = 0.0
+	player.attack_cooldown = 0.0
+	player.invulnerability_timer = 0.0
+	score = 0
+	alerted = false
+	over = false
 
 func _set_paused(value: bool) -> void:
 	paused = value
