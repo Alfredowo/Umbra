@@ -102,6 +102,27 @@ test('ground mechs cannot pass through rooftops', () => {
   assert.ok(mech.x <= bounds.left - 38);
 });
 
+test('ground enemies choose a detour when a building blocks their route to the player', () => {
+  const world = createWorld(), building = world.buildings[0], bounds = building.collisionBounds;
+  const state = createGame(world);
+  startGame(state, { testMode: true });
+  state.enemies.length = 0;
+  state.player.x = bounds.right + 100;
+  state.player.y = (bounds.top + bounds.bottom) / 2;
+  const mech = {
+    kind: 'cop', rankId: 'mech', vehicleType: 'mech', x: bounds.left - 50, y: state.player.y, speed: 62, hp: 34, maxHp: 34,
+    weaponIndex: null, airborne: false, intangible: false, cool: 10, windup: 0, angle: 0, fireRate: 2.1, shotDamage: 2, contactDamage: 2
+  };
+  state.enemies.push(mech);
+
+  stepGame(state, {}, .04);
+
+  assert.ok(mech.detourTarget);
+  for (let i = 0; i < 400; i++) stepGame(state, {}, .04);
+  assert.equal(blocked(mech.x, mech.y, 38, world), false);
+  assert.ok(mech.x > bounds.right);
+});
+
 test('player can redirect the dash before it ends', () => {
   const state = createGame(createWorld());
   startGame(state, { testMode: true });

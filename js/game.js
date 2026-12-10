@@ -608,11 +608,11 @@ function selectWeapon(s, index) {
 }
 function hurtPlayer(s, damage = 1) {
   const p = s.player; if (p.invuln > 0 || p.dash > 0) return;
-  if (p.armor > 0) { p.armor--; damage = Math.max(0, damage - 1) }
+  if (damage <= 0) return;
   p.invuln = 1.1;
-  if (damage === 0) { s.events.push('armorHit'); tell(s, 'EL CHALECO ABSORBIÓ EL IMPACTO'); return }
+  if (p.armor > 0) { p.armor--; s.events.push('armorHit'); tell(s, 'EL CHALECO ABSORBIÓ EL IMPACTO'); return }
   p.hp = Math.max(0, p.hp - damage); s.events.push('playerHit'); tell(s, '¡TE HAN LOCALIZADO!');
-  if (p.hp <= 0) { s.over = true; s.active = false }
+  if (p.hp <= 0) { p.armor = 0; s.over = true; s.active = false }
 }
 function healPlayer(s, amount) {
   const p = s.player, healed = Math.min(amount, p.maxHp - p.hp);
@@ -725,6 +725,50 @@ function moveActor(s, actor, dx, dy, speed, dt, radius) {
     }
   }
 }
+function findBuildingDetour(s, actor, targetX, targetY, radius) {
+  const pedestrian = isPedestrianActor(actor), verticalOffset = pedestrian ? PLAYER_FOOT_OFFSET_Y : 0;
+  const pathRadius = radius + (pedestrian ? 14 : 0), startY = actor.y + verticalOffset, goalY = targetY + verticalOffset;
+  if (!segmentIntersectsBuilding(actor.x, startY, targetX, goalY, s.world, pathRadius)) return null;
+
+  let best = null, bestScore = Infinity;
+  for (const building of s.world.buildings) {
+    const bounds = building.collisionBounds || { left: building.x, top: building.y, right: building.x + building.w, bottom: building.y + building.h };
+    if (!segmentIntersectsBuilding(actor.x, startY, targetX, goalY, { buildings: [building] }, pathRadius)) continue;
+    const margin = pathRadius + 12;
+    const corners = [
+      { x: bounds.left - margin, y: bounds.top - margin - verticalOffset },
+      { x: bounds.right + margin, y: bounds.top - margin - verticalOffset },
+      { x: bounds.left - margin, y: bounds.bottom + margin - verticalOffset },
+      { x: bounds.right + margin, y: bounds.bottom + margin - verticalOffset }
+    ];
+    for (const point of corners) {
+      if (actor.detourVisited?.some(visited => distance(point, visited) < 28)) continue;
+      if (actorBlocked(actor, point.x, point.y, radius, s.world) ||
+          segmentIntersectsBuilding(actor.x, startY, point.x, point.y + verticalOffset, s.world, pathRadius)) continue;
+      const reachesGoal = !segmentIntersectsBuilding(point.x, point.y + verticalOffset, targetX, goalY, s.world, pathRadius);
+      const score = distance(actor, point) + distance(point, { x: targetX, y: targetY }) - (reachesGoal ? 1000 : 0);
+      if (score < bestScore) { best = point; bestScore = score }
+    }
+  }
+  return best;
+}
+function moveActorToward(s, actor, targetX, targetY, speed, dt, radius) {
+  const pedestrian = isPedestrianActor(actor), pathRadius = radius + (pedestrian ? 14 : 0), verticalOffset = pedestrian ? PLAYER_FOOT_OFFSET_Y : 0;
+  const directPathBlocked = segmentIntersectsBuilding(actor.x, actor.y + verticalOffset, targetX, targetY + verticalOffset, s.world, pathRadius);
+  if (!directPathBlocked) { actor.detourTarget = null; actor.detourVisited = [] }
+  else {
+    actor.detourVisited ||= [];
+    if (actor.detourTarget && distance(actor, actor.detourTarget) < Math.max(2, speed * dt * 1.5)) {
+      actor.detourVisited.push(actor.detourTarget);
+      actor.detourTarget = null;
+    }
+  }
+  if (directPathBlocked && (!actor.detourTarget || actorBlocked(actor, actor.detourTarget.x, actor.detourTarget.y, radius, s.world))) {
+    actor.detourTarget = findBuildingDetour(s, actor, targetX, targetY, radius);
+  }
+  const target = actor.detourTarget || { x: targetX, y: targetY };
+  moveActor(s, actor, target.x - actor.x, target.y - actor.y, speed, dt, radius);
+}
 function updateAutoAim(s, input) {
   const p = s.player, view = s.camera || p;
   const aimLength = Math.hypot(input.aimX || 0, input.aimY || 0);
@@ -825,7 +869,7 @@ export function stepGame(s, input, dt) {
       if (e.goingHome) {
         const hx = e.homeX - e.x, hy = e.homeY - e.y, homeDistance = Math.hypot(hx, hy);
         if (homeDistance < 16) { removeEnemy(s, e); continue }
-        moveActor(s, e, hx, hy, e.speed * 1.35, worldDt, 9);
+        moveActorToward(s, e, e.homeX, e.homeY, e.speed * 1.35, worldDt, 9);
       } else if (e.waitingAtHouse) {
         e.houseWait -= worldDt;
         if (e.houseWait <= 0) {
@@ -835,7 +879,7 @@ export function stepGame(s, input, dt) {
       } else {
         const houseDx = e.visitX - e.x, houseDy = e.visitY - e.y, visitDistance = Math.hypot(houseDx, houseDy);
         if (visitDistance < 16) { e.waitingAtHouse = true; e.houseWait = 2 + Math.random() * 3 }
-        else moveActor(s, e, houseDx, houseDy, e.speed, worldDt, 9);
+        else moveActorToward(s, e, e.visitX, e.visitY, e.speed, worldDt, 9);
       }
     } else if (e.vehicleType === 'ufo') {
       e.dashTimer -= worldDt;
@@ -865,7 +909,7 @@ export function stepGame(s, input, dt) {
         s.events.push('ufoWaveCharge');
       }
     } else if (e.rankId === 'alienTroop') {
-      if (d > 145) moveActor(s, e, dx, dy, enemySpeed, worldDt, actorRadius(e));
+      if (d > 145) moveActorToward(s, e, p.x, p.y, enemySpeed, worldDt, actorRadius(e));
       e.angle = rotateToward(e.angle, Math.atan2(dy, dx), ENEMY_SPRITE_TURN_RATE * worldDt);
       if (d < 480 && e.cool <= 0) {
         const speed = e.shotSpeed;
@@ -880,8 +924,8 @@ export function stepGame(s, input, dt) {
       }
     } else if (e.isPatrol && !e.pursuing) {
       if (!e.patrolTarget || distance(e, e.patrolTarget) < 48 || e.patrolWait > 1.5) { e.patrolTarget = patrolWaypoint(s, e); e.patrolWait = 0 }
-      const tx = e.patrolTarget.x - e.x, ty = e.patrolTarget.y - e.y, oldX = e.x, oldY = e.y;
-      moveActor(s, e, tx, ty, enemySpeed, worldDt, actorRadius(e));
+      const oldX = e.x, oldY = e.y;
+      moveActorToward(s, e, e.patrolTarget.x, e.patrolTarget.y, enemySpeed, worldDt, actorRadius(e));
       if (Math.hypot(e.x - oldX, e.y - oldY) < .1) e.patrolWait += worldDt;
       else e.patrolWait = Math.max(0, e.patrolWait - worldDt);
     } else {
@@ -906,7 +950,7 @@ export function stepGame(s, input, dt) {
           }
         }
       } else if (e.vehicleType === 'mech') {
-        if (d > 38 || actorsNear(s, e.x, e.y, MAX_ACTOR_COLLISION_DISTANCE).some(other => other !== e && actorsCrowded(e, other))) moveActor(s, e, dx, dy, enemySpeed, worldDt, 38);
+        if (d > 38 || actorsNear(s, e.x, e.y, MAX_ACTOR_COLLISION_DISTANCE).some(other => other !== e && actorsCrowded(e, other))) moveActorToward(s, e, p.x, p.y, enemySpeed, worldDt, 38);
         if (e.windup > 0) {
           if (e.windup > MECH_LASER_LOCK_TIME) {
             const tx = p.x - e.targetX, ty = p.y - e.targetY, targetDistance = Math.hypot(tx, ty) || 1;
@@ -924,7 +968,7 @@ export function stepGame(s, input, dt) {
       } else {
         const r = e.vehicleType === 'tank' ? 27 : e.vehicleType ? 21 : 12;
         const weaponRange = e.weaponIndex === 2 ? 340 : e.weaponIndex === 3 ? 195 : e.weaponIndex === 6 ? 420 : e.weaponIndex === 8 ? 155 : 430;
-        if (d > 36 || actorsNear(s, e.x, e.y, MAX_ACTOR_COLLISION_DISTANCE).some(other => other !== e && actorsCrowded(e, other))) moveActor(s, e, dx, dy, enemySpeed, worldDt, r);
+        if (d > 36 || actorsNear(s, e.x, e.y, MAX_ACTOR_COLLISION_DISTANCE).some(other => other !== e && actorsCrowded(e, other))) moveActorToward(s, e, p.x, p.y, enemySpeed, worldDt, r);
         if (d < 52 && e.cool <= 0) { hurtPlayer(s, e.contactDamage); e.cool = .85 }
         if (d >= 52 && d < weaponRange && e.cool <= 0) fireEnemyWeapon(s, e, dx, dy, pressure);
       }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioSfx } from '../js/audio.js';
 import { createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
-import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, createWorld } from '../js/world.js';
+import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, blocked, createWorld } from '../js/world.js';
 
 function newTestGame() {
   const state = createGame(createWorld());
@@ -480,7 +480,7 @@ test('patrols can drop shotguns and patrols or vans can drop a second candy', ()
   assert.ok(vanState.drops.some(drop => drop.type === 'candy'));
 });
 
-test('armor reduces a hit once and invulnerability blocks an immediate second hit', () => {
+test('a vest absorbs one hit and invulnerability blocks an immediate second hit', () => {
   const state = newTestGame(), p = state.player;
   p.armor = 1;
   const addHit = () => state.shots.push({ x: p.x - 5, y: p.y, vx: 0, vy: 0, owner: 'cop', damage: 1, projectileType: 'enemyBullet' });
@@ -492,6 +492,27 @@ test('armor reduces a hit once and invulnerability blocks an immediate second hi
   addHit(); stepGame(state, {}, .01);
   assert.equal(p.hp, 5);
   assert.ok(state.events.includes('playerHit') === false);
+});
+
+test('vests absorb full hits until no charges remain, then health can be lost', () => {
+  const state = newTestGame(), p = state.player;
+  p.hp = 1; p.armor = 2;
+  const addHit = () => state.shots.push({ x: p.x - 5, y: p.y, vx: 0, vy: 0, owner: 'cop', damage: 2, projectileType: 'enemyBullet' });
+
+  addHit();
+  stepGame(state, {}, .01);
+  assert.equal(p.hp, 1);
+  assert.equal(p.armor, 1);
+  assert.equal(state.over, false);
+
+  p.invuln = 0; addHit(); stepGame(state, {}, .01);
+  assert.equal(p.hp, 1);
+  assert.equal(p.armor, 0);
+  assert.equal(state.over, false);
+
+  p.invuln = 0; addHit(); stepGame(state, {}, .01);
+  assert.equal(p.hp, 0);
+  assert.equal(state.over, true);
 });
 
 test('a full armor pickup stays on the ground and requests one shake per contact', () => {
@@ -810,18 +831,18 @@ test('player world collision is measured at the feet against buildings', () => {
   assert.ok(player.y < building.collisionBounds.top - 16);
 });
 
-test('pedestrian world collision is measured at the feet against buildings', () => {
+test('pedestrians navigate around buildings without colliding at their feet', () => {
   const state = newTestGame(), building = state.world.buildings[0], kid = {
     kind: 'kid', x: building.x + building.w / 2, y: building.collisionBounds.top - 40,
-    visitX: building.x + building.w / 2, visitY: building.y + building.h + 17, waitingAtHouse: false, goingHome: false, emerging: 0, hide: 0, speed: 34, angle: Math.PI / 2,
-    hp: 1, maxHp: 1, houseWait: 4, monsterVariant: 0, cool: 4
+    visitX: building.x + building.w / 2, visitY: building.y + building.h + 17, visitBuilding: building, previousBuilding: null, waitingAtHouse: false, goingHome: false, emerging: 0, hide: 0, speed: 34, angle: Math.PI / 2,
+    hp: 1, maxHp: 1, houseWait: 100, monsterVariant: 0, cool: 4
   };
   state.player.x = MAP.width - 100; state.player.y = MAP.height - 100; state.enemies = [kid];
 
-  for (let step = 0; step < 30; step++)stepGame(state, {}, .1);
+  for (let step = 0; step < 90; step++)stepGame(state, {}, .1);
 
-  assert.ok(kid.y < building.collisionBounds.top - 34);
-  assert.ok(kid.y > building.collisionBounds.top - 40);
+  assert.ok(kid.y > building.collisionBounds.bottom + 5);
+  assert.equal(blocked(kid.x, kid.y + PLAYER_FOOT_OFFSET_Y, 23, state.world, 9, 9, MAP.width, MAP.height, 14, 35), false);
 });
 
 test('pedestrians stay outside the visual footprint of street lamps', () => {
