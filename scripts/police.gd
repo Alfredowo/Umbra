@@ -1,0 +1,87 @@
+extends Node2D
+
+const ACTORS := preload("res://assets/sprites/npc-walk-atlas.webp")
+const UI := preload("res://assets/sprites/game-ui-atlas.webp")
+
+const PATROL_SPEED := 58.0
+const PATROL_COLLISION_RADIUS := 26.0
+const FOOT_OFFSET := 14.0
+const ALERT_DISTANCE := 1280.0
+const RETURN_DISTANCE := 1920.0
+const CONTACT_DISTANCE := 52.0
+const CONTACT_COOLDOWN := 0.85
+
+var city_world: CityWorld
+var player: Node2D
+var game
+var block_origin := Vector2.ZERO
+var patrol_target := Vector2.ZERO
+var health := 3
+var alerted := false
+var pursuing := false
+var contact_timer := 0.0
+var animation_time := 0.0
+var moving := false
+
+func take_damage(amount: int) -> bool:
+	health = maxi(0, health - amount)
+	return health == 0
+
+func _physics_process(delta: float) -> void:
+	if game == null or not game.started or game.paused or game.over:
+		return
+	animation_time += delta * 1000.0
+	contact_timer = maxf(0.0, contact_timer - delta)
+	var to_player: Vector2 = player.global_position - global_position
+	var distance_to_player := to_player.length()
+	if alerted:
+		if pursuing and distance_to_player > RETURN_DISTANCE:
+			pursuing = false
+		elif not pursuing and distance_to_player <= ALERT_DISTANCE:
+			pursuing = true
+	if pursuing:
+		var direction := to_player.normalized()
+		moving = distance_to_player > CONTACT_DISTANCE
+		if moving:
+			_move_actor(direction * PATROL_SPEED * delta)
+	else:
+		moving = patrol_target.distance_to(global_position) > 18.0
+		if moving:
+			_move_actor(global_position.direction_to(patrol_target) * PATROL_SPEED * delta)
+		else:
+			_choose_patrol_target()
+	if distance_to_player < CONTACT_DISTANCE and contact_timer <= 0.0:
+		if player.take_hit(1):
+			game.on_player_hit()
+		contact_timer = CONTACT_COOLDOWN
+	queue_redraw()
+
+func _move_actor(step: Vector2) -> void:
+	var next_x := global_position + Vector2(step.x, 0)
+	if not city_world.is_position_blocked(next_x, PATROL_COLLISION_RADIUS, FOOT_OFFSET):
+		global_position = next_x
+	var next_y := global_position + Vector2(0, step.y)
+	if not city_world.is_position_blocked(next_y, PATROL_COLLISION_RADIUS, FOOT_OFFSET):
+		global_position = next_y
+
+func _choose_patrol_target() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for attempt in 32:
+		var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
+		if not city_world.is_position_blocked(candidate, PATROL_COLLISION_RADIUS, FOOT_OFFSET):
+			patrol_target = candidate
+			return
+	patrol_target = block_origin + Vector2(66, 66)
+
+func _draw() -> void:
+	var frame := int(animation_time / 125.0) % 4 if moving else 0
+	var actor_cell := ACTORS.get_size() / 4
+	var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
+	var shadow_cell := UI.get_size() / 4
+	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
+	draw_texture_rect_region(UI, Rect2(-16, 1, 32, 16), shadow_source)
+	draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
+	if health < 3:
+		draw_rect(Rect2(-13, -24, 26, 3), Color("382d35"))
+		draw_rect(Rect2(-13, -24, 26.0 * health / 3.0, 3), Color("d87968"))
