@@ -9,7 +9,7 @@ const WEAPONS = [
   { name: 'Granadas', kind: 'throwable', range: 300, damage: 8, rate: .75, ammo: 0, projectileSpeed: 360, explosionRadius: 140, fuse: .8 },
   { name: 'Ametralladora', kind: 'ranged', range: 420, damage: 2, rate: .105, ammo: 0, projectileSpeed: 610 },
   { name: 'Rayo láser', kind: 'ranged', range: 900, damage: 2, rate: .3, ammo: 0, projectileSpeed: 780 },
-  { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 1, rate: .2, ammo: 0 }
+  { name: 'Lanzallamas', kind: 'ranged', range: 155, damage: 1, rate: .1, ammo: 0 }
 ];
 export const KID_POINTS = 50;
 const POLICE_RANKS = [
@@ -45,7 +45,7 @@ export const REALITY_FLASH_PRELUDE = .1165, REALITY_FLASH_TRANSITION_IN = .066, 
 export const REALITY_FLASH_DURATION = REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION + REALITY_FLASH_TRANSITION_OUT;
 const MECH_LASER_LOCK_TIME = .2;
 const MECH_LASER_TRACK_SPEED = 260;
-const FLAMETHROWER_AMMO_AMOUNT = 40, FLAMETHROWER_FUEL_INTERVAL = .2;
+const FLAMETHROWER_AMMO_AMOUNT = 50, FLAMETHROWER_FUEL_INTERVAL = .1;
 const FOCUS_METER_MAX = 100, FOCUS_CANDY_CHARGE = 45, FOCUS_DRAIN_RATE = 8, FOCUS_TIME_SCALE = .35;
 const VEST_DURABILITY = 3;
 const CITY_PATROL_COLUMNS = Math.ceil(MAP.width / MAP.block), CITY_PATROL_ROWS = Math.ceil(MAP.height / MAP.block), MAX_ACTIVE_MECHS = 3;
