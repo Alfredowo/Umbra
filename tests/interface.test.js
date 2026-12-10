@@ -47,6 +47,16 @@ test('lower equipment panel is headed ARMAS without a selected-weapon label', ()
   assert.match(styles, /\.owned-weapons\s*\{[^}]*margin-top:\s*8px/s);
 });
 
+test('weapon list sits under the upper-left HUD and appends weapons downward', () => {
+  const stack = html.match(/<div class="left-hud-stack">([\s\S]*?)<\/div>\s*<section class="score-box">/)?.[1];
+
+  assert.ok(stack);
+  assert.ok(stack.indexOf('<section class="vitals">') < stack.indexOf('<section class="inventory">'));
+  assert.match(styles, /\.left-hud-stack\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/s);
+  assert.match(styles, /\.owned-weapons-list\s*\{[^}]*grid-template-columns:\s*1fr/s);
+  assert.match(main, /ui\.weaponList\.append\(row\)/);
+});
+
 test('start screen omits the Halloween subtitle and U mark', () => {
   const startScreen = html.match(/<section class="start-screen"[\s\S]*?<\/section>/)?.[0];
   assert.ok(startScreen);

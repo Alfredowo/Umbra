@@ -160,28 +160,27 @@ body {
   text-shadow: 0 2px 8px #000
 }
 
+.left-hud-stack {
+  position: absolute;
+  top: clamp(14px, 3vh, 26px);
+  left: clamp(14px, 3vw, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 235px
+}
+
 .vitals,
 .inventory {
-  position: absolute;
-  width: 215px;
+  position: relative;
+  width: 100%;
   padding: 12px 14px;
   background: linear-gradient(135deg, #1117254d, #1715224d);
   border-left: 0;
   border-top: 1px solid #d9c49a25;
   box-shadow: 0 10px 28px #07091265;
   backdrop-filter: blur(4px)
-}
-
-.vitals {
-  top: clamp(14px, 3vh, 26px);
-  left: clamp(14px, 3vw, 36px);
-  width: 235px
-}
-
-.inventory {
-  left: clamp(14px, 3vw, 36px);
-  bottom: clamp(78px, 10vh, 94px);
-  width: min(220px, 25vw)
 }
 
 .score-box {
@@ -948,9 +947,14 @@ h2 {
 
 @media(max-width:760px) {
 
+  .left-hud-stack {
+    top: 14px;
+    left: 14px;
+    width: min(44vw, 176px)
+  }
+
   .vitals,
   .inventory {
-    width: min(44vw, 176px);
     padding: 9px 10px
   }
 
@@ -966,11 +970,6 @@ h2 {
   .resource-icon {
     width: 26px;
     height: 26px
-  }
-
-  .inventory {
-    width: min(52vw, 210px);
-    bottom: clamp(76px, 10vh, 88px)
   }
 
   .score-box {
