@@ -17,6 +17,14 @@ test('consumable counters use icons in the top HUD instead of text labels in the
   assert.match(main, /ui\.candy\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.candy/);
   assert.match(main, /ui\.ufoWaves\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.ufoWaves/);
   assert.match(main, /ui\.heals\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.heals/);
+  assert.match(html, /id="candy-item"[^>]*\shidden/);
+  assert.match(html, /id="ufo-wave-item"[^>]*\shidden/);
+  assert.match(html, /id="heal-item"[^>]*\shidden/);
+  assert.match(main, /ui\.candyItem\.hidden\s*=\s*p\.candy\s*<=\s*0/);
+  assert.match(main, /ui\.ufoWaveItem\.hidden\s*=\s*p\.ufoWaves\s*<=\s*0/);
+  assert.match(main, /ui\.healItem\.hidden\s*=\s*p\.heals\s*<=\s*0/);
+  assert.match(styles, /\.resource-items\s*\{[^}]*justify-content:\s*flex-start/s);
+  assert.match(styles, /\.resource-item\s*\{[^}]*flex:\s*0 0 auto/s);
   assert.equal((vitals.match(/class="resource-icon" width="32" height="32"/g) || []).length, 3);
   assert.match(main, /context\.drawImage\(ART\.pickups, tileSize \* index/);
   assert.match(main, /context\.arc\(wave\.width \/ 2, wave\.height \/ 2/);
