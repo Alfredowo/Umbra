@@ -752,6 +752,25 @@ test('destroying a UFO releases three temporary alien troops', () => {
   assert.ok(troops.every(troop => troop.cool === 1 && troop.spawnProtection === 1));
 });
 
+test('UFO dashes move faster and select farther destinations around the player', () => {
+  const state = newTestGame(), p = state.player;
+  const ufo = { kind: 'alien', rankId: 'ufo', rankLabel: 'OVNI', x: p.x + 900, y: p.y, hp: 30, maxHp: 30, speed: 250, points: 0, vehicleType: 'ufo', airborne: true, angle: 0, cool: 10, windup: 0, dashing: false, dashTimer: .01 };
+  state.enemies.push(ufo);
+  const originalRandom = Math.random;
+  Math.random = () => .999;
+  try { stepGame(state, {}, .02) } finally { Math.random = originalRandom }
+
+  const destinationDistance = Math.hypot(ufo.dashTargetX - p.x, ufo.dashTargetY - p.y);
+  assert.ok(destinationDistance > 380 && destinationDistance < 410);
+  assert.ok(ufo.dashing);
+  assert.ok(ufo.dashTimer > .61 && ufo.dashTimer < .63);
+
+  const startX = ufo.x;
+  ufo.dashTargetX = ufo.x + 1000; ufo.dashTargetY = ufo.y; ufo.dashTimer = 1;
+  stepGame(state, {}, .1);
+  assert.ok(Math.abs(ufo.x - startX - 42.5) < .001);
+});
+
 test('alien troops pursue and fire glowing projectiles that expire after three seconds', () => {
   const state = newTestGame(), p = state.player;
   const troop = {

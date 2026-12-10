@@ -43,6 +43,13 @@ test('patrol, van, tank, and UFO sprites keep their atlas artwork proportions', 
   assert.deepEqual(vehicleSpriteSize('tank'), { width: 77, height: 93 });
 });
 
+test('exosuit, helicopter, and mech render larger than their previous bounds', () => {
+  assert.deepEqual(vehicleSpriteSize('exosuit'), { width: 59, height: 88 });
+  assert.deepEqual(vehicleSpriteSize('helicopter'), { width: 112, height: 98 });
+  assert.deepEqual(vehicleSpriteSize('mech'), { width: 90, height: 104 });
+  assert.deepEqual(vehicleSpriteSize('ufo'), { width: 106, height: 72 });
+});
+
 test('Ultra Instinto leaves long-lived colored afterimages while walking and fades the oldest first', () => {
   const player = { x: 100, y: 50, dash: 0, dashX: 1, dashY: 0, lastMoveX: 1, lastMoveY: 0, fx: 1, fy: 0 };
   let state = advanceUltraInstinctAfterimages([], player, true, true, 0);
