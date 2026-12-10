@@ -4,7 +4,9 @@ Herramienta de desarrollo para inspeccionar enemigos y personajes sin desbloquea
 
 ## Uso
 
-1. En el menú principal, elige **Sala de pruebas**.
+La sala de pruebas solo está disponible cuando ejecutas el juego en local desde `localhost`, `127.0.0.1` o `::1`. El botón no aparece en despliegues como Vercel.
+
+1. En el menú principal local, elige **Sala de pruebas**.
 2. Selecciona un personaje o enemigo y una cantidad de **1 a 8**.
 3. Pulsa **Generar** para colocarlos cerca del jugador.
 4. Usa **Reiniciar sala** para limpiar la escena y restablecer la partida de prueba, o **Volver al menú** para salir.

@@ -57,6 +57,13 @@ test('weapon list sits under the upper-left HUD and appends weapons downward', (
   assert.match(main, /ui\.weaponList\.append\(row\)/);
 });
 
+test('test room is visible and reachable only on local hosts', () => {
+  assert.match(main, /const localTestRoom = \['localhost', '127\.0\.0\.1', '::1'\]\.includes\(location\.hostname\)/);
+  assert.match(main, /ui\.openTest\.hidden = !localTestRoom/);
+  assert.match(main, /if \(localTestRoom\) ui\.openTest\.addEventListener\('click', \(\) => begin\(\{ testMode: true \}\)\)/);
+  assert.match(main, /ui\.openTest\.disabled = !localTestRoom/);
+});
+
 test('start screen omits the Halloween subtitle and U mark', () => {
   const startScreen = html.match(/<section class="start-screen"[\s\S]*?<\/section>/)?.[0];
   assert.ok(startScreen);
