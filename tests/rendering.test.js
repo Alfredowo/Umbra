@@ -6,9 +6,21 @@ globalThis.Image = class TestImage {
   set src(value) { this.source = value }
 };
 
-const { realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers } = await import('../js/renderer.js');
+const { realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, ultraInstinctDashAfterimages, autumnLeafClusterAt, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers } = await import('../js/renderer.js');
 const { REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION, REALITY_FLASH_TRANSITION_OUT } = await import('../js/game.js');
 const { MAP } = await import('../js/world.js');
+
+test('Ultra Instinto dash creates four colored full-body afterimages behind the player', () => {
+  const player = { dash: .15, dashX: 1, dashY: 0 };
+  const afterimages = ultraInstinctDashAfterimages(player, true);
+
+  assert.equal(afterimages.length, 4);
+  assert.deepEqual(afterimages.map(({ distance }) => distance), [52, 39, 26, 13]);
+  assert.equal(new Set(afterimages.map(({ filter }) => filter)).size, 4);
+  assert.ok(afterimages.every(({ alpha, frameDelay }) => alpha > 0 && alpha < .5 && frameDelay > 0));
+  assert.deepEqual(ultraInstinctDashAfterimages(player, false), []);
+  assert.deepEqual(ultraInstinctDashAfterimages({ ...player, dash: 0 }, true), []);
+});
 
 let distortionImage = null, distortionOutput = null, distortionReadbackSize = null, distortionSurfaceDrawSize = null;
 const distortionSurfaceContext = { drawImage(_canvas, _x, _y, width, height) { distortionSurfaceDrawSize = { width, height } }, getImageData(_x, _y, width, height) { distortionReadbackSize = { width, height }; return distortionImage }, putImageData(image) { distortionOutput = image.data } };

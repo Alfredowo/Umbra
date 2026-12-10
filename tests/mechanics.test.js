@@ -101,6 +101,19 @@ test('Ultra Instinto drains focus and slows world time while player time stays n
   assert.equal(p.energy, 57.5);
 });
 
+test('dash can run at player speed while Ultra Instinto slows the world', () => {
+  const state = newTestGame(), p = state.player;
+  p.focus = 100; p.energy = 50; p.lastMoveX = 1; p.lastMoveY = 0;
+
+  stepGame(state, { focus: true, dash: true }, .01);
+
+  assert.equal(state.focusActive, true);
+  assert.equal(p.dash, .19);
+  assert.equal(p.energy, 27);
+  assert.ok(Math.abs(state.worldTime - .0035) < 1e-12);
+  assert.ok(state.events.includes('dash'));
+});
+
 test('Ultra Instinto allows at most one reality flash per 100 focus spent, and sometimes none', () => {
   const originalRandom = Math.random;
   try {
