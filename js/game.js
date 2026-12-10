@@ -776,7 +776,7 @@ export function stepGame(s, input, dt) {
   s.elapsed += worldDt; s.ufoRespawnTimer = Math.max(0, s.ufoRespawnTimer - worldDt);
   p.attackWait = Math.max(0, p.attackWait - realDt); p.attackAnim = Math.max(0, p.attackAnim - realDt); p.dash = Math.max(0, p.dash - realDt); p.invuln = Math.max(0, p.invuln - realDt); p.hitFlash = Math.max(0, p.hitFlash - realDt);
   p.energySpentThisStep = false;
-  s.boost = Math.max(0, s.boost - realDt); s.toastTime = Math.max(0, s.toastTime - realDt);
+  s.boost = Math.max(0, s.boost - worldDt); s.toastTime = Math.max(0, s.toastTime - realDt);
   updateAutoAim(s, input);
   const previousPlayerX = p.x, previousPlayerY = p.y;
   movePlayer(s, input.dx, input.dy, realDt);
