@@ -56,11 +56,12 @@ func _initialize() -> void:
 	patrol.health = 1
 	scene._apply_attack_damage(patrol, 1)
 	assert(scene.score == 5300)
-	assert(scene.pickups.size() == 2)
+	assert(scene.pickups.size() == 3)
 	assert(not scene.pickups[0].is_ammo and scene.pickups[0].weapon_index in [2, 3])
 	assert(scene.pickups[0].amount == (5 if scene.pickups[0].weapon_index == 3 else 8))
 	assert(scene.pickups[1].is_ammo and scene.pickups[1].weapon_index in [2, 3])
 	assert(scene.pickups[1].amount == (5 if scene.pickups[1].weapon_index == 3 else 8))
+	assert(scene.pickups[2].pickup_type == "candy")
 	scene.free()
 	print("Godot patrol vehicle tests passed")
 	quit()

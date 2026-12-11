@@ -54,6 +54,8 @@ var pickup_toast := ""
 var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
 var heals_label: Label
+var candies_label: Label
+var boost_bar: ProgressBar
 var attack_held := false
 var laser_trigger_held := false
 var flame_trigger_held := false
@@ -76,6 +78,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_activate_ufo_wave()
 	elif event.keycode == KEY_Q and started and not paused:
 		_use_medkit()
+	elif event.keycode == KEY_E and started and not paused:
+		_use_candy()
 	elif started and not paused and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_select_weapon(event.keycode - KEY_1)
 
@@ -117,6 +121,9 @@ func _process(delta: float) -> void:
 		for index in armor_icons.size():
 			armor_icons[index].modulate = Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
 		heals_label.text = "Q × %d" % player.heals
+		candies_label.text = "E × %d" % player.candies
+		boost_bar.value = player.boost_timer
+		boost_bar.visible = player.boost_timer > 0.0
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -139,7 +146,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · Q botiquín · R usar onda OVNI · ESPACIO dash · ESC pausa"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · E dulce · Q botiquín · R usar onda OVNI · ESPACIO dash · ESC pausa"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -180,6 +187,21 @@ func _create_interface() -> void:
 	heals_label.add_theme_font_size_override("font_size", 16)
 	heals_label.add_theme_color_override("font_color", Color("e8dfce"))
 	vitals_row.add_child(heals_label)
+	candies_label = Label.new()
+	candies_label.text = "E × 0"
+	candies_label.custom_minimum_size = Vector2(72, 23)
+	candies_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	candies_label.add_theme_font_size_override("font_size", 16)
+	candies_label.add_theme_color_override("font_color", Color("e8dfce"))
+	vitals_row.add_child(candies_label)
+	boost_bar = ProgressBar.new()
+	boost_bar.position = Vector2(22, 76)
+	boost_bar.custom_minimum_size = Vector2(180, 15)
+	boost_bar.max_value = 14.0
+	boost_bar.show_percentage = false
+	boost_bar.visible = false
+	boost_bar.tooltip_text = "Duración del subidón"
+	layer.add_child(boost_bar)
 
 func _on_action_pressed() -> void:
 	if over:
@@ -223,6 +245,12 @@ static func get_medkit_drop_chance(rank_tier: int) -> float:
 
 static func get_vest_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.10 + maxi(0, rank_tier) * 0.025)
+
+static func get_candy_drop_chance(rank_tier: int) -> float:
+	return minf(0.65, 0.12 + maxi(0, rank_tier) * 0.09)
+
+static func get_second_candy_drop_chance(rank_tier: int) -> float:
+	return 0.0 if rank_tier < 2 else minf(0.40, 0.10 + (rank_tier - 2) * 0.05)
 
 static func choose_patrol_rank(current_score: int, roll: float) -> String:
 	var available := [{"id": "officer", "weight": 2.4}]
@@ -584,6 +612,21 @@ func _use_medkit() -> void:
 	pickup_toast = "BOTIQUÍN · +%d VIDA" % restored
 	pickup_toast_timer = 1.2
 
+func _use_candy() -> void:
+	if player.boost_timer > 0.0 and player.energy > 0.0:
+		pickup_toast = "SUBIDÓN YA ACTIVO"
+		pickup_toast_timer = 1.2
+		return
+	if player.candies <= 0:
+		pickup_toast = "NO LLEVAS DULCES"
+		pickup_toast_timer = 1.2
+		return
+	player.candies -= 1
+	player.energy = 100.0
+	player.boost_timer = player.BOOST_DURATION
+	pickup_toast = "SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO"
+	pickup_toast_timer = 1.5
+
 func _cycle_weapon(direction: int) -> void:
 	if direction == 0:
 		return
@@ -626,6 +669,13 @@ func _spawn_medkit_pickup(at_position: Vector2) -> void:
 func _spawn_vest_pickup(at_position: Vector2) -> void:
 	var pickup = WeaponPickupScript.new()
 	pickup.configure_vest(self)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
+func _spawn_candy_pickup(at_position: Vector2) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure_candy(self)
 	pickup.position = at_position
 	add_child(pickup)
 	pickups.append(pickup)
@@ -741,6 +791,14 @@ func collect_vest(pickup: Node2D) -> bool:
 	remove_pickup(pickup)
 	return true
 
+func collect_candy(pickup: Node2D) -> void:
+	if not pickups.has(pickup):
+		return
+	player.candies += 1
+	pickup_toast = "DULCE GUARDADO"
+	pickup_toast_timer = 1.5
+	remove_pickup(pickup)
+
 func remove_pickup(pickup: Node2D) -> void:
 	pickups.erase(pickup)
 	pickup.queue_free()
@@ -833,6 +891,8 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 			score += 50
 			if KidScript.should_drop_knife(rng.randf()):
 				_spawn_weapon_pickup(1, target.global_position)
+			if rng.randf() < 0.8:
+				_spawn_candy_pickup(target.global_position)
 		else:
 			police.erase(target)
 			var rank_id: String = target.rank_id
@@ -866,6 +926,12 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 				_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
 			if rng.randf() < get_vest_drop_chance(rank_tier):
 				_spawn_vest_pickup(target.global_position + Vector2(-10, -12))
+			if target.vehicle_type != "":
+				_spawn_candy_pickup(target.global_position + Vector2(0, 14))
+				if rng.randf() < get_second_candy_drop_chance(rank_tier):
+					_spawn_candy_pickup(target.global_position + Vector2(14, 14))
+			elif rng.randf() < get_candy_drop_chance(rank_tier):
+				_spawn_candy_pickup(target.global_position + Vector2(0, 14))
 		target.queue_free()
 
 func remove_projectile(projectile: Node2D) -> void:
@@ -1031,6 +1097,8 @@ func _reset_run() -> void:
 	player.health = 5
 	player.armor = 0
 	player.heals = 0
+	player.candies = 0
+	player.boost_timer = 0.0
 	player.last_hit_absorbed = false
 	player.energy = 100.0
 	player.energy_regen_delay = 0.0

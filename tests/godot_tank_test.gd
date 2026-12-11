@@ -64,9 +64,10 @@ func _initialize() -> void:
 	tank.health = 1
 	scene._apply_attack_damage(tank, 1)
 	assert(scene.score == 15200)
-	assert(scene.pickups.size() == 2)
+	assert(scene.pickups.size() == 3)
 	assert(scene.pickups[0].weapon_index == 4 and scene.pickups[0].amount == 3)
 	assert(scene.pickups[1].weapon_index == 4 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 3)
+	assert(scene.pickups[2].pickup_type == "candy")
 	scene.free()
 	print("Godot tank tests passed")
 	quit()
