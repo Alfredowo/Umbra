@@ -2,7 +2,7 @@
 
 ## Estado
 
-La implementación de escritorio en Godot 4.7.2 incluye la jugabilidad, herramientas de prueba y exportación de Windows descritas aquí. El prototipo web se conserva como referencia de reglas, arte y comportamiento. La migración quedó validada con las suites automatizadas, la importación del editor, el lanzador, la exportación Windows y una revisión visual del menú y la sala de pruebas. La medición de rendimiento en hardware específico queda fuera de esta migración.
+Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y exportación para Windows. La migración sigue incompleta: falta cerrar la paridad visual y de colisiones descrita en «Pendientes de paridad visual». El prototipo web se conserva como referencia. Las pruebas automatizadas existentes cubren la lógica implementada, pero no bastan para declarar equivalencia visual. La medición de rendimiento en hardware específico queda fuera de esta migración.
 
 ### Hito 1: base de escritorio
 
@@ -231,16 +231,27 @@ La implementación de escritorio en Godot 4.7.2 incluye la jugabilidad, herramie
 
 - La dirección visual del jugador sigue el movimiento de teclado; el mouse conserva su función independiente de apuntado y aparece una mira propia de 30 × 30 unidades. Al autoapuntar, la mira se mueve al enemigo seleccionado y vuelve al mouse al soltar clic derecho.
 - Las esquinas redondeadas usan las cuatro regiones del mismo atlas y las mismas coordenadas que el prototipo web; los tramos rectos se recortan solo para unir sus extremos con las curvas.
-- Se muestran farolas con su sprite, se aclara el mundo sin cambiar luces individuales, se corrigen tamaños de sprites y se recupera el brillo animado del subidón.
+- Se muestran farolas con su sprite, se aclara el mundo sin cambiar luces individuales y se recupera el brillo animado del subidón. Algunos tamaños y apariencias de sprites todavía requieren revisión.
 - El HUD muestra corazones y chalecos ampliados, la barra de energía inmediatamente debajo y los iconos de consumibles después de ella; las barras de subidón y Ultra Instinto están centradas arriba.
 - `P` y `Escape` alternan pausa. El menú de pausa permite reiniciar la partida y conserva si estaba activo el modo normal o la sala de pruebas.
 - El menú de inicio usa el nombre **Umbra**, omite subtítulo y textos de controles, y conserva el acceso a la sala de pruebas en el ejecutable de escritorio.
 
-### Validación final
+### Validación ejecutada hasta ahora
 
-- Las 33 pruebas de Godot y las 116 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio.
-- El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual con el renderer de Godot cubre el menú y la sala de pruebas a 1280 × 720, incluidos los bordes redondeados de banqueta.
-- La medición de rendimiento en equipos concretos no forma parte de este objetivo y se mantiene como procedimiento opcional posterior.
+- Las 33 pruebas de Godot y las 116 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
+- El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual realizada hasta ahora solo cubre algunas escenas a 1280 × 720; quedan pendientes las verificaciones de la lista siguiente.
+
+### Pendientes de paridad visual
+
+- [ ] **Pantalla completa:** eliminar las franjas negras laterales sin deformar la imagen; conservar una escala y encuadre adecuados en distintas proporciones de pantalla.
+- [ ] **Sprite del soldado:** incorporar y mostrar el sprite correcto del soldado en juego, HUD de armas si aplica y sala de pruebas.
+- [ ] **Auditoría exhaustiva de sprites:** revisar todos los personajes, animaciones, armas, proyectiles, pickups, vehículos, OVNI y efectos contra la versión web, con la misma resolución y encuadre. Corregir proporción, tamaño en pantalla, recorte, orientación y filtrado. Los proyectiles y balas casi invisibles, el tanque alargado y los vehículos y OVNI deformes son ejemplos; revisar también las demás familias sin esperar nuevos reportes.
+- [ ] **Colisiones:** contrastar las áreas de colisión y daño con la silueta, ancla y escala visual de cada personaje, vehículo, proyectil y pickup; corregir las discrepancias en todas las familias.
+- [ ] **Profundidad de casas:** ordenar el dibujo por posición vertical para que el jugador quede detrás de las casas cuando está al norte y delante cuando pasa al sur.
+- [ ] **Fondo fuera del mapa:** dibujar un entorno de fondo más allá de todos los límites del mapa, de modo que la cámara no muestre vacío o franjas al acercarse a los bordes.
+- [ ] **HUD izquierdo:** subir los indicadores para reducir el espacio vacío superior y verificar que no se empalmen entre sí ni con la guía de controles.
+- [ ] **Estelas de Ultra Instinto:** aumentar su luminosidad y contraste para que las sombras de colores se distingan claramente durante el movimiento.
+- [ ] **Revisión global adicional:** inspeccionar menú, ajustes, partida, sala de pruebas, pausa, derrota, HUD, cámara, fondos, luces y efectos contra la versión web; registrar y resolver las discrepancias adicionales encontradas.
 
 ### Medición de rendimiento posterior a la migración
 
