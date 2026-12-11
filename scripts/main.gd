@@ -35,6 +35,7 @@ const FOCUS_DRAIN_RATE := 8.0
 const FOCUS_TIME_SCALE := 0.35
 const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
+const HUD_SCALE := 1.25
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
 const LEFT_HUD_TOP := 20.0
@@ -109,6 +110,7 @@ var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
 var armor_feedback_timer := 0.0
 var focus_feedback_timer := 0.0
+var hud_root: Control
 var vitals_row: HBoxContainer
 var resources_row: HBoxContainer
 var weapon_panel: PanelContainer
@@ -149,6 +151,13 @@ static func camera_limit_rect(view_world_size: Vector2) -> Rect2i:
 	var start := Vector2i(-margin)
 	return Rect2i(start, Vector2i(CityWorld.MAP_SIZE + margin) - start)
 
+func _apply_hud_scale() -> void:
+	if hud_root == null:
+		return
+	hud_root.scale = Vector2(HUD_SCALE, HUD_SCALE)
+	hud_root.position = Vector2.ZERO
+	hud_root.size = get_viewport_rect().size / HUD_SCALE
+
 func _update_display_scale() -> void:
 	var window := get_window()
 	window.min_size = MIN_WINDOW_SIZE
@@ -161,6 +170,7 @@ func _update_display_scale() -> void:
 	camera.limit_top = limits.position.y
 	camera.limit_right = limits.end.x
 	camera.limit_bottom = limits.end.y
+	_apply_hud_scale()
 
 func _ready() -> void:
 	player.city_world = city
@@ -311,6 +321,7 @@ func _update_full_resource_feedback(delta: float) -> void:
 	var armor_pulse := _get_full_resource_pulse(armor_feedback_timer)
 	for index in armor_icons.size():
 		var base_color := Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
+		armor_icons[index].visible = index < player.armor
 		armor_icons[index].modulate = base_color.lerp(Color("ffe0a1"), 0.42 * armor_pulse)
 	focus_bar.modulate = Color.WHITE.lerp(Color("d8bfff"), 0.38 * _get_full_resource_pulse(focus_feedback_timer))
 
@@ -412,6 +423,10 @@ func _create_interface() -> void:
 	settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	settings_button.pressed.connect(_open_settings)
 	layout.add_child(settings_button)
+	hud_root = Control.new()
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hud_root)
+	_apply_hud_scale()
 	hud_label = Label.new()
 	hud_label.position = Vector2(22, 50)
 	hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -425,12 +440,12 @@ func _create_interface() -> void:
 	hud_label.add_theme_constant_override("shadow_offset_x", 1)
 	hud_label.add_theme_constant_override("shadow_offset_y", 1)
 	hud_label.visible = false
-	layer.add_child(hud_label)
+	hud_root.add_child(hud_label)
 	gameplay_hud.append(hud_label)
 	vitals_row = HBoxContainer.new()
 	vitals_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_TOP)
 	vitals_row.add_theme_constant_override("separation", 3)
-	layer.add_child(vitals_row)
+	hud_root.add_child(vitals_row)
 	gameplay_hud.append(vitals_row)
 	for _index in 5:
 		var heart := Label.new()
@@ -459,13 +474,13 @@ func _create_interface() -> void:
 	resources_row = HBoxContainer.new()
 	resources_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_RESOURCES_TOP)
 	resources_row.add_theme_constant_override("separation", 12)
-	layer.add_child(resources_row)
+	hud_root.add_child(resources_row)
 	gameplay_hud.append(resources_row)
-	heals_item = _create_resource_item(resources_row, UI_ATLAS, 2, 0, "Curaciones")
+	heals_item = _create_resource_item(resources_row, PICKUP_ATLAS, 2, 0, "Curaciones")
 	heals_label = heals_item.get_child(1) as Label
 	candies_item = _create_resource_item(resources_row, PICKUP_ATLAS, 0, 0, "Dulces")
 	candies_label = candies_item.get_child(1) as Label
-	waves_item = _create_resource_item(resources_row, UI_ATLAS, 2, 2, "Ondas OVNI")
+	waves_item = _create_resource_item(resources_row, null, 0, 0, "Ondas OVNI")
 	waves_label = waves_item.get_child(1) as Label
 	boost_bar = ProgressBar.new()
 	boost_bar.anchor_left = 0.5
@@ -480,7 +495,7 @@ func _create_interface() -> void:
 	boost_bar.visible = false
 	boost_bar.tooltip_text = "Duración del subidón"
 	_style_meter(boost_bar, Color("e9a95c"))
-	layer.add_child(boost_bar)
+	hud_root.add_child(boost_bar)
 	gameplay_hud.append(boost_bar)
 	focus_bar = ProgressBar.new()
 	focus_bar.anchor_left = 0.5
@@ -495,7 +510,7 @@ func _create_interface() -> void:
 	focus_bar.visible = false
 	focus_bar.tooltip_text = "Carga de Ultra Instinto"
 	_style_meter(focus_bar, Color("b994e8"))
-	layer.add_child(focus_bar)
+	hud_root.add_child(focus_bar)
 	gameplay_hud.append(focus_bar)
 	energy_bar = ProgressBar.new()
 	energy_bar.position = Vector2(LEFT_HUD_X, LEFT_HUD_ENERGY_TOP)
@@ -504,30 +519,49 @@ func _create_interface() -> void:
 	energy_bar.show_percentage = false
 	energy_bar.tooltip_text = "Energía para ataques y dash"
 	_style_meter(energy_bar, Color("dfbd7f"))
-	layer.add_child(energy_bar)
+	hud_root.add_child(energy_bar)
 	gameplay_hud.append(energy_bar)
 	_create_aim_cursor(layer)
-	_create_inventory_hud(layer)
-	_create_test_room_panel(layer)
+	_create_inventory_hud(hud_root)
+	_create_test_room_panel(hud_root)
 	_create_settings_screen(layer)
 	_set_gameplay_hud_visible(false)
 	_sync_boost_visuals()
 	_sync_aim_cursor()
 
+class WaveIcon extends Control:
+	func _draw() -> void:
+		draw_wave_icon()
+
+	# Same arcs as the web HUD icon, mirrored like its CSS scaleX(-1).
+	func draw_wave_icon() -> void:
+		var center := size / 2.0
+		var scale := minf(size.x, size.y) / 32.0
+		draw_arc(center, 8.0 * scale, PI - PI * 0.78, PI + PI * 0.78, 24, Color("d7b9ff"), 2.0 * scale, true)
+		draw_arc(center, 5.0 * scale, PI - PI * 0.68, PI + PI * 0.68, 24, Color("d7b9ff"), 2.0 * scale, true)
+		draw_circle(center, 2.0 * scale, Color("fff1bd"))
+
 func _create_resource_item(parent: HBoxContainer, atlas: Texture2D, column: int, row: int, description: String) -> HBoxContainer:
 	var item := HBoxContainer.new()
 	item.add_theme_constant_override("separation", 3)
 	item.tooltip_text = description
-	var cell := atlas.get_size() / 4
-	var texture := AtlasTexture.new()
-	texture.atlas = atlas
-	texture.region = Rect2(Vector2(column, row) * cell, cell)
-	var icon := TextureRect.new()
-	icon.texture = texture
-	icon.custom_minimum_size = Vector2(22, 22)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var icon: Control
+	if atlas == null:
+		icon = WaveIcon.new()
+		icon.custom_minimum_size = Vector2(28, 28)
+	else:
+		var cell := atlas.get_size() / 4
+		var texture := AtlasTexture.new()
+		texture.atlas = atlas
+		texture.region = Rect2(Vector2(column, row) * cell, cell)
+		var texture_icon := TextureRect.new()
+		texture_icon.texture = texture
+		texture_icon.custom_minimum_size = Vector2(28, 28)
+		texture_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		texture_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		texture_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_icon.flip_h = true
+		icon = texture_icon
 	item.add_child(icon)
 	var count := Label.new()
 	count.text = "× 0"
@@ -574,7 +608,7 @@ func _sync_boost_visuals() -> void:
 	if fill != null:
 		fill.bg_color = Color("dfbd7f") * (1.45 if active else 1.0)
 
-func _create_inventory_hud(layer: CanvasLayer) -> void:
+func _create_inventory_hud(layer: Control) -> void:
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.055, 0.065, 0.09, 0.78)
 	panel_style.border_color = Color(0.85, 0.77, 0.60, 0.18)
@@ -704,7 +738,7 @@ static func format_score(value: int) -> String:
 			formatted += ","
 	return formatted
 
-func _create_test_room_panel(layer: CanvasLayer) -> void:
+func _create_test_room_panel(layer: Control) -> void:
 	test_panel = PanelContainer.new()
 	test_panel.anchor_left = 1.0
 	test_panel.anchor_right = 1.0
