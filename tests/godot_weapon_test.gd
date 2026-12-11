@@ -70,8 +70,17 @@ func _initialize() -> void:
 	pickup.life = 0.01
 	pickup._process(0.02)
 	assert(scene.pickups.is_empty())
+	scene.player.owns_weapons[3] = true
+	scene.player.ammo[3] = 5
+	scene.player.attack_cooldown = 0.0
+	assert(scene.player.select_weapon(3))
+	assert(scene.player.current_weapon_name() == "ESCOPETA · 5")
+	assert(scene.player.start_shotgun_attack())
+	assert(scene.player.ammo[3] == 4)
+	assert(is_equal_approx(scene.player.attack_cooldown, 0.9))
 	scene._reset_run()
 	assert(not scene.player.owns_weapons[1])
+	assert(not scene.player.owns_weapons[3])
 	assert(scene.player.weapon_index == 0)
 	scene.free()
 	print("Godot weapon tests passed")

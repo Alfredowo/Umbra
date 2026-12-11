@@ -5,20 +5,39 @@ const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp"
 var game
 var velocity := Vector2.ZERO
 var damage := 1
+var max_range := -1.0
+var distance_travelled := 0.0
+var pellet := false
 
-func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1) -> void:
+func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1, projectile_range := -1.0, is_pellet := false) -> void:
 	game = owner_game
 	velocity = projectile_velocity
 	damage = projectile_damage
+	max_range = projectile_range
+	distance_travelled = 0.0
+	pellet = is_pellet
 
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	var step_distance := velocity.length() * delta
+	if max_range >= 0.0:
+		step_distance = minf(step_distance, max_range - distance_travelled)
+	if step_distance <= 0.0:
+		game.remove_enemy_projectile(self)
+		return
 	var start := global_position
-	var finish := start + velocity * delta
+	var finish := start + velocity.normalized() * step_distance
+	distance_travelled += step_distance
 	game.resolve_enemy_projectile(self, start, finish)
+	if max_range >= 0.0 and distance_travelled >= max_range and game.enemy_projectiles.has(self):
+		game.remove_enemy_projectile(self)
 
 func _draw() -> void:
+	if pellet:
+		draw_circle(Vector2.ZERO, 3.0, Color("d58a5d"))
+		draw_arc(Vector2.ZERO, 3.0, 0.0, TAU, 16, Color("493239"), 1.0, true)
+		return
 	var cell := COMBAT_EFFECTS.get_size() / 4
 	var source := Rect2(Vector2.ZERO, cell)
 	draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
