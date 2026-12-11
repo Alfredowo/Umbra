@@ -115,6 +115,12 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Carga una onda durante 0.62 s cada 5 s. La onda enemiga se expande a 430 unidades/s, causa 2 puntos de daño y se puede esquivar con el dash.
 - Al derrotarlo deja una carga de onda y puede reaparecer 25 s después. Al recoger la carga, el jugador puede generar una onda con R; se expande a 620 unidades/s y causa 3 puntos de daño a los enemigos.
 
+### Hito 19: tropas alienígenas y proyectiles guiados
+
+- Al derrotar al OVNI aparecen tres tropas alienígenas en formación; conservan el sprite y el escudo verde de protección durante 1 s.
+- Cada tropa tiene 6 puntos de vida, no causa daño por contacto y persigue al jugador hasta acercarse a 145 unidades. Dispara dentro de 480 unidades cada 1.1 s.
+- Sus proyectiles luminosos giran hacia el jugador hasta 2.4 rad/s, avanzan a 243 unidades/s, infligen 1 punto de daño y duran 3 s. Cada baja otorga 500 puntos.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
@@ -140,6 +146,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Soldado exotraje y nube de llama | `scripts/police.gd`, `scripts/enemy_flame.gd`, `scripts/main.gd`, `assets/sprites/exosuit-walk-sheet.webp` |
 | Robot y rayo enemigo | `scripts/police.gd`, `scripts/enemy_laser.gd`, `scripts/main.gd`, `assets/sprites/robot-walk-sheet.webp` |
 | OVNI, ondas y carga activable | `scripts/police.gd`, `scripts/ufo_wave.gd`, `scripts/weapon_pickup.gd`, `scripts/main.gd` |
+| Tropas alienígenas y proyectiles guiados | `scripts/police.gd`, `scripts/alien_bolt.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 

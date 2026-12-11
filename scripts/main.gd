@@ -11,6 +11,7 @@ const PlayerFlameScript := preload("res://scripts/player_flame.gd")
 const EnemyFlameScript := preload("res://scripts/enemy_flame.gd")
 const EnemyLaserScript := preload("res://scripts/enemy_laser.gd")
 const UfoWaveScript := preload("res://scripts/ufo_wave.gd")
+const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -36,6 +37,7 @@ var enemy_projectiles: Array[Node2D] = []
 var enemy_flames: Array[Node2D] = []
 var enemy_lasers: Array[Node2D] = []
 var enemy_waves: Array[Node2D] = []
+var alien_projectiles: Array[Node2D] = []
 var explosions: Array[Node2D] = []
 var player_laser: Node2D
 var player_flame: Node2D
@@ -384,6 +386,24 @@ func _has_active_ufo() -> bool:
 			return true
 	return false
 
+func _spawn_alien_troops(origin: Vector2) -> void:
+	for index in 3:
+		var angle := TAU * float(index) / 3.0
+		var position := origin + Vector2.from_angle(angle) * 38.0
+		position.x = clampf(position.x, 20.0, CityWorld.MAP_SIZE.x - 20.0)
+		position.y = clampf(position.y, 20.0, CityWorld.MAP_SIZE.y - 20.0)
+		var troop = PoliceScript.new()
+		troop.city_world = city
+		troop.player = player
+		troop.game = self
+		troop.configure_rank("alienTroop")
+		troop.position = position
+		troop.block_origin = position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+		troop.alerted = true
+		troop.pursuing = true
+		add_child(troop)
+		police.append(troop)
+
 func _update_city_patrols(delta: float) -> void:
 	var current_score: int = score
 	var quota := get_patrol_quota(current_score)
@@ -545,6 +565,17 @@ func spawn_enemy_wave(owner_type: String, at_position: Vector2, source_actor: No
 	add_child(wave)
 	enemy_waves.append(wave)
 
+func spawn_alien_bolt(at_position: Vector2, direction: Vector2, speed := 243.0, damage := 1, turn_rate := 2.4, lifetime := 3.0) -> void:
+	var bolt = AlienBoltScript.new()
+	bolt.configure(self, direction, speed, damage, turn_rate, lifetime)
+	bolt.position = at_position
+	add_child(bolt)
+	alien_projectiles.append(bolt)
+
+func remove_alien_bolt(bolt: Node2D) -> void:
+	alien_projectiles.erase(bolt)
+	bolt.queue_free()
+
 func remove_enemy_wave(wave: Node2D) -> void:
 	enemy_waves.erase(wave)
 	wave.queue_free()
@@ -680,11 +711,12 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			if rank_id == "ufo":
 				ufo_respawn_timer = 25.0
 				_spawn_wave_charge_pickup(target.global_position)
+				_spawn_alien_troops(target.global_position)
 			elif rank_id == "mech":
 				_spawn_weapon_pickup(7, target.global_position, 15)
 			elif rank_id == "exosuit":
 				_spawn_weapon_pickup(8, target.global_position, 50)
-			elif rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
+			elif weapon_index >= 0 and rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
 				var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
 				var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
@@ -839,6 +871,9 @@ func _reset_run() -> void:
 	for wave in enemy_waves:
 		wave.queue_free()
 	enemy_waves.clear()
+	for bolt in alien_projectiles:
+		bolt.queue_free()
+	alien_projectiles.clear()
 	for effect in explosions:
 		effect.queue_free()
 	explosions.clear()

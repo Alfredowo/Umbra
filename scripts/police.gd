@@ -51,6 +51,7 @@ var ufo_windup := 0.0
 var dashing := false
 var dash_timer := 0.0
 var dash_target_position := Vector2.ZERO
+var spawn_protection := 0.0
 var actor_radius := 15.0
 var collision_radius := COLLISION_RADIUS
 var vehicle_angle := PI / 2.0
@@ -118,6 +119,23 @@ func configure_rank(selected_rank: String) -> void:
 		airborne = true
 		actor_radius = 30.0
 		collision_radius = 0.0
+	elif rank_id == "alienTroop":
+		kind = "alien"
+		rank_label = "Tropa alienígena"
+		movement_speed = 70.0
+		max_health = 6
+		health = max_health
+		score_value = 500
+		weapon_index = -1
+		fire_rate = 1.1
+		shot_speed = 243.0
+		shot_damage = 1
+		contact_damage = 0
+		weapon_range = 480.0
+		actor_radius = 15.0
+		collision_radius = COLLISION_RADIUS
+		spawn_protection = 1.0
+		fire_cooldown = 1.0
 	elif rank_id == "van":
 		rank_label = "Camioneta"
 		movement_speed = 108.0
@@ -180,6 +198,8 @@ func configure_rank(selected_rank: String) -> void:
 		collision_radius = 21.0
 
 func take_damage(amount: int) -> bool:
+	if spawn_protection > 0.0:
+		return false
 	health = maxi(0, health - amount)
 	return health == 0
 
@@ -189,6 +209,7 @@ func _physics_process(delta: float) -> void:
 	animation_time += delta * 1000.0
 	contact_timer = maxf(0.0, contact_timer - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	spawn_protection = maxf(0.0, spawn_protection - delta)
 	var to_player: Vector2 = player.global_position - global_position
 	var distance_to_player := to_player.length()
 	if alerted:
@@ -207,6 +228,10 @@ func _physics_process(delta: float) -> void:
 			vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
 		elif vehicle_type == "mech":
 			moving = distance_to_player > 38.0
+			if moving:
+				_move_actor(direction * movement_speed * delta)
+		elif rank_id == "alienTroop":
+			moving = distance_to_player > 145.0
 			if moving:
 				_move_actor(direction * movement_speed * delta)
 		else:
@@ -230,6 +255,8 @@ func _physics_process(delta: float) -> void:
 		_process_helicopter_attack(delta, to_player, distance_to_player)
 	elif vehicle_type == "mech":
 		_process_mech_attack(delta, distance_to_player)
+	elif rank_id == "alienTroop":
+		_process_alien_troop_attack(to_player, distance_to_player)
 	elif distance_to_player >= CONTACT_DISTANCE and distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		var direction := to_player.normalized()
 		if weapon_index == 3:
@@ -299,6 +326,11 @@ func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 		dashing = false
 		dash_timer = 0.55
 		ufo_windup = 0.62
+		fire_cooldown = fire_rate
+
+func _process_alien_troop_attack(to_player: Vector2, distance_to_player: float) -> void:
+	if distance_to_player < weapon_range and fire_cooldown <= 0.0:
+		game.spawn_alien_bolt(global_position, to_player.normalized(), shot_speed, shot_damage, 2.4, 3.0)
 		fire_cooldown = fire_rate
 
 func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_player: float) -> void:
@@ -400,10 +432,12 @@ func _draw() -> void:
 			draw_texture_rect_region(SOLDIER, Rect2(-13, -18, 26, 32), Rect2(Vector2(frame, 0) * soldier_cell, soldier_cell))
 		else:
 			var actor_cell := ACTORS.get_size() / 4
-			var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
-			draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
+			var actor_row := 2 if kind == "alien" else 0
+			var actor_source := Rect2(Vector2(frame, actor_row) * actor_cell, actor_cell)
+			var actor_size := Vector2(42.0, 47.0) if kind == "alien" else Vector2(26.0, 32.0)
+			draw_texture_rect_region(ACTORS, Rect2(-actor_size.x / 2.0, -actor_size.y / 2.0, actor_size.x, actor_size.y), actor_source)
 	if health < max_health:
-		var bar_width := 100.0 if vehicle_type == "mech" else (106.0 if vehicle_type == "helicopter" else (79.0 if vehicle_type == "ufo" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else 26.0))))
+		var bar_width := 100.0 if vehicle_type == "mech" else (106.0 if vehicle_type == "helicopter" else (79.0 if vehicle_type == "ufo" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else (31.0 if rank_id == "alienTroop" else 26.0)))))
 		var bar_y := -60.0 if vehicle_type == "mech" else (-54.0 if vehicle_type == "helicopter" else (-45.0 if vehicle_type == "ufo" else (-50.0 if vehicle_type == "exosuit" else (-42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0))))))
 		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width, 3), Color("382d35"))
 		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width * float(health) / max_health, 3), Color("d87968"))
@@ -415,3 +449,10 @@ func _draw() -> void:
 		draw_dashed_line(Vector2.ZERO, Vector2(beam_length, 0), Color(1.0, 0.34, 0.43, pulse), 4.0, 20.0, true)
 		draw_dashed_line(Vector2.ZERO, Vector2(beam_length, 0), Color(1.0, 0.94, 0.87, pulse), 1.5, 11.0, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if rank_id == "alienTroop" and spawn_protection > 0.0:
+		var shield_fade := minf(1.0, spawn_protection / 0.2)
+		var shield_pulse := 0.7 + 0.16 * (0.5 + 0.5 * sin(animation_time / 55.0))
+		var shield_radius := 27.0 + 2.0 * sin(animation_time / 55.0)
+		draw_circle(Vector2.ZERO, shield_radius, Color(0.62, 0.99, 0.53, 0.06 * shield_fade * shield_pulse))
+		draw_arc(Vector2.ZERO, shield_radius, 0.0, TAU, 48, Color(0.85, 1.0, 0.82, 0.78 * shield_fade * shield_pulse), 1.6, true)
+		draw_arc(Vector2.ZERO, shield_radius - 4.0, 0.0, TAU, 48, Color(0.64, 1.0, 0.53, 0.25 * shield_fade), 1.0, true)
