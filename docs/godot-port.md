@@ -173,9 +173,15 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Los refuerzos respetan el límite activo, aparecen fuera de la vista con separación de actores y usan los rangos ponderados habilitados por puntaje.
 - Las primeras apariciones de helicóptero, robot, OVNI y espectro siguen sus requisitos de progresión; el OVNI reaparece después de 25 segundos cuando una llamada posterior encuentra disponible el cupo.
 
+### Hito 28: destello de realidad
+
+- Al mantener Ultra Instinto, existe una probabilidad del 50% de programar un destello al azar dentro del gasto de la carga actual.
+- El destello dura 0.75 s y solo se activa cuando al menos la mitad de los actores visibles son niños y queda carga suficiente para completar el efecto.
+- Una selección aleatoria revela entre la mitad y todos menos uno de los niños visibles como sus sprites originales; el filtro de pantalla aplica separación de color, desplazamiento de líneas, doble exposición y pulso de exposición.
+- El efecto es visual, se pausa junto con la partida y no cambia colisiones, daño ni movimiento.
+
 ### Pendiente de portar
 
-- Destello de realidad.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
