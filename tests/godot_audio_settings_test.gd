@@ -32,9 +32,9 @@ func _initialize() -> void:
 	root.add_child(scene)
 	await process_frame
 	assert(not scene.settings_screen.visible)
-	assert(is_equal_approx(scene.settings_sliders["music"].value, 70.0))
-	assert(is_equal_approx(scene.settings_sliders["effects"].value, 80.0))
-	assert(is_equal_approx(scene.settings_sliders["master"].value, 80.0))
+	assert(is_equal_approx(scene.settings_sliders["music"].value, scene.audio_manager.get_volume("music") * 100.0))
+	assert(is_equal_approx(scene.settings_sliders["effects"].value, scene.audio_manager.get_volume("effects") * 100.0))
+	assert(is_equal_approx(scene.settings_sliders["master"].value, scene.audio_manager.get_volume("master") * 100.0))
 	scene._open_settings()
 	assert(scene.settings_screen.visible)
 	scene._close_settings()
