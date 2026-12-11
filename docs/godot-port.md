@@ -162,11 +162,15 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - El autoapuntar orienta los ataques manuales con clic izquierdo y reduce 15% la velocidad de caminar y del dash. El jugador puede seguir moviéndose y atacando.
 - Soltar clic derecho devuelve el apuntado al mouse; al pausar o terminar la partida se libera el objetivo.
 
+### Hito 26: base de progresión y granadas de vehículos
+
+- Los enemigos con vehículo pueden dejar granadas con la probabilidad del prototipo, `min(50%, 18% + 4% × rango)`; el pickup desbloquea el arma y entrega 2 cargas.
+- Se agregaron funciones probadas para el límite de refuerzos y la selección ponderada de rangos, como base para portar los refuerzos dinámicos.
+
 ### Pendiente de portar
 
 - Destello de realidad.
-- Drops restantes y progresión completa de desbloqueos.
-- Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
+- Refuerzos dinámicos por puntaje y uso de la selección ponderada de rangos.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
