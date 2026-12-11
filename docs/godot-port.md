@@ -25,10 +25,17 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - El primer golpe activa la alerta; la policía cercana persigue al jugador.
 - Contacto policial, 5 puntos de vida, invulnerabilidad de 1.1 s, puntuación por bajas y pantalla de derrota con reinicio.
 
+### Hito 4: niños y rutina de Halloween
+
+- Comienza con seis niños en casas a entre 90 y 420 píxeles del jugador, con variantes de monstruo.
+- Los niños visitan hasta 6 casas cercanas, esperan de 2 a 5 segundos y, con la alerta, vuelven a su casa asignada.
+- Conserva los sprites de monstruo y anima su aparición; las colisiones del mapa consultan solo las cuadras vecinas para sostener el volumen inicial de NPCs.
+- Los puños pueden derrotar niños por 50 puntos y la agresión activa la alerta policial.
+
 ### Pendiente de portar
 
 - Navaja, armas de fuego, proyectiles, curación, objetos y drops.
-- Niños, variantes de policía, enemigos especiales, refuerzos y progresión.
+- Reposición dinámica de niños, variantes de policía, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
@@ -41,9 +48,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Movimiento y cámara en `js/main.js` | `scripts/player.gd`, `scenes/main.tscn` |
 | Dash y energía de `js/game.js` | `scripts/player.gd`, `scripts/main.gd` |
 | Primer combate y policía de `js/game.js` | `scripts/player.gd`, `scripts/police.gd`, `scripts/main.gd` |
+| Niños y rutina de casas de `js/game.js` | `scripts/trick_or_treater.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd` y `godot --headless --path . --script res://tests/godot_combat_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd` y `godot --headless --path . --script res://tests/godot_kid_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.

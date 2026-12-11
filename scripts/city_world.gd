@@ -19,8 +19,10 @@ const HOUSES := preload("res://assets/sprites/autumn-house-facade-atlas.webp")
 const PROPS := preload("res://assets/sprites/city-props-atlas.webp")
 
 var buildings: Array[Dictionary] = []
+var buildings_by_block: Dictionary = {}
 var gardens: Array[Rect2] = []
 var lamps: Array[Vector2] = []
+var lamps_by_block: Dictionary = {}
 var decorations: Array[Dictionary] = []
 var lamp_glow: GradientTexture2D
 
@@ -53,16 +55,25 @@ func _build_city() -> void:
 	rng.seed = 0x554D4252414C
 	for row in CITY_ROWS:
 		for column in CITY_COLUMNS:
+			var block_key := Vector2i(column, row)
+			var block_buildings: Array[Dictionary] = []
 			for index in 4:
 				var building := building_rect(column, row, index)
 				var shop := index == 3 and (column + row) % 3 == 0
-				buildings.append({"rect": building, "facade": 3 if shop else (buildings.size() + column) % 3, "shop": shop})
+				var entry := {"rect": building, "facade": 3 if shop else (buildings.size() + column) % 3, "shop": shop}
+				buildings.append(entry)
+				block_buildings.append(entry)
 				var garden_x := column * BLOCK_SIZE + (STREET_WIDTH + 32 if index % 2 == 0 else BLOCK_SIZE / 2 + 66)
 				var garden_y := row * BLOCK_SIZE + (STREET_WIDTH + 32 if index < 2 else BLOCK_SIZE / 2 + 66)
 				gardens.append(Rect2(garden_x, garden_y, (BLOCK_SIZE - STREET_WIDTH - 64) / 2, (BLOCK_SIZE - STREET_WIDTH - 64) / 2))
+			buildings_by_block[block_key] = block_buildings
 			var block_origin := Vector2(column, row) * BLOCK_SIZE
+			var block_lamps: Array[Vector2] = []
 			for offset in [Vector2(184, 175), Vector2(588, 175), Vector2(184, 570), Vector2(588, 570)]:
-				lamps.append(block_origin + offset)
+				var lamp: Vector2 = block_origin + offset
+				lamps.append(lamp)
+				block_lamps.append(lamp)
+			lamps_by_block[block_key] = block_lamps
 			var upper_row := rng.randf() < 0.5
 			var row_start := 250.0 if upper_row else 440.0
 			var left_kind := "pumpkin" if rng.randf() < 0.5 else "shrub"
@@ -89,15 +100,46 @@ func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, f
 	if position.x < 0 or position.y < 0 or position.x > MAP_SIZE.x or position.y > MAP_SIZE.y:
 		return true
 	var foot := position + Vector2(0, foot_offset)
-	for entry in buildings:
-		var bounds: Rect2 = building_collision_rect(entry["rect"])
-		if circle_intersects_rect(foot, radius, bounds):
-			return true
-	for lamp in lamps:
-		var lamp_center: Vector2 = lamp + Vector2(0, LAMP_BASE_OFFSET)
-		var bounds := Rect2(lamp_center - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2)
-		if bounds.has_point(foot):
-			return true
+	var query_radius := maxf(radius, LAMP_COLLISION_HALF_SIZE.x)
+	var min_column := maxi(0, floori((foot.x - query_radius) / BLOCK_SIZE))
+	var max_column := mini(CITY_COLUMNS - 1, floori((foot.x + query_radius) / BLOCK_SIZE))
+	var min_row := maxi(0, floori((foot.y - query_radius) / BLOCK_SIZE))
+	var max_row := mini(CITY_ROWS - 1, floori((foot.y + query_radius) / BLOCK_SIZE))
+	for row in range(min_row, max_row + 1):
+		for column in range(min_column, max_column + 1):
+			var key := Vector2i(column, row)
+			for entry in buildings_by_block.get(key, []):
+				var bounds: Rect2 = building_collision_rect(entry["rect"])
+				if circle_intersects_rect(foot, radius, bounds):
+					return true
+			for lamp in lamps_by_block.get(key, []):
+				var lamp_center: Vector2 = lamp + Vector2(0, LAMP_BASE_OFFSET)
+				var bounds := Rect2(lamp_center - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2)
+				if bounds.has_point(foot):
+					return true
+	return false
+
+func is_actor_position_blocked(position: Vector2, foot_offset: float, collision_radius: float, edge_radius: float, lamp_padding_x: float, lamp_padding_y: float) -> bool:
+	if position.x < edge_radius or position.y < edge_radius or position.x > MAP_SIZE.x - edge_radius or position.y > MAP_SIZE.y - edge_radius:
+		return true
+	var foot := position + Vector2(0, foot_offset)
+	var lamp_query_radius := maxf(LAMP_COLLISION_HALF_SIZE.x + lamp_padding_x, LAMP_COLLISION_HALF_SIZE.y + lamp_padding_y)
+	var query_radius := maxf(collision_radius, lamp_query_radius)
+	var min_column := maxi(0, floori((foot.x - query_radius) / BLOCK_SIZE))
+	var max_column := mini(CITY_COLUMNS - 1, floori((foot.x + query_radius) / BLOCK_SIZE))
+	var min_row := maxi(0, floori((foot.y - query_radius) / BLOCK_SIZE))
+	var max_row := mini(CITY_ROWS - 1, floori((foot.y + query_radius) / BLOCK_SIZE))
+	for row in range(min_row, max_row + 1):
+		for column in range(min_column, max_column + 1):
+			var key := Vector2i(column, row)
+			for entry in buildings_by_block.get(key, []):
+				var bounds: Rect2 = building_collision_rect(entry["rect"])
+				if circle_intersects_rect(foot, collision_radius, bounds):
+					return true
+			for lamp in lamps_by_block.get(key, []):
+				var lamp_center: Vector2 = lamp + Vector2(0, LAMP_BASE_OFFSET)
+				if absf(foot.x - lamp_center.x) < LAMP_COLLISION_HALF_SIZE.x + lamp_padding_x and absf(foot.y - lamp_center.y) < LAMP_COLLISION_HALF_SIZE.y + lamp_padding_y:
+					return true
 	return false
 
 func _draw() -> void:

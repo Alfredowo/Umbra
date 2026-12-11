@@ -4,7 +4,9 @@ const ACTORS := preload("res://assets/sprites/npc-walk-atlas.webp")
 const UI := preload("res://assets/sprites/game-ui-atlas.webp")
 
 const PATROL_SPEED := 58.0
-const PATROL_COLLISION_RADIUS := 26.0
+const ACTOR_RADIUS := 15.0
+const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
+const MAP_EDGE_RADIUS := 15.0
 const FOOT_OFFSET := 14.0
 const ALERT_DISTANCE := 1280.0
 const RETURN_DISTANCE := 1920.0
@@ -58,10 +60,10 @@ func _physics_process(delta: float) -> void:
 
 func _move_actor(step: Vector2) -> void:
 	var next_x := global_position + Vector2(step.x, 0)
-	if not city_world.is_position_blocked(next_x, PATROL_COLLISION_RADIUS, FOOT_OFFSET):
+	if not city_world.is_actor_position_blocked(next_x, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0):
 		global_position = next_x
 	var next_y := global_position + Vector2(0, step.y)
-	if not city_world.is_position_blocked(next_y, PATROL_COLLISION_RADIUS, FOOT_OFFSET):
+	if not city_world.is_actor_position_blocked(next_y, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0):
 		global_position = next_y
 
 func _choose_patrol_target() -> void:
@@ -69,7 +71,7 @@ func _choose_patrol_target() -> void:
 	rng.randomize()
 	for attempt in 32:
 		var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
-		if not city_world.is_position_blocked(candidate, PATROL_COLLISION_RADIUS, FOOT_OFFSET):
+		if not city_world.is_actor_position_blocked(candidate, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0):
 			patrol_target = candidate
 			return
 	patrol_target = block_origin + Vector2(66, 66)

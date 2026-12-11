@@ -1,0 +1,126 @@
+extends Node2D
+
+const MONSTER_ATLAS := preload("res://assets/sprites/monster-walk-atlas.webp")
+const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
+
+const WALK_SPEED := 34.0
+const COLLISION_RADIUS := 26.0
+const FOOT_OFFSET := 14.0
+const BLOCK_SIZE := 640.0
+
+var kind := "kid"
+var city_world: CityWorld
+var game
+var home_building: Dictionary
+var visit_building: Dictionary
+var previous_building: Dictionary
+var visit_position := Vector2.ZERO
+var home_position := Vector2.ZERO
+var house_wait := 0.0
+var waiting_at_house := true
+var going_home := false
+var emerging_timer := 0.55
+var monster_variant := 0
+var health := 1
+var animation_time := 0.0
+var moving := false
+
+static func building_exit(building: Dictionary) -> Vector2:
+	var rect: Rect2 = building["rect"]
+	return rect.position + Vector2(rect.size.x / 2.0, rect.size.y + 29.0)
+
+static func choose_home_building(buildings: Array[Dictionary], visit: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var measured: Array[Dictionary] = []
+	var visit_exit := building_exit(visit)
+	for building in buildings:
+		if building == visit or building["shop"]:
+			continue
+		var distance := building_exit(building).distance_to(visit_exit)
+		measured.append({"building": building, "distance": distance})
+	var distant := measured.filter(func(entry: Dictionary) -> bool: return entry["distance"] >= BLOCK_SIZE * 2.0)
+	var nearby_distant := distant.filter(func(entry: Dictionary) -> bool: return entry["distance"] <= BLOCK_SIZE * 4.0)
+	var choices: Array = nearby_distant if not nearby_distant.is_empty() else distant
+	if not choices.is_empty():
+		return choices[rng.randi_range(0, choices.size() - 1)]["building"]
+	measured.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["distance"] > b["distance"])
+	return measured[0]["building"] if not measured.is_empty() else visit
+
+static func choose_next_building(buildings: Array[Dictionary], current: Dictionary, previous: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var measured: Array[Dictionary] = []
+	var current_exit := building_exit(current)
+	for building in buildings:
+		if building == current or building == previous:
+			continue
+		var distance := building_exit(building).distance_to(current_exit)
+		if distance <= BLOCK_SIZE * 2.0:
+			measured.append({"building": building, "distance": distance})
+	measured.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["distance"] < b["distance"])
+	if measured.size() > 6:
+		measured.resize(6)
+	return measured[rng.randi_range(0, measured.size() - 1)]["building"] if not measured.is_empty() else current
+
+func configure(world: CityWorld, owner, visit: Dictionary, home: Dictionary, offset: Vector2, variant: int, rng: RandomNumberGenerator) -> void:
+	city_world = world
+	game = owner
+	visit_building = visit
+	home_building = home
+	position = building_exit(visit) + offset
+	visit_position = building_exit(visit)
+	home_position = building_exit(home) - Vector2(0, 12)
+	house_wait = rng.randf_range(2.0, 5.0)
+	monster_variant = variant
+
+func take_damage(amount: int) -> bool:
+	health = maxi(0, health - amount)
+	return health == 0
+
+func _physics_process(delta: float) -> void:
+	if game == null or not game.started or game.paused or game.over:
+		return
+	animation_time += delta * 1000.0
+	emerging_timer = maxf(0.0, emerging_timer - delta)
+	if game.alerted:
+		going_home = true
+	if going_home:
+		if global_position.distance_to(home_position) < 16.0:
+			game.remove_kid(self)
+			return
+		moving = true
+		_move_toward(home_position, WALK_SPEED * 1.35 * delta)
+	elif waiting_at_house:
+		house_wait -= delta
+		moving = false
+		if house_wait <= 0.0:
+			previous_building = visit_building
+			visit_building = choose_next_building(city_world.buildings, visit_building, previous_building, game.rng)
+			visit_position = building_exit(visit_building)
+			waiting_at_house = false
+	else:
+		if global_position.distance_to(visit_position) < 16.0:
+			waiting_at_house = true
+			house_wait = game.rng.randf_range(2.0, 5.0)
+			moving = false
+		else:
+			moving = true
+			_move_toward(visit_position, WALK_SPEED * delta)
+	queue_redraw()
+
+func _move_toward(target: Vector2, max_step: float) -> void:
+	var offset := target - global_position
+	var step := offset.normalized() * minf(max_step, offset.length())
+	var next_position := global_position + Vector2(step.x, 0)
+	if not city_world.is_actor_position_blocked(next_position, FOOT_OFFSET, COLLISION_RADIUS, 12.0, 14.0, 35.0):
+		global_position = next_position
+	next_position = global_position + Vector2(0, step.y)
+	if not city_world.is_actor_position_blocked(next_position, FOOT_OFFSET, COLLISION_RADIUS, 12.0, 14.0, 35.0):
+		global_position = next_position
+
+func _draw() -> void:
+	var frame := int(animation_time / 125.0) % 4 if moving else 0
+	var alpha := 0.62 + 0.38 * (1.0 - emerging_timer / 0.55) if emerging_timer > 0.0 else 1.0
+	var monster_cell := MONSTER_ATLAS.get_size() / 4
+	var monster_source := Rect2(Vector2(frame, monster_variant) * monster_cell, monster_cell)
+	var shadow_cell := UI_ATLAS.get_size() / 4
+	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
+	draw_texture_rect_region(UI_ATLAS, Rect2(-15, 2, 30, 13), shadow_source, Color(1, 1, 1, alpha))
+	draw_texture_rect_region(MONSTER_ATLAS, Rect2(-21.5, -25.5, 43, 47), monster_source, Color(1, 1, 1, alpha))
