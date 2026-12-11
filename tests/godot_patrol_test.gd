@@ -3,6 +3,7 @@ extends SceneTree
 const MainScene := preload("res://scenes/main.tscn")
 const MainScript := preload("res://scripts/main.gd")
 const CityWorld := preload("res://scripts/city_world.gd")
+const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
 	assert(MainScript.choose_patrol_rank(3999, 0.99) == "soldier")
@@ -62,6 +63,27 @@ func _initialize() -> void:
 	assert(scene.pickups[1].is_ammo and scene.pickups[1].weapon_index in [2, 3])
 	assert(scene.pickups[1].amount == (5 if scene.pickups[1].weapon_index == 3 else 8))
 	assert(scene.pickups[2].pickup_type == "candy")
+	var grenade_drop_found := false
+	for seed in 1000:
+		for pickup in scene.pickups:
+			pickup.queue_free()
+		scene.pickups.clear()
+		scene.rng.seed = seed
+		var vehicle = PoliceScript.new()
+		vehicle.city_world = scene.city
+		vehicle.player = scene.player
+		vehicle.game = scene
+		vehicle.configure_rank("patrol")
+		vehicle.weapon_index = -1
+		vehicle.score_value = 0
+		vehicle.health = 1
+		scene.add_child(vehicle)
+		scene.police.append(vehicle)
+		scene._apply_attack_damage(vehicle, 1)
+		if scene.pickups.any(func(pickup: Node2D) -> bool: return not pickup.is_ammo and pickup.weapon_index == 5 and pickup.amount == 2):
+			grenade_drop_found = true
+			break
+	assert(grenade_drop_found)
 	scene.free()
 	print("Godot patrol vehicle tests passed")
 	quit()

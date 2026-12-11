@@ -73,10 +73,10 @@ func _initialize() -> void:
 	helicopter.health = 1
 	scene._apply_attack_damage(helicopter, 1)
 	assert(scene.score == 23000)
-	assert(scene.pickups.size() == 3)
+	assert(scene.pickups.size() >= 3 and scene.pickups.size() <= 4)
 	assert(scene.pickups[0].weapon_index == 6 and scene.pickups[0].amount == 30)
 	assert(scene.pickups[1].weapon_index == 6 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 30)
-	assert(scene.pickups[2].pickup_type == "candy")
+	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type == "candy"))
 	scene.free()
 	print("Godot helicopter tests passed")
 	quit()

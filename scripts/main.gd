@@ -15,6 +15,7 @@ const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
 const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
 
 const INITIAL_CITY_PATROL_COUNT := 6
+const REINFORCEMENT_SCORE_STEP := 500
 const FOCUS_METER_MAX := 100.0
 const FOCUS_CANDY_CHARGE := 45.0
 const FOCUS_DRAIN_RATE := 8.0
@@ -315,6 +316,12 @@ static func get_second_candy_drop_chance(rank_tier: int) -> float:
 static func get_focus_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.15 + maxi(0, rank_tier) * 0.025)
 
+static func get_grenade_drop_chance(rank_tier: int) -> float:
+	return minf(0.50, 0.18 + maxi(0, rank_tier) * 0.04)
+
+static func get_active_police_limit(current_score: int) -> int:
+	return mini(60, INITIAL_CITY_PATROL_COUNT + floori(float(current_score) / REINFORCEMENT_SCORE_STEP))
+
 static func is_in_auto_aim_view(target_position: Vector2, view_center: Vector2, view_size: Vector2) -> bool:
 	return absf(target_position.x - view_center.x) <= view_size.x * 0.5 and absf(target_position.y - view_center.y) <= view_size.y * 0.5
 
@@ -364,6 +371,30 @@ static func choose_patrol_rank(current_score: int, roll: float) -> String:
 		available.append({"id": "van", "weight": 1.2})
 	if current_score >= 11000:
 		available.append({"id": "tank", "weight": 1.0})
+	var weight_total := 0.0
+	for rank in available:
+		weight_total += rank["weight"]
+	var weighted_roll := clampf(roll, 0.0, 1.0) * weight_total
+	for rank in available:
+		weighted_roll -= rank["weight"]
+		if weighted_roll < 0.0:
+			return rank["id"]
+	return available.back()["id"]
+
+static func choose_reinforcement_rank(current_score: int, roll: float) -> String:
+	var available := [{"id": "officer", "min_score": 0, "weight": 2.4}]
+	var ranks := [
+		{"id": "soldier", "min_score": 1500, "weight": 1.7},
+		{"id": "patrol", "min_score": 4000, "weight": 1.4},
+		{"id": "van", "min_score": 7000, "weight": 1.2},
+		{"id": "tank", "min_score": 11000, "weight": 1.0},
+		{"id": "helicopter", "min_score": 16000, "weight": 0.8},
+		{"id": "exosuit", "min_score": 24000, "weight": 0.6},
+		{"id": "mech", "min_score": 35000, "weight": 0.4}
+	]
+	for rank in ranks:
+		if current_score >= rank["min_score"]:
+			available.append(rank)
 	var weight_total := 0.0
 	for rank in available:
 		weight_total += rank["weight"]
@@ -1061,6 +1092,8 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 					_spawn_focus_candy_pickup(target.global_position + Vector2(0, 14))
 				else:
 					_spawn_candy_pickup(target.global_position + Vector2(0, 14))
+				if rng.randf() < get_grenade_drop_chance(rank_tier):
+					_spawn_weapon_pickup(5, target.global_position + Vector2(14, -10), 2)
 				if rng.randf() < get_second_candy_drop_chance(rank_tier):
 					_spawn_candy_pickup(target.global_position + Vector2(14, 14))
 			elif rng.randf() < get_candy_drop_chance(rank_tier):
