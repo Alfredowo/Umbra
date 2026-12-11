@@ -80,6 +80,7 @@ func take_damage(amount: int) -> bool:
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	delta = game.get_world_delta(delta)
 	animation_time += delta * 1000.0
 	emerging_timer = maxf(0.0, emerging_timer - delta)
 	if game.alerted:

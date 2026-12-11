@@ -38,6 +38,7 @@ var energy_regen_delay := 0.0
 var energy_spent_this_step := false
 var candies := 0
 var boost_timer := 0.0
+var focus_charge := 0.0
 var dash_timer := 0.0
 var dash_direction := Vector2.DOWN
 var health := MAX_HEALTH
@@ -278,7 +279,6 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
-	boost_timer = maxf(0.0, boost_timer - delta)
 	dash_timer = maxf(0.0, dash_timer - delta)
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)

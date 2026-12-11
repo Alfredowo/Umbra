@@ -28,6 +28,7 @@ func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1,
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	delta = game.get_world_delta(delta)
 	var step_distance := velocity.length() * delta
 	if max_range >= 0.0:
 		step_distance = minf(step_distance, max_range - distance_travelled)

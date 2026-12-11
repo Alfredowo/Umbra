@@ -30,6 +30,7 @@ func _process(delta: float) -> void:
 		return
 	if not game.started or game.paused or game.over:
 		return
+	delta = game.get_world_delta(delta)
 	var origin: Vector2 = source_actor.global_position
 	var target_direction: Vector2 = game.player.global_position - origin
 	angle = rotate_toward(angle, target_direction.angle(), TURN_RATE * delta)

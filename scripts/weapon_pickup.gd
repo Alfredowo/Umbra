@@ -14,6 +14,7 @@ var bob := 0.0
 var is_wave_charge := false
 var pickup_type := "weapon"
 var full_armor_feedback_sent := false
+var full_focus_feedback_sent := false
 
 func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_count := 0) -> void:
 	game = owner_game
@@ -25,6 +26,7 @@ func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_
 	is_wave_charge = false
 	pickup_type = "ammo" if ammo_only else "weapon"
 	full_armor_feedback_sent = false
+	full_focus_feedback_sent = false
 
 func configure_wave_charge(owner_game) -> void:
 	configure(owner_game)
@@ -43,9 +45,14 @@ func configure_candy(owner_game) -> void:
 	configure(owner_game)
 	pickup_type = "candy"
 
+func configure_focus_candy(owner_game) -> void:
+	configure(owner_game)
+	pickup_type = "focusCandy"
+
 func _process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	delta = game.get_world_delta(delta)
 	life -= delta
 	bob += delta * 3.0
 	if life <= 0.0:
@@ -54,6 +61,8 @@ func _process(delta: float) -> void:
 	var distance_to_player := global_position.distance_to(game.player.global_position)
 	if pickup_type == "vest" and distance_to_player >= PICKUP_RANGE:
 		full_armor_feedback_sent = false
+	if pickup_type == "focusCandy" and distance_to_player >= PICKUP_RANGE:
+		full_focus_feedback_sent = false
 	if distance_to_player < PICKUP_RANGE:
 		if pickup_type == "medkit":
 			game.collect_medkit(self)
@@ -62,6 +71,9 @@ func _process(delta: float) -> void:
 				return
 		elif pickup_type == "candy":
 			game.collect_candy(self)
+		elif pickup_type == "focusCandy":
+			if game.collect_focus_candy(self):
+				return
 		elif is_wave_charge:
 			game.collect_wave_charge(self)
 		else:
@@ -74,7 +86,7 @@ func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
 	var weapon_icons := {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10, 7: 12, 8: 11}
 	var ammo_icons := {3: 7, 4: 13, 5: 9, 6: 14}
-	var special_icons := {"candy": 0, "medkit": 2, "vest": 3}
+	var special_icons := {"candy": 0, "focusCandy": 1, "medkit": 2, "vest": 3}
 	var icon_index: int = special_icons[pickup_type] if special_icons.has(pickup_type) else (ammo_icons.get(weapon_index, 15) if is_ammo else weapon_icons.get(weapon_index, 5))
 	var icon_row := floori(float(icon_index) / 4.0)
 	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)
