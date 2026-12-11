@@ -20,6 +20,7 @@ func configure(owner_game, initial_direction: Vector2, projectile_speed := 243.0
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	delta = game.get_world_delta(delta)
 	remaining_time -= delta
 	if remaining_time <= 0.0:
 		game.remove_alien_bolt(self)

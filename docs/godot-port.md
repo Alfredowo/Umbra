@@ -141,9 +141,18 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Los drops conservan las reglas del prototipo: los niños tienen 80% de dejar dulce; las unidades a pie escalan de 12% a 65% según rango; los vehículos dejan uno y pueden dejar un segundo, con probabilidad de 10% a 40% desde Patrulla.
 - El HUD muestra el inventario de dulces y la duración del subidón.
 
+### Hito 23: carga y ralentización de Ultra Instinto
+
+- Los dulces especiales se cargan en el medidor hasta 100 puntos; cada uno añade hasta 45. Si el medidor está lleno, el objeto permanece en el suelo y el aviso se repite al volver a entrar en alcance.
+- Mantener Shift consume 8 puntos/s. La carga obtenida mientras no está activo exige soltar Shift antes de poder activarlo.
+- Con Ultra Instinto, enemigos, niños, proyectiles enemigos, llamas, rayos, ondas enemigas, pickups y temporizadores de progresión avanzan al 35%; el jugador conserva el control y su velocidad normal. La duración del subidón también usa tiempo de mundo.
+- Los drops especiales conservan las probabilidades del prototipo: 15% entre los dulces de niños; para vehículos, `min(30%, 15% + 2.5% × rango)`.
+- El HUD muestra la carga disponible. El resplandor, las siluetas, el destello de realidad y el tratamiento de pantalla quedan pendientes de la fase visual.
+
 ### Pendiente de portar
 
-- Dulces especiales, Ultra Instinto y sus efectos, drops restantes y progresión de desbloqueos.
+- Resplandor, siluetas, destello de realidad y autoapuntar.
+- Drops restantes y progresión completa de desbloqueos.
 - Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.

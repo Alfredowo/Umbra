@@ -29,6 +29,8 @@ func _process(delta: float) -> void:
 		return
 	if not game.started or game.paused or game.over:
 		return
+	if owner_type == "ufo":
+		delta = game.get_world_delta(delta)
 	if owner_type == "ufo" and is_instance_valid(source_actor):
 		global_position = source_actor.global_position
 		max_radius = _get_max_radius(global_position)

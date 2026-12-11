@@ -15,6 +15,10 @@ const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
 const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
 
 const INITIAL_CITY_PATROL_COUNT := 6
+const FOCUS_METER_MAX := 100.0
+const FOCUS_CANDY_CHARGE := 45.0
+const FOCUS_DRAIN_RATE := 8.0
+const FOCUS_TIME_SCALE := 0.35
 
 @onready var city = $City
 @onready var player = $Player
@@ -56,6 +60,9 @@ var armor_icons: Array[TextureRect] = []
 var heals_label: Label
 var candies_label: Label
 var boost_bar: ProgressBar
+var focus_bar: ProgressBar
+var focus_active := false
+var focus_requires_release := false
 var attack_held := false
 var laser_trigger_held := false
 var flame_trigger_held := false
@@ -110,7 +117,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if started and not paused:
-		_update_world_population(delta)
+		_update_focus(delta, Input.is_key_pressed(KEY_SHIFT))
+		var world_delta := get_world_delta(delta)
+		player.boost_timer = maxf(0.0, player.boost_timer - world_delta)
+		_update_world_population(world_delta)
 		player.aim_at(get_global_mouse_position())
 		if attack_held and player.attack_cooldown <= 0.0:
 			_attack_with_fists()
@@ -124,6 +134,8 @@ func _process(delta: float) -> void:
 		candies_label.text = "E × %d" % player.candies
 		boost_bar.value = player.boost_timer
 		boost_bar.visible = player.boost_timer > 0.0
+		focus_bar.value = player.focus_charge
+		focus_bar.visible = player.focus_charge > 0.0
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -201,7 +213,29 @@ func _create_interface() -> void:
 	boost_bar.show_percentage = false
 	boost_bar.visible = false
 	boost_bar.tooltip_text = "Duración del subidón"
+	_style_meter(boost_bar, Color("e9a95c"))
 	layer.add_child(boost_bar)
+	focus_bar = ProgressBar.new()
+	focus_bar.position = Vector2(22, 96)
+	focus_bar.custom_minimum_size = Vector2(180, 12)
+	focus_bar.max_value = 100.0
+	focus_bar.show_percentage = false
+	focus_bar.visible = false
+	focus_bar.tooltip_text = "Carga de Ultra Instinto"
+	_style_meter(focus_bar, Color("b994e8"))
+	layer.add_child(focus_bar)
+
+func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.08, 0.07, 0.11, 0.92)
+	background.border_color = Color(0.34, 0.29, 0.38, 0.95)
+	background.set_border_width_all(1)
+	background.set_corner_radius_all(3)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	fill.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", background)
+	bar.add_theme_stylebox_override("fill", fill)
 
 func _on_action_pressed() -> void:
 	if over:
@@ -251,6 +285,20 @@ static func get_candy_drop_chance(rank_tier: int) -> float:
 
 static func get_second_candy_drop_chance(rank_tier: int) -> float:
 	return 0.0 if rank_tier < 2 else minf(0.40, 0.10 + (rank_tier - 2) * 0.05)
+
+static func get_focus_candy_drop_chance(rank_tier: int) -> float:
+	return minf(0.30, 0.15 + maxi(0, rank_tier) * 0.025)
+
+func get_world_delta(real_delta: float) -> float:
+	return real_delta * FOCUS_TIME_SCALE if focus_active else real_delta
+
+func _update_focus(real_delta: float, focus_pressed: bool) -> void:
+	if focus_requires_release and not focus_pressed:
+		focus_requires_release = false
+	var can_activate: bool = focus_pressed and not focus_requires_release and player.focus_charge > 0.0
+	if can_activate:
+		player.focus_charge = maxf(0.0, player.focus_charge - real_delta * FOCUS_DRAIN_RATE)
+	focus_active = can_activate and player.focus_charge > 0.0
 
 static func choose_patrol_rank(current_score: int, roll: float) -> String:
 	var available := [{"id": "officer", "weight": 2.4}]
@@ -680,6 +728,13 @@ func _spawn_candy_pickup(at_position: Vector2) -> void:
 	add_child(pickup)
 	pickups.append(pickup)
 
+func _spawn_focus_candy_pickup(at_position: Vector2) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure_focus_candy(self)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
 func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
 	var pickup = WeaponPickupScript.new()
 	pickup.configure_wave_charge(self)
@@ -799,6 +854,24 @@ func collect_candy(pickup: Node2D) -> void:
 	pickup_toast_timer = 1.5
 	remove_pickup(pickup)
 
+func collect_focus_candy(pickup: Node2D) -> bool:
+	if not pickups.has(pickup):
+		return false
+	var charge_added := minf(FOCUS_CANDY_CHARGE, FOCUS_METER_MAX - player.focus_charge)
+	if charge_added <= 0.0:
+		if not pickup.full_focus_feedback_sent:
+			pickup.full_focus_feedback_sent = true
+			pickup_toast = "ULTRA INSTINTO AL MÁXIMO"
+			pickup_toast_timer = 1.2
+		return false
+	player.focus_charge += charge_added
+	if not focus_active:
+		focus_requires_release = true
+	pickup_toast = "DULCE ESPECIAL · ULTRA INSTINTO +%d" % roundi(charge_added)
+	pickup_toast_timer = 1.5
+	remove_pickup(pickup)
+	return true
+
 func remove_pickup(pickup: Node2D) -> void:
 	pickups.erase(pickup)
 	pickup.queue_free()
@@ -892,7 +965,10 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 			if KidScript.should_drop_knife(rng.randf()):
 				_spawn_weapon_pickup(1, target.global_position)
 			if rng.randf() < 0.8:
-				_spawn_candy_pickup(target.global_position)
+				if rng.randf() < 0.15:
+					_spawn_focus_candy_pickup(target.global_position)
+				else:
+					_spawn_candy_pickup(target.global_position)
 		else:
 			police.erase(target)
 			var rank_id: String = target.rank_id
@@ -927,7 +1003,10 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 			if rng.randf() < get_vest_drop_chance(rank_tier):
 				_spawn_vest_pickup(target.global_position + Vector2(-10, -12))
 			if target.vehicle_type != "":
-				_spawn_candy_pickup(target.global_position + Vector2(0, 14))
+				if rng.randf() < get_focus_candy_drop_chance(rank_tier):
+					_spawn_focus_candy_pickup(target.global_position + Vector2(0, 14))
+				else:
+					_spawn_candy_pickup(target.global_position + Vector2(0, 14))
 				if rng.randf() < get_second_candy_drop_chance(rank_tier):
 					_spawn_candy_pickup(target.global_position + Vector2(14, 14))
 			elif rng.randf() < get_candy_drop_chance(rank_tier):
@@ -1099,6 +1178,9 @@ func _reset_run() -> void:
 	player.heals = 0
 	player.candies = 0
 	player.boost_timer = 0.0
+	player.focus_charge = 0.0
+	focus_active = false
+	focus_requires_release = false
 	player.last_hit_absorbed = false
 	player.energy = 100.0
 	player.energy_regen_delay = 0.0

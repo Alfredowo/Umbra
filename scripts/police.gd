@@ -223,6 +223,7 @@ func take_damage(amount: int) -> bool:
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	delta = game.get_world_delta(delta)
 	animation_time += delta * 1000.0
 	contact_timer = maxf(0.0, contact_timer - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
