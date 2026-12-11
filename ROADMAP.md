@@ -6,6 +6,10 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 - **Sala de pruebas (implementada):** entorno separado de la partida normal para elegir enemigos y generarlos bajo demanda. Permite reiniciar la escena para revisar comportamientos, sprites, ataques y efectos sin desbloquearlos durante una partida. Es una herramienta de desarrollo, no contenido de la versión final.
 
+## Trabajo activo
+
+- **Cierre de la migración a Godot:** completar la auditoría de paridad visual, colisiones, pantalla completa, fondo exterior y HUD. La lista verificable está en [Pendientes de paridad visual](docs/godot-port.md#pendientes-de-paridad-visual); la migración no se considera cerrada hasta resolverla y volver a validar el juego.
+
 ## Orden sugerido
 
 1. **Récords:** conservar las mejores puntuaciones del jugador entre partidas.
