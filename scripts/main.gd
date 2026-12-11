@@ -52,6 +52,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_select_weapon(1)
 	elif started and not paused and event.keycode == KEY_3:
 		_select_weapon(2)
+	elif started and not paused and event.keycode == KEY_4:
+		_select_weapon(3)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and started and not paused:
@@ -73,7 +75,7 @@ func _process(delta: float) -> void:
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     %s [1–3 · RUEDA]     MOUSE APUNTAR/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.current_weapon_name(), toast]
+		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     %s [1–4 · RUEDA]     MOUSE APUNTAR/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.current_weapon_name(), toast]
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -96,7 +98,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–3 cambiar arma · ESPACIO dash · ESC pausa"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–4 cambiar arma · ESPACIO dash · ESC pausa"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -150,6 +152,11 @@ static func get_patrol_target(current_score: int) -> int:
 		return CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS * quota
 	return 24 if current_score >= 1500 else INITIAL_CITY_PATROL_COUNT
 
+static func choose_patrol_rank(current_score: int, roll: float) -> String:
+	if current_score < 1500 or roll < 2.4 / 4.1:
+		return "officer"
+	return "soldier"
+
 func _spawn_initial_police() -> void:
 	var sectors := range(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
 	sectors.shuffle()
@@ -168,6 +175,7 @@ func _spawn_initial_police() -> void:
 		officer.city_world = city
 		officer.player = player
 		officer.game = self
+		officer.configure_rank("officer")
 		officer.block_origin = block_origin
 		officer.fire_cooldown = rng.randf_range(0.0, 1.45)
 		officer.is_patrol = true
@@ -256,6 +264,7 @@ func _update_city_patrols(delta: float) -> void:
 		patrol_spawn_timer = 0.5
 
 func _spawn_city_patrol(column: int, row: int) -> bool:
+	var rank_id := choose_patrol_rank(score, rng.randf())
 	var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
 	var best_position := Vector2.ZERO
 	var best_clearance := -INF
@@ -278,6 +287,7 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 	officer.city_world = city
 	officer.player = player
 	officer.game = self
+	officer.configure_rank(rank_id)
 	officer.block_origin = block_origin
 	officer.fire_cooldown = rng.randf_range(0.0, 1.45)
 	officer.position = best_position
@@ -330,9 +340,9 @@ func _spawn_ammo_pickup(weapon_index: int, at_position: Vector2, ammo_amount: in
 	add_child(pickup)
 	pickups.append(pickup)
 
-func spawn_enemy_projectile(at_position: Vector2, direction: Vector2) -> void:
+func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false) -> void:
 	var projectile = EnemyProjectileScript.new()
-	projectile.configure(self, direction.normalized() * 255.0, 1)
+	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet)
 	projectile.position = at_position
 	add_child(projectile)
 	enemy_projectiles.append(projectile)
@@ -342,7 +352,8 @@ func collect_weapon(pickup: Node2D) -> void:
 		return
 	if not pickup.is_ammo:
 		player.owns_weapons[pickup.weapon_index] = true
-		pickup_toast = "%s RECOGIDA · PULSA %d" % [player.current_weapon_name().split(" · ")[0], pickup.weapon_index + 1]
+		var weapon_names := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA"]
+		pickup_toast = "%s RECOGIDA · PULSA %d" % [weapon_names[pickup.weapon_index], pickup.weapon_index + 1]
 	else:
 		pickup_toast = "MUNICIÓN +%d" % pickup.amount
 	player.ammo[pickup.weapon_index] += pickup.amount
@@ -354,16 +365,25 @@ func remove_pickup(pickup: Node2D) -> void:
 	pickup.queue_free()
 
 func _attack_with_fists() -> void:
-	if player.weapon_index == 2 and player.owns_weapons[2]:
+	if player.weapon_index in [2, 3] and player.owns_weapons[player.weapon_index]:
 		if player.attack_cooldown > 0.0:
 			return
-		if player.ammo[2] > 0:
-			if player.start_pistol_attack():
-				var projectile = ProjectileScript.new()
-				projectile.configure(self, player.aim_direction * 580.0, 2)
-				projectile.position = player.global_position + player.aim_direction * 22.0
-				add_child(projectile)
-				projectiles.append(projectile)
+		var selected_weapon: int = player.weapon_index
+		if player.ammo[selected_weapon] > 0:
+			var attack_started: bool = player.start_pistol_attack() if selected_weapon == 2 else player.start_shotgun_attack()
+			if attack_started:
+				var pellet_count := 5 if selected_weapon == 3 else 1
+				for pellet_index in pellet_count:
+					var spread_angle := (-0.28 + 0.14 * pellet_index) if selected_weapon == 3 else 0.0
+					var shot_direction: Vector2 = player.aim_direction.rotated(spread_angle)
+					var projectile = ProjectileScript.new()
+					var speed := 500.0 if selected_weapon == 3 else 580.0
+					var damage := 1 if selected_weapon == 3 else 2
+					var max_range := 195.0 if selected_weapon == 3 else -1.0
+					projectile.configure(self, shot_direction * speed, damage, max_range, selected_weapon == 3)
+					projectile.position = player.global_position + shot_direction * 22.0
+					add_child(projectile)
+					projectiles.append(projectile)
 				player.queue_redraw()
 			return
 		pickup_toast = "ENERGÍA INSUFICIENTE" if player.energy < 8.0 else "SIN MUNICIÓN · GOLPE"
@@ -390,14 +410,21 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 				_spawn_weapon_pickup(1, target.global_position)
 		else:
 			police.erase(target)
-			score += 250
-			if rng.randf() < 0.28:
-				_spawn_weapon_pickup(2, target.global_position, 8)
-		if target.get("kind") != "kid" and rng.randf() < 0.32:
-			if player.owns_weapons[2]:
-				_spawn_ammo_pickup(2, target.global_position + Vector2(-12, 8), 8)
-			else:
-				_spawn_weapon_pickup(2, target.global_position + Vector2(-12, 8), 8)
+			var rank_id: String = target.rank_id
+			var weapon_index: int = target.weapon_index
+			var ammo_amount := 5 if weapon_index == 3 else 8
+			var rank_tier := 1 if rank_id == "soldier" else 0
+			score += target.score_value
+			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
+				_spawn_weapon_pickup(weapon_index, target.global_position, ammo_amount)
+			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
+				var owned_ammo_weapons: Array[int] = []
+				for ammo_weapon in [2, 3]:
+					if player.owns_weapons[ammo_weapon]:
+						owned_ammo_weapons.append(ammo_weapon)
+				var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)] if not owned_ammo_weapons.is_empty() else weapon_index
+				var ammo_drop_amount := 5 if ammo_weapon_index == 3 else 8
+				_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amount)
 		target.queue_free()
 
 func remove_projectile(projectile: Node2D) -> void:
@@ -484,9 +511,11 @@ func _reset_run() -> void:
 	player.owns_weapons[0] = true
 	player.owns_weapons[1] = false
 	player.owns_weapons[2] = false
+	player.owns_weapons[3] = false
 	player.ammo[0] = 0
 	player.ammo[1] = 0
 	player.ammo[2] = 0
+	player.ammo[3] = 0
 	player.weapon_index = 0
 	player.attack_timer = 0.0
 	player.attack_animation_duration = 0.16

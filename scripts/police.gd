@@ -2,8 +2,8 @@ extends Node2D
 
 const ACTORS := preload("res://assets/sprites/npc-walk-atlas.webp")
 const UI := preload("res://assets/sprites/game-ui-atlas.webp")
+const SOLDIER := preload("res://assets/sprites/soldier-walk-sheet.webp")
 
-const PATROL_SPEED := 58.0
 const ACTOR_RADIUS := 15.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
 const MAP_EDGE_RADIUS := 15.0
@@ -22,12 +22,36 @@ var patrol_column := 0
 var patrol_row := 0
 var patrol_target := Vector2.ZERO
 var fire_cooldown := 0.0
+var rank_id := "officer"
+var rank_label := "Policía"
+var movement_speed := 58.0
+var max_health := 3
 var health := 3
+var score_value := 250
+var weapon_index := 2
+var fire_rate := 1.45
+var shot_speed := 255.0
+var shot_damage := 1
+var weapon_range := 340.0
 var alerted := false
 var pursuing := false
 var contact_timer := 0.0
 var animation_time := 0.0
 var moving := false
+
+func configure_rank(selected_rank: String) -> void:
+	rank_id = selected_rank
+	if rank_id == "soldier":
+		rank_label = "Soldado"
+		movement_speed = 74.0
+		max_health = 6
+		health = max_health
+		score_value = 600
+		weapon_index = 3
+		fire_rate = 1.05
+		shot_speed = 300.0
+		shot_damage = 1
+		weapon_range = 195.0
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -50,20 +74,26 @@ func _physics_process(delta: float) -> void:
 		var direction := to_player.normalized()
 		moving = distance_to_player > CONTACT_DISTANCE
 		if moving:
-			_move_actor(direction * PATROL_SPEED * delta)
+			_move_actor(direction * movement_speed * delta)
 	else:
 		moving = patrol_target.distance_to(global_position) > 18.0
 		if moving:
-			_move_actor(global_position.direction_to(patrol_target) * PATROL_SPEED * delta)
+			_move_actor(global_position.direction_to(patrol_target) * movement_speed * delta)
 		else:
 			_choose_patrol_target()
 	if distance_to_player < CONTACT_DISTANCE and contact_timer <= 0.0:
 		if player.take_hit(1):
 			game.on_player_hit()
 		contact_timer = CONTACT_COOLDOWN
-	if distance_to_player >= CONTACT_DISTANCE and distance_to_player < 340.0 and fire_cooldown <= 0.0:
-		game.spawn_enemy_projectile(global_position, to_player.normalized())
-		fire_cooldown = 1.45 + game.rng.randf_range(0.0, 0.25)
+	if distance_to_player >= CONTACT_DISTANCE and distance_to_player < weapon_range and fire_cooldown <= 0.0:
+		var direction := to_player.normalized()
+		if weapon_index == 3:
+			for pellet_index in 5:
+				var spread_angle := -0.14 + 0.07 * pellet_index
+				game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true)
+		else:
+			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
+		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25)
 	queue_redraw()
 
 func _move_actor(step: Vector2) -> void:
@@ -86,12 +116,16 @@ func _choose_patrol_target() -> void:
 
 func _draw() -> void:
 	var frame := int(animation_time / 125.0) % 4 if moving else 0
-	var actor_cell := ACTORS.get_size() / 4
-	var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
 	var shadow_cell := UI.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	draw_texture_rect_region(UI, Rect2(-16, 1, 32, 16), shadow_source)
-	draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
-	if health < 3:
+	if rank_id == "soldier":
+		var soldier_cell := SOLDIER.get_size() / 4
+		draw_texture_rect_region(SOLDIER, Rect2(-13, -18, 26, 32), Rect2(Vector2(frame, 0) * soldier_cell, soldier_cell))
+	else:
+		var actor_cell := ACTORS.get_size() / 4
+		var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
+		draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
+	if health < max_health:
 		draw_rect(Rect2(-13, -24, 26, 3), Color("382d35"))
-		draw_rect(Rect2(-13, -24, 26.0 * health / 3.0, 3), Color("d87968"))
+		draw_rect(Rect2(-13, -24, 26.0 * health / max_health, 3), Color("d87968"))

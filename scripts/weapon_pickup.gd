@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
-	var icon_index := 15 if is_ammo else (4 if weapon_index == 1 else 5)
+	var icon_index := 7 if is_ammo and weapon_index == 3 else (15 if is_ammo else (4 if weapon_index == 1 else (6 if weapon_index == 3 else 5)))
 	var icon_row := floori(float(icon_index) / 4.0)
 	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)
 	var shadow_cell := UI_ATLAS.get_size() / 4
