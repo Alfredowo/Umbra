@@ -5,6 +5,8 @@ const KidScript := preload("res://scripts/trick_or_treater.gd")
 const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
 
+const INITIAL_CITY_PATROL_COUNT := 6
+
 @onready var city = $City
 @onready var player = $Player
 
@@ -13,6 +15,8 @@ var paused := false
 var over := false
 var alerted := false
 var score := 0
+var kill_count := 0
+var patrol_spawn_timer := 0.0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
@@ -62,6 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if started and not paused:
+		_update_world_population(delta)
 		player.aim_at(get_global_mouse_position())
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
@@ -125,10 +130,28 @@ func _start_game() -> void:
 	_spawn_initial_police()
 	hud_label.text = "♥♥♥♥♥     ENERGÍA 100/100     0 PUNTOS"
 
+static func get_kid_target(kills: int) -> int:
+	return maxi(2, 7 - floori(float(kills) / 3.0))
+
+static func get_patrol_quota(current_score: int) -> int:
+	if current_score >= 20000:
+		return 3
+	if current_score >= 5000:
+		return 2
+	if current_score >= 2500:
+		return 1
+	return 0
+
+static func get_patrol_target(current_score: int) -> int:
+	var quota := get_patrol_quota(current_score)
+	if quota > 0:
+		return CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS * quota
+	return 24 if current_score >= 1500 else INITIAL_CITY_PATROL_COUNT
+
 func _spawn_initial_police() -> void:
 	var sectors := range(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
 	sectors.shuffle()
-	for sector in sectors.slice(0, 6):
+	for sector in sectors.slice(0, INITIAL_CITY_PATROL_COUNT):
 		var sector_index: int = int(sector)
 		var column: int = sector_index % CityWorld.CITY_COLUMNS
 		var row: int = int(sector_index / CityWorld.CITY_COLUMNS)
@@ -144,6 +167,9 @@ func _spawn_initial_police() -> void:
 		officer.player = player
 		officer.game = self
 		officer.block_origin = block_origin
+		officer.is_patrol = true
+		officer.patrol_column = column
+		officer.patrol_row = row
 		officer.position = spawn
 		add_child(officer)
 		police.append(officer)
@@ -165,6 +191,99 @@ func _spawn_initial_kids() -> void:
 		kid.configure(city, self, visit_building, home_building, Vector2.ZERO, rng.randi_range(0, 3), rng)
 		add_child(kid)
 		kids.append(kid)
+
+func _spawn_kid() -> void:
+	var candidates: Array[Dictionary] = []
+	for building in city.buildings:
+		var exit_position: Vector2 = KidScript.building_exit(building)
+		var distance := exit_position.distance_to(player.position)
+		if distance >= 150.0 and distance <= 720.0 and not city.is_position_blocked(exit_position, 10.0, 0.0):
+			candidates.append(building)
+	if candidates.is_empty():
+		candidates = city.buildings.duplicate()
+	if candidates.is_empty():
+		return
+	var visit: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var home := KidScript.choose_home_building(city.buildings, visit, rng)
+	var kid = KidScript.new()
+	kid.configure(city, self, visit, home, Vector2.ZERO, rng.randi_range(0, 3), rng)
+	add_child(kid)
+	kids.append(kid)
+
+func _update_world_population(delta: float) -> void:
+	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
+		_spawn_kid()
+	_update_city_patrols(delta)
+
+func _update_city_patrols(delta: float) -> void:
+	var current_score: int = score
+	var quota := get_patrol_quota(current_score)
+	var patrols: Array[Node2D] = police.filter(func(officer: Node2D) -> bool: return is_instance_valid(officer) and officer.is_patrol)
+	var target := get_patrol_target(current_score)
+	if quota == 0 and patrols.size() >= target:
+		patrol_spawn_timer = 0.0
+		return
+	var occupancy := PackedInt32Array()
+	occupancy.resize(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
+	for officer in patrols:
+		var column: int = clampi(officer.patrol_column, 0, CityWorld.CITY_COLUMNS - 1)
+		var row: int = clampi(officer.patrol_row, 0, CityWorld.CITY_ROWS - 1)
+		occupancy[row * CityWorld.CITY_COLUMNS + column] += 1
+	var minimum := 2147483647
+	for count in occupancy:
+		if quota == 0 or count < quota:
+			minimum = mini(minimum, count)
+	if minimum == 2147483647:
+		patrol_spawn_timer = 0.0
+		return
+	var sectors: Array[int] = []
+	for index in occupancy.size():
+		if occupancy[index] == minimum and (quota == 0 or occupancy[index] < quota):
+			sectors.append(index)
+	if sectors.is_empty():
+		patrol_spawn_timer = 0.0
+		return
+	patrol_spawn_timer = maxf(0.0, patrol_spawn_timer - delta)
+	if patrol_spawn_timer > 0.0:
+		return
+	var sector := sectors[rng.randi_range(0, sectors.size() - 1)]
+	if _spawn_city_patrol(sector % CityWorld.CITY_COLUMNS, int(sector / CityWorld.CITY_COLUMNS)):
+		patrol_spawn_timer = maxf(0.45, 1.5 / (1.0 + float(current_score) / 15000.0))
+	else:
+		patrol_spawn_timer = 0.5
+
+func _spawn_city_patrol(column: int, row: int) -> bool:
+	var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
+	var best_position := Vector2.ZERO
+	var best_clearance := -INF
+	for attempt in 80:
+		var candidate := block_origin + Vector2(rng.randf_range(40.0, 600.0), rng.randf_range(40.0, 600.0))
+		if city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0):
+			continue
+		var clearance := candidate.distance_to(player.position) - 520.0
+		for other in police:
+			if is_instance_valid(other) and other.is_patrol:
+				clearance = minf(clearance, candidate.distance_to(other.position) - 289.0)
+		if clearance > best_clearance:
+			best_position = candidate
+			best_clearance = clearance
+		if clearance >= 0.0:
+			break
+	if best_clearance == -INF:
+		return false
+	var officer = PoliceScript.new()
+	officer.city_world = city
+	officer.player = player
+	officer.game = self
+	officer.block_origin = block_origin
+	officer.position = best_position
+	officer.is_patrol = true
+	officer.patrol_column = column
+	officer.patrol_row = row
+	add_child(officer)
+	police.append(officer)
+	officer._choose_patrol_target()
+	return true
 
 func remove_kid(kid: Node2D) -> void:
 	kids.erase(kid)
@@ -252,6 +371,7 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 	for officer in police:
 		officer.alerted = true
 	if target.take_damage(damage):
+		kill_count += 1
 		if target.get("kind") == "kid":
 			kids.erase(target)
 			score += 50
@@ -342,6 +462,8 @@ func _reset_run() -> void:
 	pickup_toast = ""
 	pickup_toast_timer = 0.0
 	score = 0
+	kill_count = 0
+	patrol_spawn_timer = 0.0
 	alerted = false
 	over = false
 
