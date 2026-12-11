@@ -3,6 +3,7 @@ extends Node2D
 const ACTORS := preload("res://assets/sprites/npc-walk-atlas.webp")
 const UI := preload("res://assets/sprites/game-ui-atlas.webp")
 const SOLDIER := preload("res://assets/sprites/soldier-walk-sheet.webp")
+const VEHICLES := preload("res://assets/sprites/vehicles-atlas.webp")
 
 const ACTOR_RADIUS := 15.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
@@ -33,6 +34,10 @@ var fire_rate := 1.45
 var shot_speed := 255.0
 var shot_damage := 1
 var weapon_range := 340.0
+var vehicle_type := ""
+var actor_radius := 15.0
+var collision_radius := COLLISION_RADIUS
+var vehicle_angle := PI / 2.0
 var alerted := false
 var pursuing := false
 var contact_timer := 0.0
@@ -52,6 +57,20 @@ func configure_rank(selected_rank: String) -> void:
 		shot_speed = 300.0
 		shot_damage = 1
 		weapon_range = 195.0
+	elif rank_id == "patrol":
+		rank_label = "Patrulla"
+		movement_speed = 92.0
+		max_health = 8
+		health = max_health
+		score_value = 1300
+		weapon_index = 2
+		fire_rate = 1.2
+		shot_speed = 300.0
+		shot_damage = 1
+		weapon_range = 340.0
+		vehicle_type = "patrol"
+		actor_radius = 28.0
+		collision_radius = 21.0
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -97,19 +116,29 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _move_actor(step: Vector2) -> void:
+	if vehicle_type != "":
+		var angle_delta := wrapf(step.angle() - vehicle_angle, -PI, PI)
+		var max_turn := 5.2 * step.length() / movement_speed
+		vehicle_angle += clampf(angle_delta, -max_turn, max_turn)
 	var next_x := global_position + Vector2(step.x, 0)
-	if not city_world.is_actor_position_blocked(next_x, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0):
+	if not _is_position_blocked(next_x):
 		global_position = next_x
 	var next_y := global_position + Vector2(0, step.y)
-	if not city_world.is_actor_position_blocked(next_y, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0):
+	if not _is_position_blocked(next_y):
 		global_position = next_y
+
+func _is_position_blocked(candidate: Vector2) -> bool:
+	if vehicle_type != "":
+		return city_world.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0)
+	return city_world.is_actor_position_blocked(candidate, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0)
 
 func _choose_patrol_target() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	for attempt in 32:
-		var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
-		if not city_world.is_actor_position_blocked(candidate, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0):
+		var margin := maxf(40.0, actor_radius)
+		var candidate := block_origin + Vector2(rng.randf_range(margin, CityWorld.BLOCK_SIZE - margin), rng.randf_range(margin, CityWorld.BLOCK_SIZE - margin))
+		if not _is_position_blocked(candidate):
 			patrol_target = candidate
 			return
 	patrol_target = block_origin + Vector2(66, 66)
@@ -118,14 +147,21 @@ func _draw() -> void:
 	var frame := int(animation_time / 125.0) % 4 if moving else 0
 	var shadow_cell := UI.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
-	draw_texture_rect_region(UI, Rect2(-16, 1, 32, 16), shadow_source)
-	if rank_id == "soldier":
-		var soldier_cell := SOLDIER.get_size() / 4
-		draw_texture_rect_region(SOLDIER, Rect2(-13, -18, 26, 32), Rect2(Vector2(frame, 0) * soldier_cell, soldier_cell))
+	if vehicle_type != "":
+		draw_texture_rect_region(UI, Rect2(-44, 5, 88, 24), shadow_source)
+		var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
+		draw_set_transform(Vector2.ZERO, vehicle_angle + PI / 2.0, Vector2.ONE)
+		draw_texture_rect_region(VEHICLES, Rect2(-42.5, -29.0, 85.0, 58.0), Rect2(Vector2.ZERO, vehicle_cell))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		var actor_cell := ACTORS.get_size() / 4
-		var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
-		draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
+		draw_texture_rect_region(UI, Rect2(-16, 1, 32, 16), shadow_source)
+		if rank_id == "soldier":
+			var soldier_cell := SOLDIER.get_size() / 4
+			draw_texture_rect_region(SOLDIER, Rect2(-13, -18, 26, 32), Rect2(Vector2(frame, 0) * soldier_cell, soldier_cell))
+		else:
+			var actor_cell := ACTORS.get_size() / 4
+			var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
+			draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
 	if health < max_health:
 		draw_rect(Rect2(-13, -24, 26, 3), Color("382d35"))
 		draw_rect(Rect2(-13, -24, 26.0 * health / max_health, 3), Color("d87968"))
