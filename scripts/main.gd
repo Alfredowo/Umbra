@@ -38,9 +38,9 @@ const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
 const LEFT_HUD_TOP := 20.0
-const LEFT_HUD_ENERGY_TOP := 62.0
-const LEFT_HUD_RESOURCES_TOP := 80.0
-const LEFT_HUD_WEAPONS_TOP := 122.0
+const LEFT_HUD_ENERGY_TOP := 72.0
+const LEFT_HUD_RESOURCES_TOP := 90.0
+const LEFT_HUD_WEAPONS_TOP := 132.0
 
 @onready var city = $City
 @onready var player = $Player
@@ -271,7 +271,7 @@ func _process(delta: float) -> void:
 		_update_world_population(world_delta)
 		player.aim_at(get_global_mouse_position())
 		_update_auto_aim()
-		if attack_held and player.attack_cooldown <= 0.0:
+		if attack_held and player.attack_cooldown <= 0.0 and not _selected_attack_is_melee():
 			_attack_with_fists()
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		_update_full_resource_feedback(delta)
@@ -1865,6 +1865,12 @@ func remove_pickup(pickup: Node2D) -> void:
 	pickups.erase(pickup)
 	pickup.queue_free()
 
+func _selected_attack_is_melee() -> bool:
+	var weapon: int = player.weapon_index
+	if weapon in [0, 1] or not player.owns_weapons[weapon]:
+		return true
+	return player.ammo[weapon] <= 0
+
 func _attack_with_fists() -> void:
 	if player.weapon_index in [7, 8] and player.owns_weapons[player.weapon_index]:
 		var is_laser: bool = player.weapon_index == 7
@@ -2264,6 +2270,7 @@ func _set_paused(value: bool) -> void:
 	test_panel.visible = test_mode and started and not value and not over
 	settings_button.visible = value
 	pause_restart_button.visible = value and started and not over
+	menu_button.visible = value and started and not over
 	auto_aim_active = false
 	auto_aim_target = null
 	player.auto_aim_active = false

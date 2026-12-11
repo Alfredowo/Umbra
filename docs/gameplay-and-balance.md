@@ -20,7 +20,7 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 
 Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques al terminar cada enfriamiento.
 
-En Godot de escritorio, el menú de pausa permite reiniciar la partida y conserva el modo actual: supervivencia o sala de pruebas.
+En Godot de escritorio, el menú de pausa permite reiniciar la partida, que conserva el modo actual (supervivencia o sala de pruebas), o salir al menú principal, que descarta la partida en curso.
 
 ## Mapa y cámara
 
@@ -67,7 +67,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
 - El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
 - Los contadores de dulces, ondas OVNI y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
-- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento.
+- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento. En Godot de escritorio, puños y navaja (también el golpe de respaldo de un arma sin munición) dan un golpe por clic: mantener el botón no los repite, a diferencia de la versión web; las armas de disparo sí siguen repitiendo.
 
 ### Ultra Instinto
 
@@ -84,7 +84,7 @@ El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro de
 
 `rate` es el tiempo entre ataques, en segundos. Se mantiene igual durante el subidón.
 
-El giro visual de la navaja recorre solo **0.44 rad** durante su animación para mantener el tajo cerca de la dirección apuntada.
+El giro visual de la navaja recorre solo **0.44 rad** durante su animación para mantener el tajo cerca de la dirección apuntada. En Godot el tajo se dibuja 1.8 veces más grande que en la web y 26 unidades por delante del jugador para que se lea con claridad.
 
 | Arma | Tipo | Daño | Alcance | Enfriamiento | Energía |
 | --- | --- | ---: | ---: | ---: | ---: |

@@ -14,11 +14,15 @@ const LAMP_POST_SIZE := Vector2(40, 52)
 const SIDEWALK_CORNER_SIZE := 32
 const EXTERIOR_MARGIN := 640.0
 const EXTERIOR_COLOR := Color("151622")
+const STREET_OVERLAY_COLOR := Color("1b1a2c82")
+const EXTERIOR_STREET_COLOR := STREET_OVERLAY_COLOR
 const ROOF_OCCLUSION_HEIGHT := 40.0
+const ACTOR_SPRITE_BELOW_FOOT := 10.0
 const ROOF_OCCLUSION_Z := 4000
 const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
 const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
 
+const EXTERIOR_FLOOR := preload("res://assets/sprites/night-paving-tile.webp")
 const ASPHALT := preload("res://assets/sprites/autumn-asphalt-tile.webp")
 const SIDEWALK := preload("res://assets/sprites/autumn-sidewalk-tile.webp")
 const SIDEWALK_CORNERS := preload("res://assets/sprites/autumn-sidewalk-corner-atlas.webp")
@@ -67,6 +71,9 @@ static func building_collision_rect(building: Rect2) -> Rect2:
 static func exterior_ground_rect() -> Rect2:
 	return Rect2(Vector2(-EXTERIOR_MARGIN, -EXTERIOR_MARGIN), MAP_SIZE + Vector2(EXTERIOR_MARGIN, EXTERIOR_MARGIN) * 2.0)
 
+static func asphalt_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, MAP_SIZE + Vector2(STREET_WIDTH, STREET_WIDTH))
+
 static func exterior_street_rects() -> Array[Rect2]:
 	return [
 		Rect2(0, MAP_SIZE.y, MAP_SIZE.x + STREET_WIDTH, STREET_WIDTH),
@@ -81,7 +88,7 @@ static func roof_occlusion_rect(building: Rect2) -> Rect2:
 
 static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2) -> bool:
 	var collision := building_collision_rect(building)
-	return foot_y >= building.position.y + 10.0 and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
+	return foot_y >= building.position.y - ACTOR_SPRITE_BELOW_FOOT and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
 
 static func sidewalk_band_rect(road_index: int, block_index: int, horizontal: bool, side: int) -> Rect2:
 	var road_start := float(road_index) * BLOCK_SIZE
@@ -276,14 +283,13 @@ static func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect
 func _draw() -> void:
 	var ground := exterior_ground_rect()
 	draw_rect(ground, EXTERIOR_COLOR)
+	_draw_repeating_tile(EXTERIOR_FLOOR, ground, Vector2(256, 256))
 	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("191827"))
-	for x in range(floori(ground.position.x / 256.0) * 256, ceili(ground.end.x), 256):
-		for y in range(floori(ground.position.y / 256.0) * 256, ceili(ground.end.y), 256):
-			draw_texture_rect(ASPHALT, Rect2(x, y, 256, 256), false)
+	_draw_repeating_tile(ASPHALT, asphalt_rect(), Vector2(256, 256))
 	for x in range(0, int(MAP_SIZE.x), int(BLOCK_SIZE)):
-		draw_rect(Rect2(x, 0, STREET_WIDTH, MAP_SIZE.y), Color("1b1a2c82"))
+		draw_rect(Rect2(x, 0, STREET_WIDTH, MAP_SIZE.y), STREET_OVERLAY_COLOR)
 	for y in range(0, int(MAP_SIZE.y), int(BLOCK_SIZE)):
-		draw_rect(Rect2(0, y, MAP_SIZE.x, STREET_WIDTH), Color("1b1a2c82"))
+		draw_rect(Rect2(0, y, MAP_SIZE.x, STREET_WIDTH), STREET_OVERLAY_COLOR)
 	_draw_sidewalks()
 	_draw_gardens()
 	_draw_block_tint()
@@ -300,13 +306,12 @@ func _draw_block_tint() -> void:
 			draw_rect(Rect2(origin + inset, Vector2.ONE * (BLOCK_SIZE - STREET_WIDTH - 20.0)), Color("62604a20"))
 
 func _draw_exterior_street() -> void:
-	var asphalt := Color("171d2bce")
 	var edge := Color("8b74645c")
 	var shadow := Color("1117229c")
 	var width := MAP_SIZE.x
 	var height := MAP_SIZE.y
 	for rect in exterior_street_rects():
-		draw_rect(rect, asphalt)
+		draw_rect(rect, EXTERIOR_STREET_COLOR)
 	draw_rect(Rect2(0, height + STREET_WIDTH - 3, width + STREET_WIDTH, 3), edge)
 	draw_rect(Rect2(0, height + STREET_WIDTH - 8, width + STREET_WIDTH, 2), shadow)
 	draw_rect(Rect2(width + STREET_WIDTH - 3, 0, 3, height + STREET_WIDTH), edge)
