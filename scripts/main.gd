@@ -61,6 +61,7 @@ var heals_label: Label
 var candies_label: Label
 var boost_bar: ProgressBar
 var focus_bar: ProgressBar
+var focus_glow: ColorRect
 var focus_active := false
 var focus_requires_release := false
 var attack_held := false
@@ -118,6 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if started and not paused:
 		_update_focus(delta, Input.is_key_pressed(KEY_SHIFT))
+		_sync_focus_visuals()
 		var world_delta := get_world_delta(delta)
 		player.boost_timer = maxf(0.0, player.boost_timer - world_delta)
 		_update_world_population(world_delta)
@@ -144,6 +146,14 @@ func _create_interface() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.color = Color(0.035, 0.04, 0.075, 0.9)
 	layer.add_child(overlay)
+	focus_glow = ColorRect.new()
+	focus_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	focus_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_glow.visible = false
+	var glow_material := ShaderMaterial.new()
+	glow_material.shader = preload("res://shaders/ultra_glow.gdshader")
+	focus_glow.material = glow_material
+	layer.add_child(focus_glow)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
@@ -236,6 +246,10 @@ func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 	fill.set_corner_radius_all(3)
 	bar.add_theme_stylebox_override("background", background)
 	bar.add_theme_stylebox_override("fill", fill)
+
+func _sync_focus_visuals() -> void:
+	player.focus_active = started and not paused and not over and focus_active and player.focus_charge > 0.0
+	focus_glow.visible = player.focus_active
 
 func _on_action_pressed() -> void:
 	if over:
@@ -1123,6 +1137,7 @@ func on_player_hit() -> void:
 		started = false
 		paused = false
 		player.active = false
+		_sync_focus_visuals()
 		title_label.text = "FIN DE LA PARTIDA"
 		help_label.text = "La policía te alcanzó. Puntaje: %d" % score
 		action_button.text = "REINTENTAR"
@@ -1179,6 +1194,10 @@ func _reset_run() -> void:
 	player.candies = 0
 	player.boost_timer = 0.0
 	player.focus_charge = 0.0
+	player.focus_active = false
+	player.afterimages.clear()
+	player.afterimage_capture_timer = 0.0
+	player.afterimage_next_color = 0
 	focus_active = false
 	focus_requires_release = false
 	player.last_hit_absorbed = false
@@ -1222,6 +1241,7 @@ func _reset_run() -> void:
 func _set_paused(value: bool) -> void:
 	paused = value
 	player.active = not value
+	_sync_focus_visuals()
 	if value:
 		attack_held = false
 		laser_trigger_held = false
