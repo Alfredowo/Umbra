@@ -18,6 +18,8 @@ const KNIFE_DAMAGE := 2
 const KNIFE_COOLDOWN := 0.38
 const KNIFE_ANIMATION_DURATION := 0.28
 const HIT_INVULNERABILITY := 1.1
+const MAX_HEALTH := 5
+const VEST_DURABILITY := 3
 const FOOT_OFFSET := 12.0
 const COLLISION_RADIUS := 5.0
 const FRAME_DURATION := 0.11
@@ -33,7 +35,10 @@ var energy_regen_delay := 0.0
 var energy_spent_this_step := false
 var dash_timer := 0.0
 var dash_direction := Vector2.DOWN
-var health := 5
+var health := MAX_HEALTH
+var armor := 0
+var heals := 0
+var last_hit_absorbed := false
 var invulnerability_timer := 0.0
 var attack_cooldown := 0.0
 var attack_timer := 0.0
@@ -206,11 +211,25 @@ func start_melee_attack(targets: Array) -> Node2D:
 	return target
 
 func take_hit(damage: int) -> bool:
+	last_hit_absorbed = false
 	if damage <= 0 or invulnerability_timer > 0.0 or dash_timer > 0.0 or health <= 0:
 		return false
-	health = maxi(0, health - damage)
 	invulnerability_timer = HIT_INVULNERABILITY
+	if armor > 0:
+		armor -= 1
+		last_hit_absorbed = true
+		return true
+	health = maxi(0, health - damage)
+	if health <= 0:
+		armor = 0
 	return true
+
+func heal(amount: int) -> int:
+	if amount <= 0 or health <= 0:
+		return 0
+	var restored := mini(amount, MAX_HEALTH - health)
+	health += restored
+	return restored
 
 func try_start_dash() -> bool:
 	if energy <= 0.0 or dash_timer > 0.0:

@@ -127,9 +127,16 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Tiene 1 punto de vida, se mueve a 34 unidades/s, persigue hasta acercarse a 24 unidades y causa 1 punto de daño por contacto cada 1.1 s.
 - Es inmune a armas normales; la onda del jugador lo elimina. Conserva el sprite espectral y el efecto de aparición del prototipo.
 
+### Hito 21: botiquines y chalecos
+
+- Los botiquines se guardan y se usan con Q; restauran hasta 2 corazones y no se consumen si la vida ya está completa. Su drop escala de 18% a un máximo de 48% según el rango derrotado.
+- El chaleco protege de 3 impactos completos, incluso si el ataque causa más de 1 punto de daño, y conserva la invulnerabilidad de 1.1 s. Al morir se pierden las cargas restantes.
+- Si ya tiene las 3 cargas, el jugador deja el chaleco en el suelo; el pickup informa una vez al acercarse y vuelve a informar después de salir de su alcance. Su drop escala de 10% hasta un máximo de 30%.
+- El HUD muestra las cargas del chaleco con sus sprites y las curaciones disponibles junto a la tecla Q.
+
 ### Pendiente de portar
 
-- Curación, consumibles, drops y la progresión de desbloqueos.
+- Dulces, Ultra Instinto y sus efectos, drops restantes y progresión de desbloqueos.
 - Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
