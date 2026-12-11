@@ -97,6 +97,12 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Conserva el fuselaje y rotor animado originales; dispara dos trazadoras de ametralladora y, cada tercer ciclo, fija la posición durante 1.2 s antes de lanzar un cohete explosivo.
 - Las trazadoras viajan a 410 unidades/s y los cohetes a 330, con daño 2 y radio de explosión 58. El helicóptero puede dejar ametralladora y munición.
 
+### Hito 16: soldado exotraje
+
+- Aparece al alcanzar 24,000 puntos; conserva sus 22 puntos de vida, velocidad de 74, sprite animado y daño de contacto 2.
+- Dispara una nube de llama cada 1.25–1.35 s. La llama crece durante 0.15 s hasta 130 unidades, gira hacia el jugador a un máximo de 1.6 rad/s, inflige 1 punto de daño una vez y dura 0.78 s.
+- Al derrotarlo siempre deja el lanzallamas con 50 unidades de combustible; conserva además sus drops de rango.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
@@ -119,9 +125,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Láser y lanzallamas sostenidos | `scripts/player_laser.gd`, `scripts/player_flame.gd`, `scripts/main.gd` |
 | Tanque y cohetes policiales | `scripts/police.gd`, `scripts/enemy_projectile.gd`, `scripts/main.gd` |
 | Llegada y vuelo del helicóptero | `scripts/police.gd`, `scripts/main.gd`, `assets/sprites/helicopter-body-sheet.webp` |
+| Soldado exotraje y nube de llama | `scripts/police.gd`, `scripts/enemy_flame.gd`, `scripts/main.gd`, `assets/sprites/exosuit-walk-sheet.webp` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd`, `godot --headless --path . --script res://tests/godot_explosives_test.gd`, `godot --headless --path . --script res://tests/godot_sustained_weapons_test.gd`, `godot --headless --path . --script res://tests/godot_tank_test.gd` y `godot --headless --path . --script res://tests/godot_helicopter_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr cada prueba con `godot --headless --path . --script res://tests/<nombre>.gd` para todos los archivos `tests/godot_*_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
