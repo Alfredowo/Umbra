@@ -193,7 +193,7 @@ func start_melee_attack(targets: Array) -> Node2D:
 	var target: Node2D
 	var best_distance := range
 	for candidate in targets:
-		if not is_instance_valid(candidate) or candidate.get("health") == null or candidate.health <= 0:
+		if not is_instance_valid(candidate) or candidate.get("health") == null or candidate.health <= 0 or candidate.get("intangible") == true:
 			continue
 		var offset: Vector2 = candidate.global_position - global_position
 		var distance := offset.length()

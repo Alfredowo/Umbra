@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 			hit_player = true
 			if game.player.dash_timer <= 0.0 and game.player.take_hit(damage):
 				game.on_player_hit()
-	else:
+	if owner_type == "player":
 		for target in game.police + game.kids:
 			if not is_instance_valid(target) or target.health <= 0:
 				continue
@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 			if target_distance + target_radius < previous_radius or target_distance - target_radius > radius:
 				continue
 			hit_targets[target_id] = true
-			game._apply_attack_damage(target, damage)
+			game._apply_attack_damage(target, damage, true)
 	if radius >= max_radius:
 		game.remove_enemy_wave(self)
 		return
