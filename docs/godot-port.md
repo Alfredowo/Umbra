@@ -245,6 +245,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - [ ] **Pantalla completa:** eliminar las franjas negras laterales sin deformar la imagen; conservar una escala y encuadre adecuados en distintas proporciones de pantalla.
 - [ ] **Sprite del soldado:** incorporar y mostrar el sprite correcto del soldado en juego, HUD de armas si aplica y sala de pruebas.
+- [ ] **Densidad inicial de NPCs:** comparar al iniciar la partida normal cuántos NPCs quedan visibles, cómo se reparten y qué tipos aparecen en pantalla frente a la versión web; ajustar la escena inicial hasta que deje de sentirse vacía. El conteo total de NPCs en toda la ciudad no basta para cerrar este punto.
 - [ ] **Auditoría exhaustiva de sprites:** revisar todos los personajes, animaciones, armas, proyectiles, pickups, vehículos, OVNI y efectos contra la versión web, con la misma resolución y encuadre. Corregir proporción, tamaño en pantalla, recorte, orientación y filtrado. Los proyectiles y balas casi invisibles, el tanque alargado y los vehículos y OVNI deformes son ejemplos; revisar también las demás familias sin esperar nuevos reportes.
 - [ ] **Colisiones:** contrastar las áreas de colisión y daño con la silueta, ancla y escala visual de cada personaje, vehículo, proyectil y pickup; corregir las discrepancias en todas las familias.
 - [ ] **Profundidad de casas:** ordenar el dibujo por posición vertical para que el jugador quede detrás de las casas cuando está al norte y delante cuando pasa al sur.
