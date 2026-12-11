@@ -180,10 +180,17 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Una selección aleatoria revela entre la mitad y todos menos uno de los niños visibles como sus sprites originales; el filtro de pantalla aplica separación de color, desplazamiento de líneas, doble exposición y pulso de exposición.
 - El efecto es visual, se pausa junto con la partida y no cambia colisiones, daño ni movimiento.
 
+### Hito 29: sala de pruebas
+
+- En compilaciones de depuración, el menú abre una sala sin enemigos automáticos ni progresión.
+- El jugador comienza con todas las armas, 99 unidades de munición, 3 cargas de chaleco, 99 consumibles y Ultra Instinto cargado.
+- Se pueden generar de 1 a 8 niños o enemigos de cualquier rango cerca del jugador, reiniciar la sala y volver al menú.
+- Los enemigos conservan su comportamiento y pueden derrotar al jugador; la pantalla de fin permite reintentar la sala.
+
 ### Pendiente de portar
 
-- HUD completo, efectos de realidad, música y efectos de sonido.
-- Sala de pruebas, pantallas de victoria/derrota y configuración.
+- HUD completo, música y efectos de sonido.
+- Pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
 
 ## Equivalencias de la implementación

@@ -20,3 +20,7 @@ WASD, mouse, espacio y las demás acciones funcionan igual que en la partida nor
 - Los enemigos terrestres aparecen en espacios transitables cerca del jugador; los aéreos pueden aparecer sobre edificios.
 - El jugador conserva su vida normal y puede perder la prueba. Si ocurre, se puede reiniciar desde la pantalla de fin.
 - La sala usa el mismo mapa y renderer que la partida normal. No altera las reglas del modo de supervivencia.
+
+## Godot de escritorio
+
+En una compilación de depuración, el menú muestra **Sala de pruebas**. La sala ofrece los mismos enemigos y personajes, cantidades de 1 a 8, reinicio y regreso al menú. Comienza con todas las armas, munición, consumibles, chaleco completo y Ultra Instinto al 100%; no genera enemigos ni progresión automáticamente.
