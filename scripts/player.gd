@@ -41,24 +41,49 @@ var attack_animation_duration := FIST_ANIMATION_DURATION
 var attack_weapon := 0
 var last_attack_damage := 1
 var last_attack_started := false
-var owns_knife := false
 var weapon_index := 0
+var owns_weapons: Array[bool] = [true, false, false]
+var ammo: Array[int] = [0, 0, 0]
+var aim_direction := Vector2.DOWN
+
+func aim_at(world_position: Vector2) -> void:
+	var direction := world_position - global_position
+	if direction.length_squared() <= 0.0001:
+		return
+	aim_direction = direction.normalized()
+	facing = aim_direction
 
 func select_weapon(index: int) -> bool:
-	if index == 0:
-		weapon_index = 0
-		return true
-	if index == 1 and owns_knife:
-		weapon_index = 1
+	if index >= 0 and index < owns_weapons.size() and owns_weapons[index]:
+		weapon_index = index
 		return true
 	return false
 
 func current_weapon_name() -> String:
-	return "NAVAJA" if weapon_index == 1 and owns_knife else "PUÑOS"
+	match weapon_index:
+		1:
+			if owns_weapons[1]:
+				return "NAVAJA"
+		2:
+			if owns_weapons[2]:
+				return "PISTOLA · %d" % ammo[2]
+	return "PUÑOS"
+
+func start_pistol_attack() -> bool:
+	if not owns_weapons[2] or ammo[2] <= 0 or attack_cooldown > 0.0:
+		return false
+	ammo[2] -= 1
+	attack_cooldown = 0.52
+	attack_timer = FIST_ANIMATION_DURATION
+	attack_animation_duration = FIST_ANIMATION_DURATION
+	attack_weapon = 2
+	last_attack_damage = 2
+	last_attack_started = true
+	return true
 
 func start_melee_attack(targets: Array) -> Node2D:
 	last_attack_started = false
-	var use_knife := weapon_index == 1 and owns_knife
+	var use_knife := weapon_index == 1 and owns_weapons[1]
 	var range := KNIFE_RANGE if use_knife else FIST_RANGE
 	var cooldown := KNIFE_COOLDOWN if use_knife else FIST_COOLDOWN
 	var damage := KNIFE_DAMAGE if use_knife else 1
@@ -83,7 +108,7 @@ func start_melee_attack(targets: Array) -> Node2D:
 		var distance := offset.length()
 		if distance >= best_distance or distance <= 0.0:
 			continue
-		if offset.normalized().dot(facing.normalized()) <= -0.05:
+		if offset.normalized().dot(aim_direction) <= -0.05:
 			continue
 		target = candidate
 		best_distance = distance
@@ -134,7 +159,6 @@ func _physics_process(delta: float) -> void:
 	moving = has_input or dash_timer > 0.0
 	if has_input:
 		last_move = direction
-		facing = dash_direction if dash_timer > 0.0 else direction
 		animation_time += delta
 	if moving:
 		var step := (dash_direction * DASH_SPEED if dash_timer > 0.0 else direction * WALK_SPEED) * delta
@@ -171,7 +195,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2(cos(blade_angle), sin(blade_angle)) * 8.0, blade_angle, Vector2.ONE)
 			draw_texture_rect_region(COMBAT_EFFECTS, Rect2(-37.0 / 1.7, -44.0 / 1.7, 74.0 / 1.7, 88.0 / 1.7), knife_source, Color(1, 1, 1, sin(PI * progress) * 0.9))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
+		elif attack_weapon == 0:
 			var alpha := sin(progress * PI) * 0.85
 			var center := facing * 8.0
 			draw_arc(center, 28.0, facing.angle() - 0.62 + progress * 0.18, facing.angle() + 0.62 + progress * 0.18, 18, Color(1.0, 0.78, 0.48, alpha), 3.0, true)

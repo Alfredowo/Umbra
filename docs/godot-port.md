@@ -38,9 +38,15 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - La navaja conserva 2 de daño, 65 de alcance, 0.38 s de enfriamiento, costo de 8 de energía y su animación de corte.
 - Se selecciona con `2` o la rueda del mouse; `1` vuelve a los puños. El HUD muestra el arma activa y el reinicio limpia el inventario.
 
+### Hito 6: apuntado, pistola y proyectiles
+
+- El jugador apunta con el mouse; la pistola consume una munición por disparo, causa 2 de daño y dispara a 580 unidades/s con 0.52 s de enfriamiento.
+- La bala se detiene contra edificios, enemigos o los bordes del mapa. Las colisiones de edificios usan una consulta por cuadras y detectan impactos entre cuadros.
+- Los policías tienen las probabilidades originales de soltar una pistola (28%) y munición (32%); se selecciona con `3` y el inventario muestra las balas restantes.
+
 ### Pendiente de portar
 
-- Pistola, escopeta, bazuca, granadas, ametralladora, rayo láser y lanzallamas con sus proyectiles.
+- Escopeta, bazuca, granadas, ametralladora, rayo láser y lanzallamas con sus proyectiles.
 - Curación, consumibles, drops y la progresión de desbloqueos.
 - Reposición dinámica de niños, variantes de policía, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
@@ -56,10 +62,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Dash y energía de `js/game.js` | `scripts/player.gd`, `scripts/main.gd` |
 | Primer combate y policía de `js/game.js` | `scripts/player.gd`, `scripts/police.gd`, `scripts/main.gd` |
 | Niños y rutina de casas de `js/game.js` | `scripts/trick_or_treater.gd`, `scripts/main.gd` |
-| Navaja y pickup de `js/game.js` | `scripts/player.gd`, `scripts/knife_pickup.gd`, `scripts/main.gd` |
+| Navaja, pistola y pickups de `js/game.js` | `scripts/player.gd`, `scripts/weapon_pickup.gd`, `scripts/player_projectile.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd` y `godot --headless --path . --script res://tests/godot_weapon_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd` y `godot --headless --path . --script res://tests/godot_projectile_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.

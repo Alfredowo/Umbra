@@ -2,7 +2,7 @@ extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
-const PickupScript := preload("res://scripts/knife_pickup.gd")
+const PickupScript := preload("res://scripts/weapon_pickup.gd")
 
 func _initialize() -> void:
 	assert(KidScript.should_drop_knife(0.0))
@@ -13,7 +13,7 @@ func _initialize() -> void:
 	await process_frame
 	scene._start_game()
 	assert(scene.player.weapon_index == 0)
-	assert(not scene.player.owns_knife)
+	assert(not scene.player.owns_weapons[1])
 	assert(not scene.player.select_weapon(1))
 	var drop_seed := -1
 	for seed in 1000:
@@ -36,7 +36,7 @@ func _initialize() -> void:
 	assert(pickup is PickupScript)
 	pickup.position = scene.player.position
 	pickup._process(0.01)
-	assert(scene.player.owns_knife)
+	assert(scene.player.owns_weapons[1])
 	assert(scene.pickups.is_empty())
 	var select_key := InputEventKey.new()
 	select_key.pressed = true
@@ -71,7 +71,7 @@ func _initialize() -> void:
 	pickup._process(0.02)
 	assert(scene.pickups.is_empty())
 	scene._reset_run()
-	assert(not scene.player.owns_knife)
+	assert(not scene.player.owns_weapons[1])
 	assert(scene.player.weapon_index == 0)
 	scene.free()
 	print("Godot weapon tests passed")

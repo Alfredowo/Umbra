@@ -21,8 +21,19 @@ func _initialize() -> void:
 		assert(city.is_position_blocked(point) == _reference_blocked(city, point), "Collision differs at %s" % point)
 		assert(city.is_actor_position_blocked(point, 14.0, 26.0, 12.0, 14.0, 35.0) == _reference_actor_blocked(city, point, 14.0, 26.0, 12.0, 14.0, 35.0), "Pedestrian collision differs at %s" % point)
 		assert(city.is_actor_position_blocked(point, 14.0, 29.0, 15.0, 14.0, 35.0) == _reference_actor_blocked(city, point, 14.0, 29.0, 15.0, 14.0, 35.0), "Police collision differs at %s" % point)
+	var segments := [
+		[Vector2(0, 0), Vector2(5120, 3840)],
+		[Vector2(0, 0), Vector2(200, 100)],
+		[Vector2(2560, 1920), Vector2(2880, 1920)],
+		[Vector2(200, 300), Vector2(500, 300)],
+		[Vector2(500, 300), Vector2(200, 300)]
+	]
+	for _index in 250:
+		segments.append([Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850)), Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850))])
+	for segment in segments:
+		assert(city.segment_intersects_building(segment[0], segment[1], 2.0) == _reference_segment_blocked(city, segment[0], segment[1], 2.0), "Segment collision differs from %s to %s" % [segment[0], segment[1]])
 	city.free()
-	print("Godot city collision tests passed (%d samples)" % samples.size())
+	print("Godot city collision tests passed (%d points, %d segments)" % [samples.size(), segments.size()])
 	quit()
 
 func _reference_blocked(city, position: Vector2) -> bool:
@@ -53,3 +64,30 @@ func _reference_actor_blocked(city, position: Vector2, foot_offset: float, colli
 		if absf(foot.x - center.x) < 11 + lamp_padding_x and absf(foot.y - center.y) < 11 + lamp_padding_y:
 			return true
 	return false
+
+func _reference_segment_blocked(city, start: Vector2, finish: Vector2, radius: float) -> bool:
+	for entry in city.buildings:
+		var bounds: Rect2 = CityScript.building_collision_rect(entry["rect"]).grow(radius)
+		if _segment_intersects_rect(start, finish, bounds):
+			return true
+	return false
+
+func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect2) -> bool:
+	var delta := finish - start
+	var p := [-delta.x, delta.x, -delta.y, delta.y]
+	var q := [start.x - rect.position.x, rect.end.x - start.x, start.y - rect.position.y, rect.end.y - start.y]
+	var first := 0.0
+	var last := 1.0
+	for index in 4:
+		if absf(p[index]) < 0.000000001:
+			if q[index] < 0.0:
+				return false
+			continue
+		var ratio: float = q[index] / p[index]
+		if p[index] < 0.0:
+			first = maxf(first, ratio)
+		else:
+			last = minf(last, ratio)
+		if first > last:
+			return false
+	return true

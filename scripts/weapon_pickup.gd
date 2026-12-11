@@ -6,11 +6,18 @@ const PICKUP_RANGE := 27.0
 const LIFETIME := 30.0
 
 var game
+var weapon_index := 1
+var is_ammo := false
+var amount := 0
 var life := LIFETIME
 var bob := 0.0
 
-func configure(owner_game) -> void:
+func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_count := 0) -> void:
 	game = owner_game
+	weapon_index = selected_weapon_index
+	is_ammo = ammo_only
+	amount = ammo_count
+	life = LIFETIME
 	bob = 0.0
 
 func _process(delta: float) -> void:
@@ -22,13 +29,15 @@ func _process(delta: float) -> void:
 		game.remove_pickup(self)
 		return
 	if global_position.distance_to(game.player.global_position) < PICKUP_RANGE:
-		game.collect_knife(self)
+		game.collect_weapon(self)
 		return
 	queue_redraw()
 
 func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
-	var source := Rect2(Vector2(0, 1) * cell, cell)
+	var icon_index := 15 if is_ammo else (4 if weapon_index == 1 else 5)
+	var icon_row := floori(float(icon_index) / 4.0)
+	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)
 	var shadow_cell := UI_ATLAS.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	var alpha := 1.0

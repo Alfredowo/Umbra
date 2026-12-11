@@ -2,7 +2,8 @@ extends Node2D
 
 const PoliceScript := preload("res://scripts/police.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
-const KnifePickupScript := preload("res://scripts/knife_pickup.gd")
+const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
+const ProjectileScript := preload("res://scripts/player_projectile.gd")
 
 @onready var city = $City
 @onready var player = $Player
@@ -15,6 +16,7 @@ var score := 0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
+var projectiles: Array[Node2D] = []
 var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
@@ -42,10 +44,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_select_weapon(0)
 	elif started and not paused and event.keycode == KEY_2:
 		_select_weapon(1)
+	elif started and not paused and event.keycode == KEY_3:
+		_select_weapon(2)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and started and not paused:
+		player.aim_at(get_global_mouse_position())
+		return
 	if event is InputEventMouseButton and event.pressed and started and not paused:
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			player.aim_at(get_global_mouse_position())
 			_attack_with_fists()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_cycle_weapon(-1)
@@ -54,10 +62,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if started and not paused:
+		player.aim_at(get_global_mouse_position())
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     %s [1/2 · RUEDA]     CLIC ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.current_weapon_name(), toast]
+		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     %s [1–3 · RUEDA]     MOUSE APUNTAR/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.current_weapon_name(), toast]
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -80,7 +89,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · CLIC IZQUIERDO golpear · ESPACIO esquivar · ESC pausar"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–3 cambiar arma · ESPACIO dash · ESC pausa"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -167,25 +176,46 @@ func _select_weapon(index: int) -> void:
 		pickup_toast_timer = 1.2
 
 func _cycle_weapon(direction: int) -> void:
-	if not player.owns_knife or direction == 0:
+	if direction == 0:
 		return
-	var next_weapon := 1 if direction > 0 else 0
-	if next_weapon == player.weapon_index:
-		next_weapon = 0 if player.weapon_index == 1 else 1
-	_select_weapon(next_weapon)
+	var owned_indices: Array[int] = []
+	for index in player.owns_weapons.size():
+		if player.owns_weapons[index]:
+			owned_indices.append(index)
+	var current_index := owned_indices.find(player.weapon_index)
+	if current_index < 0 or owned_indices.size() < 2:
+		return
+	var step := 1 if direction > 0 else -1
+	var next_index := current_index + step
+	if next_index < 0:
+		next_index = owned_indices.size() - 1
+	elif next_index >= owned_indices.size():
+		next_index = 0
+	_select_weapon(owned_indices[next_index])
 
-func _spawn_knife_pickup(at_position: Vector2) -> void:
-	var pickup = KnifePickupScript.new()
-	pickup.configure(self)
+func _spawn_weapon_pickup(weapon_index: int, at_position: Vector2, ammo_amount := 0) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure(self, weapon_index, false, ammo_amount)
 	pickup.position = at_position
 	add_child(pickup)
 	pickups.append(pickup)
 
-func collect_knife(pickup: Node2D) -> void:
+func _spawn_ammo_pickup(weapon_index: int, at_position: Vector2, ammo_amount: int) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure(self, weapon_index, true, ammo_amount)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
+func collect_weapon(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
-	player.owns_knife = true
-	pickup_toast = "NAVAJA RECOGIDA · PULSA 2"
+	if not pickup.is_ammo:
+		player.owns_weapons[pickup.weapon_index] = true
+		pickup_toast = "%s RECOGIDA · PULSA %d" % [player.current_weapon_name().split(" · ")[0], pickup.weapon_index + 1]
+	else:
+		pickup_toast = "MUNICIÓN +%d" % pickup.amount
+	player.ammo[pickup.weapon_index] += pickup.amount
 	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
 
@@ -194,26 +224,72 @@ func remove_pickup(pickup: Node2D) -> void:
 	pickup.queue_free()
 
 func _attack_with_fists() -> void:
+	if player.weapon_index == 2 and player.owns_weapons[2]:
+		if player.attack_cooldown > 0.0:
+			return
+		if player.ammo[2] > 0:
+			if player.start_pistol_attack():
+				var projectile = ProjectileScript.new()
+				projectile.configure(self, player.aim_direction * 580.0, 2)
+				projectile.position = player.global_position + player.aim_direction * 22.0
+				add_child(projectile)
+				projectiles.append(projectile)
+				player.queue_redraw()
+			return
+		pickup_toast = "ENERGÍA INSUFICIENTE" if player.energy < 8.0 else "SIN MUNICIÓN · GOLPE"
+		pickup_toast_timer = 1.2
 	var targets: Array = []
 	targets.append_array(police)
 	targets.append_array(kids)
 	var target: Node2D = player.start_melee_attack(targets)
 	if not player.last_attack_started or target == null:
 		return
+	_apply_attack_damage(target, player.last_attack_damage)
+	player.queue_redraw()
+
+func _apply_attack_damage(target: Node2D, damage: int) -> void:
 	alerted = true
 	for officer in police:
 		officer.alerted = true
-	if target.take_damage(player.last_attack_damage):
+	if target.take_damage(damage):
 		if target.get("kind") == "kid":
 			kids.erase(target)
 			score += 50
 			if KidScript.should_drop_knife(rng.randf()):
-				_spawn_knife_pickup(target.global_position)
+				_spawn_weapon_pickup(1, target.global_position)
 		else:
 			police.erase(target)
 			score += 250
+			if rng.randf() < 0.28:
+				_spawn_weapon_pickup(2, target.global_position, 8)
+		if target.get("kind") != "kid" and rng.randf() < 0.32:
+			if player.owns_weapons[2]:
+				_spawn_ammo_pickup(2, target.global_position + Vector2(-12, 8), 8)
+			else:
+				_spawn_weapon_pickup(2, target.global_position + Vector2(-12, 8), 8)
 		target.queue_free()
-	player.queue_redraw()
+
+func remove_projectile(projectile: Node2D) -> void:
+	projectiles.erase(projectile)
+	projectile.queue_free()
+
+func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
+	if city.segment_intersects_building(start, finish, 2.0):
+		remove_projectile(projectile)
+		return
+	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
+		remove_projectile(projectile)
+		return
+	for target in police + kids:
+		if not is_instance_valid(target) or target.health <= 0:
+			continue
+		var closest_point := Geometry2D.get_closest_point_to_segment(target.global_position, start, finish)
+		if target.global_position.distance_to(closest_point) < 20.0:
+			_apply_attack_damage(target, projectile.damage)
+			remove_projectile(projectile)
+			return
+	projectile.global_position = finish
+	projectile.queue_redraw()
 
 func on_player_hit() -> void:
 	if player.health <= 0:
@@ -236,17 +312,33 @@ func _reset_run() -> void:
 	for pickup in pickups:
 		pickup.queue_free()
 	pickups.clear()
+	for projectile in projectiles:
+		projectile.queue_free()
+	projectiles.clear()
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
 	player.energy = 100.0
 	player.energy_regen_delay = 0.0
 	player.attack_cooldown = 0.0
 	player.invulnerability_timer = 0.0
-	player.owns_knife = false
+	player.energy_spent_this_step = false
+	player.dash_timer = 0.0
+	player.dash_direction = Vector2.DOWN
+	player.last_move = Vector2.DOWN
+	player.facing = Vector2.DOWN
+	player.aim_direction = Vector2.DOWN
+	player.owns_weapons[0] = true
+	player.owns_weapons[1] = false
+	player.owns_weapons[2] = false
+	player.ammo[0] = 0
+	player.ammo[1] = 0
+	player.ammo[2] = 0
 	player.weapon_index = 0
 	player.attack_timer = 0.0
+	player.attack_animation_duration = 0.16
 	player.attack_weapon = 0
 	player.last_attack_damage = 1
+	player.last_attack_started = false
 	pickup_toast = ""
 	pickup_toast_timer = 0.0
 	score = 0
