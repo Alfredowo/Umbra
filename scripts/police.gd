@@ -7,6 +7,7 @@ const VEHICLES := preload("res://assets/sprites/vehicles-atlas.webp")
 const HELICOPTER_BODY := preload("res://assets/sprites/helicopter-body-sheet.webp")
 const EXOSUIT := preload("res://assets/sprites/exosuit-walk-sheet.webp")
 const ROBOT := preload("res://assets/sprites/robot-walk-sheet.webp")
+const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp")
 
 const ACTOR_RADIUS := 15.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
@@ -52,6 +53,7 @@ var dashing := false
 var dash_timer := 0.0
 var dash_target_position := Vector2.ZERO
 var spawn_protection := 0.0
+var emerging := 0.0
 var actor_radius := 15.0
 var collision_radius := COLLISION_RADIUS
 var vehicle_angle := PI / 2.0
@@ -119,6 +121,21 @@ func configure_rank(selected_rank: String) -> void:
 		airborne = true
 		actor_radius = 30.0
 		collision_radius = 0.0
+	elif rank_id == "specter":
+		kind = "specter"
+		rank_label = "Espectro"
+		movement_speed = 34.0
+		max_health = 1
+		health = max_health
+		score_value = 0
+		weapon_index = -1
+		contact_damage = 1
+		vehicle_type = ""
+		intangible = true
+		actor_radius = 15.0
+		collision_radius = COLLISION_RADIUS
+		emerging = 0.9
+		fire_cooldown = 0.0
 	elif rank_id == "alienTroop":
 		kind = "alien"
 		rank_label = "Tropa alienígena"
@@ -212,6 +229,17 @@ func _physics_process(delta: float) -> void:
 	spawn_protection = maxf(0.0, spawn_protection - delta)
 	var to_player: Vector2 = player.global_position - global_position
 	var distance_to_player := to_player.length()
+	if rank_id == "specter":
+		emerging = maxf(0.0, emerging - delta)
+		moving = emerging <= 0.0 and distance_to_player > 24.0
+		if moving:
+			global_position += to_player.normalized() * movement_speed * delta
+		if emerging <= 0.0 and distance_to_player < 35.0 and contact_timer <= 0.0:
+			if player.take_hit(contact_damage):
+				game.on_player_hit()
+			contact_timer = 1.1
+		queue_redraw()
+		return
 	if alerted:
 		if pursuing and distance_to_player > RETURN_DISTANCE:
 			pursuing = false
@@ -364,7 +392,7 @@ func _move_actor(step: Vector2) -> void:
 		global_position = next_y
 
 func _is_position_blocked(candidate: Vector2) -> bool:
-	if airborne:
+	if airborne or intangible:
 		return false
 	if vehicle_type != "":
 		return city_world.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0)
@@ -385,6 +413,20 @@ func _draw() -> void:
 	var frame := int(animation_time / 125.0) % 4 if moving else 0
 	var shadow_cell := UI.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
+	if rank_id == "specter":
+		var emergence_progress := 1.0 - emerging / 0.9
+		var ghost_alpha := 0.12 + 0.48 * emergence_progress
+		draw_texture_rect_region(UI, Rect2(-15, 4, 30, 13), shadow_source, Color(1, 1, 1, ghost_alpha))
+		if emerging > 0.0:
+			var effect_cell := COMBAT_EFFECTS.get_size() / 4
+			var effect_scale := effect_cell / 320.0
+			var effect_source := Rect2(Vector2(3, 2) * effect_cell + Vector2(42, 40) * effect_scale, Vector2(215, 213) * effect_scale)
+			var effect_size := Vector2(28.0 + emergence_progress * 40.0, 17.0 + emergence_progress * 11.0)
+			draw_texture_rect_region(COMBAT_EFFECTS, Rect2(-effect_size.x / 2.0, 8.0 - effect_size.y / 2.0, effect_size.x, effect_size.y), effect_source, Color(1, 1, 1, 0.45 * (1.0 - emergence_progress)))
+		var actor_cell := ACTORS.get_size() / 4
+		var actor_source := Rect2(Vector2(frame, 3) * actor_cell, actor_cell)
+		draw_texture_rect_region(ACTORS, Rect2(-21, -24, 42, 48), actor_source, Color(1, 1, 1, ghost_alpha))
+		return
 	if vehicle_type != "":
 		var shadow_width := 121.0 if vehicle_type == "helicopter" else (94.0 if vehicle_type == "ufo" else (109.0 if vehicle_type == "mech" else (73.0 if vehicle_type == "exosuit" else 88.0)))
 		var shadow_height := 33.0 if vehicle_type == "helicopter" else (22.0 if vehicle_type == "ufo" else (29.0 if vehicle_type == "mech" else (21.0 if vehicle_type == "exosuit" else 24.0)))

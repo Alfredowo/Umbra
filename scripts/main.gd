@@ -28,6 +28,8 @@ var patrol_spawn_timer := 0.0
 var helicopter_spawned := false
 var exosuit_spawned := false
 var mech_spawned := false
+var ufo_spawned := false
+var specter_spawned := false
 var ufo_respawn_timer := 0.0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
@@ -277,6 +279,8 @@ func _update_world_population(delta: float) -> void:
 		_spawn_mech()
 	if score >= 50000 and mech_spawned and ufo_respawn_timer <= 0.0 and not _has_active_ufo():
 		_spawn_ufo()
+	if score >= 70000 and ufo_spawned and not specter_spawned:
+		_spawn_specter()
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
@@ -379,6 +383,41 @@ func _spawn_ufo() -> void:
 	ufo.fire_cooldown = rng.randf_range(0.4, 1.4)
 	add_child(ufo)
 	police.append(ufo)
+	ufo_spawned = true
+
+func _spawn_specter() -> void:
+	var camera: Camera2D = player.get_node("Camera2D")
+	var view_size: Vector2 = get_viewport_rect().size / camera.zoom
+	var view_center: Vector2 = player.global_position
+	var margin_x := minf(48.0, view_size.x * 0.2)
+	var margin_y := minf(48.0, view_size.y * 0.2)
+	var min_x := maxf(0.0, view_center.x - view_size.x / 2.0 + margin_x)
+	var max_x := minf(CityWorld.MAP_SIZE.x, view_center.x + view_size.x / 2.0 - margin_x)
+	var min_y := maxf(0.0, view_center.y - view_size.y / 2.0 + margin_y)
+	var max_y := minf(CityWorld.MAP_SIZE.y, view_center.y + view_size.y / 2.0 - margin_y)
+	var minimum_distance := minf(220.0, minf(view_size.x, view_size.y) * 0.3)
+	var spawn_position := view_center
+	var best_distance := -1.0
+	for attempt in 48:
+		var candidate := Vector2(rng.randf_range(min_x, max_x), rng.randf_range(min_y, max_y))
+		var distance_to_player: float = candidate.distance_to(player.global_position)
+		if distance_to_player > best_distance:
+			spawn_position = candidate
+			best_distance = distance_to_player
+		if distance_to_player >= minimum_distance:
+			break
+	var specter = PoliceScript.new()
+	specter.city_world = city
+	specter.player = player
+	specter.game = self
+	specter.configure_rank("specter")
+	specter.position = spawn_position
+	specter.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+	specter.alerted = true
+	specter.pursuing = true
+	add_child(specter)
+	police.append(specter)
+	specter_spawned = true
 
 func _has_active_ufo() -> bool:
 	for actor in police:
@@ -691,7 +730,9 @@ func _attack_with_fists() -> void:
 	_apply_attack_damage(target, player.last_attack_damage)
 	player.queue_redraw()
 
-func _apply_attack_damage(target: Node2D, damage: int) -> void:
+func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := false) -> void:
+	if target.get("intangible") == true and not can_hit_intangible:
+		return
 	alerted = true
 	for officer in police:
 		officer.alerted = true
@@ -706,7 +747,7 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var rank_tier := 8 if rank_id == "ufo" else (7 if rank_id == "mech" else (6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)))))))
+			var rank_tier := 9 if rank_id == "specter" else (8 if rank_id == "ufo" else (7 if rank_id == "mech" else (6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))))))))
 			score += target.score_value
 			if rank_id == "ufo":
 				ufo_respawn_timer = 25.0
@@ -776,6 +817,8 @@ func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> 
 		return
 	for target in police + kids:
 		if not is_instance_valid(target) or target.health <= 0:
+			continue
+		if target.get("intangible") == true:
 			continue
 		var closest_point := Geometry2D.get_closest_point_to_segment(target.global_position, start, finish)
 		if target.global_position.distance_to(closest_point) < 20.0:
@@ -916,6 +959,8 @@ func _reset_run() -> void:
 	helicopter_spawned = false
 	exosuit_spawned = false
 	mech_spawned = false
+	ufo_spawned = false
+	specter_spawned = false
 	ufo_respawn_timer = 0.0
 	alerted = false
 	over = false

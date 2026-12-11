@@ -53,6 +53,7 @@ func _initialize() -> void:
 	enemy_wave._process(0.25)
 	assert(scene.player.health == 3)
 	assert(enemy_wave.hit_player)
+	assert(ufo.health == 30)
 	scene.remove_enemy_wave(enemy_wave)
 	var dodged_wave = WaveScript.new()
 	dodged_wave.configure(scene, "ufo", scene.player.position - Vector2.RIGHT * 100.0, ufo, 2, 430.0)

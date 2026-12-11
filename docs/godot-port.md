@@ -121,10 +121,16 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Cada tropa tiene 6 puntos de vida, no causa daño por contacto y persigue al jugador hasta acercarse a 145 unidades. Dispara dentro de 480 unidades cada 1.1 s.
 - Sus proyectiles luminosos giran hacia el jugador hasta 2.4 rad/s, avanzan a 243 unidades/s, infligen 1 punto de daño y duran 3 s. Cada baja otorga 500 puntos.
 
+### Hito 20: espectro intangible
+
+- Se garantiza su primera aparición al alcanzar 70,000 puntos después de que haya aparecido un OVNI. Entra dentro de la vista del jugador, mantiene al menos 0.9 s de emergencia y atraviesa edificios.
+- Tiene 1 punto de vida, se mueve a 34 unidades/s, persigue hasta acercarse a 24 unidades y causa 1 punto de daño por contacto cada 1.1 s.
+- Es inmune a armas normales; la onda del jugador lo elimina. Conserva el sprite espectral y el efecto de aparición del prototipo.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
-- Otros vehículos, rangos policiales posteriores, enemigos especiales, refuerzos y progresión.
+- Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
@@ -147,6 +153,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Robot y rayo enemigo | `scripts/police.gd`, `scripts/enemy_laser.gd`, `scripts/main.gd`, `assets/sprites/robot-walk-sheet.webp` |
 | OVNI, ondas y carga activable | `scripts/police.gd`, `scripts/ufo_wave.gd`, `scripts/weapon_pickup.gd`, `scripts/main.gd` |
 | Tropas alienígenas y proyectiles guiados | `scripts/police.gd`, `scripts/alien_bolt.gd`, `scripts/main.gd` |
+| Espectro y onda que lo elimina | `scripts/police.gd`, `scripts/ufo_wave.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
