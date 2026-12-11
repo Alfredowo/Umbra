@@ -8,6 +8,7 @@ const EnemyProjectileScript := preload("res://scripts/enemy_projectile.gd")
 const ExplosionEffectScript := preload("res://scripts/explosion_effect.gd")
 const PlayerLaserScript := preload("res://scripts/player_laser.gd")
 const PlayerFlameScript := preload("res://scripts/player_flame.gd")
+const EnemyFlameScript := preload("res://scripts/enemy_flame.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -22,11 +23,13 @@ var score := 0
 var kill_count := 0
 var patrol_spawn_timer := 0.0
 var helicopter_spawned := false
+var exosuit_spawned := false
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
 var projectiles: Array[Node2D] = []
 var enemy_projectiles: Array[Node2D] = []
+var enemy_flames: Array[Node2D] = []
 var explosions: Array[Node2D] = []
 var player_laser: Node2D
 var player_flame: Node2D
@@ -257,6 +260,8 @@ func _spawn_kid() -> void:
 func _update_world_population(delta: float) -> void:
 	if score >= 16000 and not helicopter_spawned:
 		_spawn_helicopter()
+	if score >= 24000 and not exosuit_spawned:
+		_spawn_exosuit()
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
@@ -281,6 +286,35 @@ func _spawn_helicopter() -> void:
 	add_child(helicopter)
 	police.append(helicopter)
 	helicopter_spawned = true
+
+func _spawn_exosuit() -> void:
+	var spawn_position := Vector2.ZERO
+	var found_position := false
+	for attempt in 48:
+		var direction := Vector2.from_angle(rng.randf_range(0.0, TAU))
+		var candidate: Vector2 = player.global_position + direction * rng.randf_range(220.0, 320.0)
+		candidate.x = clampf(candidate.x, 40.0, CityWorld.MAP_SIZE.x - 40.0)
+		candidate.y = clampf(candidate.y, 40.0, CityWorld.MAP_SIZE.y - 40.0)
+		if not city.is_actor_position_blocked(candidate, 0.0, 21.0, 21.0, 0.0, 0.0):
+			spawn_position = candidate
+			found_position = true
+			break
+	if not found_position:
+		return
+	var exosuit = PoliceScript.new()
+	exosuit.city_world = city
+	exosuit.player = player
+	exosuit.game = self
+	exosuit.configure_rank("exosuit")
+	exosuit.position = spawn_position
+	exosuit.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+	exosuit.vehicle_angle = spawn_position.direction_to(player.global_position).angle()
+	exosuit.alerted = true
+	exosuit.pursuing = true
+	exosuit.fire_cooldown = rng.randf_range(0.4, 1.4)
+	add_child(exosuit)
+	police.append(exosuit)
+	exosuit_spawned = true
 
 func _update_city_patrols(delta: float) -> void:
 	var current_score: int = score
@@ -409,6 +443,16 @@ func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 2
 	add_child(projectile)
 	enemy_projectiles.append(projectile)
 
+func spawn_enemy_flame(source_actor: Node2D, initial_angle: float) -> void:
+	var flame = EnemyFlameScript.new()
+	flame.configure(self, source_actor, initial_angle)
+	add_child(flame)
+	enemy_flames.append(flame)
+
+func remove_enemy_flame(flame: Node2D) -> void:
+	enemy_flames.erase(flame)
+	flame.queue_free()
+
 func collect_weapon(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
@@ -516,9 +560,11 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var rank_tier := 5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))))
+			var rank_tier := 6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)))))
 			score += target.score_value
-			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
+			if rank_id == "exosuit":
+				_spawn_weapon_pickup(8, target.global_position, 50)
+			elif rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
 				var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
 				var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
@@ -664,6 +710,9 @@ func _reset_run() -> void:
 	for projectile in enemy_projectiles:
 		projectile.queue_free()
 	enemy_projectiles.clear()
+	for flame in enemy_flames:
+		flame.queue_free()
+	enemy_flames.clear()
 	for effect in explosions:
 		effect.queue_free()
 	explosions.clear()
@@ -703,6 +752,7 @@ func _reset_run() -> void:
 	kill_count = 0
 	patrol_spawn_timer = 0.0
 	helicopter_spawned = false
+	exosuit_spawned = false
 	alerted = false
 	over = false
 

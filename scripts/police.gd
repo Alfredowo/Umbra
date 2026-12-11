@@ -5,6 +5,7 @@ const UI := preload("res://assets/sprites/game-ui-atlas.webp")
 const SOLDIER := preload("res://assets/sprites/soldier-walk-sheet.webp")
 const VEHICLES := preload("res://assets/sprites/vehicles-atlas.webp")
 const HELICOPTER_BODY := preload("res://assets/sprites/helicopter-body-sheet.webp")
+const EXOSUIT := preload("res://assets/sprites/exosuit-walk-sheet.webp")
 
 const ACTOR_RADIUS := 15.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
@@ -38,6 +39,7 @@ var contact_damage := 1
 var weapon_range := 340.0
 var vehicle_type := ""
 var airborne := false
+var intangible := false
 var helicopter_shot_count := 0
 var rocket_windup := 0.0
 var rocket_target_position := Vector2.ZERO
@@ -122,6 +124,21 @@ func configure_rank(selected_rank: String) -> void:
 		airborne = true
 		actor_radius = 30.0
 		collision_radius = 0.0
+	elif rank_id == "exosuit":
+		rank_label = "Soldado exotraje"
+		movement_speed = 74.0
+		max_health = 22
+		health = max_health
+		score_value = 9000
+		weapon_index = 8
+		fire_rate = 1.25
+		shot_speed = 270.0
+		shot_damage = 1
+		contact_damage = 2
+		weapon_range = 155.0
+		vehicle_type = "exosuit"
+		actor_radius = 28.0
+		collision_radius = 21.0
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -174,9 +191,11 @@ func _physics_process(delta: float) -> void:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true)
 		elif weapon_index == 4:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false)
+		elif weapon_index == 8:
+			game.spawn_enemy_flame(self, vehicle_angle)
 		else:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
-		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25)
+		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
 	queue_redraw()
 
 func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_player: float) -> void:
@@ -232,8 +251,8 @@ func _draw() -> void:
 	var shadow_cell := UI.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	if vehicle_type != "":
-		var shadow_width := 121.0 if vehicle_type == "helicopter" else 88.0
-		var shadow_height := 33.0 if vehicle_type == "helicopter" else 24.0
+		var shadow_width := 121.0 if vehicle_type == "helicopter" else (73.0 if vehicle_type == "exosuit" else 88.0)
+		var shadow_height := 33.0 if vehicle_type == "helicopter" else (21.0 if vehicle_type == "exosuit" else 24.0)
 		draw_texture_rect_region(UI, Rect2(-shadow_width / 2.0, 5, shadow_width, shadow_height), shadow_source)
 		if vehicle_type == "helicopter":
 			var helicopter_cell := HELICOPTER_BODY.get_size() / 2
@@ -250,6 +269,10 @@ func _draw() -> void:
 			draw_circle(Vector2.ZERO, 2.6, Color("262431"))
 			draw_arc(Vector2.ZERO, 1.4, 0.0, TAU, 16, Color("928b8e"), 0.8, true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		elif vehicle_type == "exosuit":
+			var exosuit_cell := EXOSUIT.get_size() / Vector2(4.0, 1.0)
+			var exosuit_frame := int(animation_time / 135.0) % 4 if moving else 0
+			draw_texture_rect_region(EXOSUIT, Rect2(-29.5, -44.0, 59.0, 88.0), Rect2(Vector2(exosuit_frame, 0) * exosuit_cell, exosuit_cell))
 		else:
 			var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
 			var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else (Vector2(0, 1) if vehicle_type == "tank" else Vector2.ZERO)
@@ -267,7 +290,7 @@ func _draw() -> void:
 			var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
 			draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
 	if health < max_health:
-		var bar_width := 106.0 if vehicle_type == "helicopter" else (75.0 if vehicle_type == "tank" else (67.0 if vehicle_type != "" else 26.0))
-		var bar_y := -54.0 if vehicle_type == "helicopter" else (-42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0)))
+		var bar_width := 106.0 if vehicle_type == "helicopter" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else 26.0))
+		var bar_y := -54.0 if vehicle_type == "helicopter" else (-50.0 if vehicle_type == "exosuit" else (-42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0))))
 		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width, 3), Color("382d35"))
 		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width * float(health) / max_health, 3), Color("d87968"))
