@@ -1,10 +1,14 @@
 # Umbral
 
-Juego de acción y supervivencia en Halloween con vista cenital. La migración desde el prototipo web a una aplicación de escritorio en Godot está en curso; consulta el estado de portabilidad antes de probar el ejecutable nativo.
+Juego de acción y supervivencia en Halloween con vista cenital. El repositorio conserva el prototipo web y contiene una versión nativa de escritorio en Godot 4.7.2.
 
-## Ejecutar el proyecto Godot
+## Ejecutar desde el proyecto Godot
 
-Abre esta carpeta en Godot 4.7.2 o ejecuta `godot --path .`. El hito actual incluye la ciudad, niños y patrullas dinámicas; combate cuerpo a cuerpo; navaja, pistola, escopeta, bazuca, granadas, ametralladora, láser y lanzallamas; policías, soldados, patrullas, camionetas, tanques, helicópteros, soldados exotraje, robots, OVNI con ondas, tropas alienígenas y espectros; botiquines, chalecos, dulces, el subidón y Ultra Instinto con brillo, estelas y autoapuntar. Aún faltan el destello de realidad, otros drops y sistemas de progresión.
+Abre esta carpeta en Godot 4.7.2 o ejecuta `godot --path .`. La versión de escritorio incluye las mecánicas de combate y progresión, los enemigos y pickups, la sala de pruebas, el audio, los ajustes y las pantallas de inicio, pausa y derrota portados hasta ahora. Consulta [el estado de portabilidad](docs/godot-port.md) para conocer lo validado y los pendientes.
+
+## Exportar para Windows
+
+Instala las plantillas de exportación de Godot 4.7.2 y ejecuta `export-windows.bat`. El ejecutable x86_64 se crea en `builds/Umbral.exe` con los datos del juego incluidos; esa carpeta no se sube a Git. También puedes ejecutar el preset `Windows Desktop` desde Godot o usar `godot --headless --path . --export-release "Windows Desktop" "builds/Umbral.exe"`.
 
 ## Documentación
 

@@ -202,6 +202,11 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - La pantalla de derrota muestra el tiempo sobrevivido y el puntaje final, y permite reintentar o volver al menú desde la partida normal o la sala de pruebas.
 - El prototipo es de supervivencia sin condición de victoria; Godot conserva ese comportamiento.
 
+### Hito 33: compilación para Windows
+
+- Se agrega un preset x86_64 para Windows que incluye los recursos necesarios del juego en un ejecutable autocontenido.
+- `export-windows.bat` genera `builds/Umbral.exe`; la carpeta de compilaciones queda fuera de Git.
+
 ### Pendiente de portar
 
 - Pulido visual del HUD y señales animadas de recursos completos.
@@ -231,4 +236,4 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr cada prueba con `godot --headless --path . --script res://tests/<nombre>.gd` para todos los archivos `tests/godot_*_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr cada prueba con `godot --headless --path . --script res://tests/<nombre>.gd` para todos los archivos `tests/godot_*_test.gd`. Abrir el proyecto de escritorio con `godot --path .` y compilar Windows con `export-windows.bat`.
