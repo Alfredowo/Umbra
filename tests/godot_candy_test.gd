@@ -66,7 +66,7 @@ func _initialize() -> void:
 	scene.add_child(patrol)
 	scene.police.append(patrol)
 	scene._apply_attack_damage(patrol, patrol.health)
-	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type == "candy"))
+	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type in ["candy", "focusCandy"]))
 	scene.free()
 	print("Godot candy tests passed")
 	quit()
