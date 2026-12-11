@@ -2,6 +2,7 @@ extends Node2D
 
 const PoliceScript := preload("res://scripts/police.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
+const KnifePickupScript := preload("res://scripts/knife_pickup.gd")
 
 @onready var city = $City
 @onready var player = $Player
@@ -13,12 +14,15 @@ var alerted := false
 var score := 0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
+var pickups: Array[Node2D] = []
 var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
 var help_label: Label
 var action_button: Button
 var hud_label: Label
+var pickup_toast := ""
+var pickup_toast_timer := 0.0
 
 func _ready() -> void:
 	player.city_world = city
@@ -34,15 +38,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_start_game()
 	elif event.keycode == KEY_SPACE and started and not paused:
 		player.try_start_dash()
+	elif started and not paused and event.keycode == KEY_1:
+		_select_weapon(0)
+	elif started and not paused and event.keycode == KEY_2:
+		_select_weapon(1)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and started and not paused:
-		_attack_with_fists()
+	if event is InputEventMouseButton and event.pressed and started and not paused:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_attack_with_fists()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_cycle_weapon(-1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_cycle_weapon(1)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if started and not paused:
+		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
-		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     CLIC GOLPE · ESPACIO DASH · ESC PAUSA" % [hearts, roundi(player.energy), score]
+		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
+		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     %s [1/2 · RUEDA]     CLIC ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.current_weapon_name(), toast]
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -146,6 +161,38 @@ func remove_kid(kid: Node2D) -> void:
 	kids.erase(kid)
 	kid.queue_free()
 
+func _select_weapon(index: int) -> void:
+	if player.select_weapon(index):
+		pickup_toast = player.current_weapon_name()
+		pickup_toast_timer = 1.2
+
+func _cycle_weapon(direction: int) -> void:
+	if not player.owns_knife or direction == 0:
+		return
+	var next_weapon := 1 if direction > 0 else 0
+	if next_weapon == player.weapon_index:
+		next_weapon = 0 if player.weapon_index == 1 else 1
+	_select_weapon(next_weapon)
+
+func _spawn_knife_pickup(at_position: Vector2) -> void:
+	var pickup = KnifePickupScript.new()
+	pickup.configure(self)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
+func collect_knife(pickup: Node2D) -> void:
+	if not pickups.has(pickup):
+		return
+	player.owns_knife = true
+	pickup_toast = "NAVAJA RECOGIDA · PULSA 2"
+	pickup_toast_timer = 2.0
+	remove_pickup(pickup)
+
+func remove_pickup(pickup: Node2D) -> void:
+	pickups.erase(pickup)
+	pickup.queue_free()
+
 func _attack_with_fists() -> void:
 	var targets: Array = []
 	targets.append_array(police)
@@ -156,10 +203,12 @@ func _attack_with_fists() -> void:
 	alerted = true
 	for officer in police:
 		officer.alerted = true
-	if target.take_damage(1):
+	if target.take_damage(player.last_attack_damage):
 		if target.get("kind") == "kid":
 			kids.erase(target)
 			score += 50
+			if KidScript.should_drop_knife(rng.randf()):
+				_spawn_knife_pickup(target.global_position)
 		else:
 			police.erase(target)
 			score += 250
@@ -184,12 +233,22 @@ func _reset_run() -> void:
 	for kid in kids:
 		kid.queue_free()
 	kids.clear()
+	for pickup in pickups:
+		pickup.queue_free()
+	pickups.clear()
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
 	player.energy = 100.0
 	player.energy_regen_delay = 0.0
 	player.attack_cooldown = 0.0
 	player.invulnerability_timer = 0.0
+	player.owns_knife = false
+	player.weapon_index = 0
+	player.attack_timer = 0.0
+	player.attack_weapon = 0
+	player.last_attack_damage = 1
+	pickup_toast = ""
+	pickup_toast_timer = 0.0
 	score = 0
 	alerted = false
 	over = false

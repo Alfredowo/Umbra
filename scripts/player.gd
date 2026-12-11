@@ -2,6 +2,7 @@ extends Node2D
 
 const CityWorld = preload("res://scripts/city_world.gd")
 const HERO := preload("res://assets/sprites/hero-walk-sheet.webp")
+const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp")
 
 const WALK_SPEED := 243.0
 const DASH_SPEED := 690.0
@@ -12,6 +13,10 @@ const FIST_ENERGY_COST := 8.0
 const FIST_RANGE := 43.0
 const FIST_COOLDOWN := 0.34
 const FIST_ANIMATION_DURATION := 0.16
+const KNIFE_RANGE := 65.0
+const KNIFE_DAMAGE := 2
+const KNIFE_COOLDOWN := 0.38
+const KNIFE_ANIMATION_DURATION := 0.28
 const HIT_INVULNERABILITY := 1.1
 const FOOT_OFFSET := 12.0
 const COLLISION_RADIUS := 5.0
@@ -32,20 +37,45 @@ var health := 5
 var invulnerability_timer := 0.0
 var attack_cooldown := 0.0
 var attack_timer := 0.0
+var attack_animation_duration := FIST_ANIMATION_DURATION
+var attack_weapon := 0
+var last_attack_damage := 1
 var last_attack_started := false
+var owns_knife := false
+var weapon_index := 0
+
+func select_weapon(index: int) -> bool:
+	if index == 0:
+		weapon_index = 0
+		return true
+	if index == 1 and owns_knife:
+		weapon_index = 1
+		return true
+	return false
+
+func current_weapon_name() -> String:
+	return "NAVAJA" if weapon_index == 1 and owns_knife else "PUÑOS"
 
 func start_melee_attack(targets: Array) -> Node2D:
 	last_attack_started = false
+	var use_knife := weapon_index == 1 and owns_knife
+	var range := KNIFE_RANGE if use_knife else FIST_RANGE
+	var cooldown := KNIFE_COOLDOWN if use_knife else FIST_COOLDOWN
+	var damage := KNIFE_DAMAGE if use_knife else 1
+	var animation_duration := KNIFE_ANIMATION_DURATION if use_knife else FIST_ANIMATION_DURATION
 	if attack_cooldown > 0.0 or energy < FIST_ENERGY_COST:
 		return null
 	energy -= FIST_ENERGY_COST
 	energy_spent_this_step = true
 	energy_regen_delay = 0.2
-	attack_cooldown = FIST_COOLDOWN
-	attack_timer = FIST_ANIMATION_DURATION
+	attack_cooldown = cooldown
+	attack_timer = animation_duration
+	attack_animation_duration = animation_duration
+	attack_weapon = 1 if use_knife else 0
+	last_attack_damage = damage
 	last_attack_started = true
 	var target: Node2D
-	var best_distance := FIST_RANGE
+	var best_distance := range
 	for candidate in targets:
 		if not is_instance_valid(candidate) or candidate.get("health") == null or candidate.health <= 0:
 			continue
@@ -132,7 +162,16 @@ func _draw() -> void:
 	if not flashing:
 		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else Color.WHITE)
 	if attack_timer > 0.0:
-		var progress := 1.0 - attack_timer / FIST_ANIMATION_DURATION
-		var alpha := sin(progress * PI) * 0.85
-		var center := facing * 8.0
-		draw_arc(center, 28.0, facing.angle() - 0.62 + progress * 0.18, facing.angle() + 0.62 + progress * 0.18, 18, Color(1.0, 0.78, 0.48, alpha), 3.0, true)
+		var progress := 1.0 - attack_timer / attack_animation_duration
+		if attack_weapon == 1:
+			var sweep := 1.0 - (1.0 - progress) * (1.0 - progress)
+			var blade_angle := facing.angle() - 0.22 + sweep * 0.44
+			var knife_cell := COMBAT_EFFECTS.get_size() / 4
+			var knife_source := Rect2(Vector2(0, 3) * knife_cell, knife_cell)
+			draw_set_transform(Vector2(cos(blade_angle), sin(blade_angle)) * 8.0, blade_angle, Vector2.ONE)
+			draw_texture_rect_region(COMBAT_EFFECTS, Rect2(-37.0 / 1.7, -44.0 / 1.7, 74.0 / 1.7, 88.0 / 1.7), knife_source, Color(1, 1, 1, sin(PI * progress) * 0.9))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			var alpha := sin(progress * PI) * 0.85
+			var center := facing * 8.0
+			draw_arc(center, 28.0, facing.angle() - 0.62 + progress * 0.18, facing.angle() + 0.62 + progress * 0.18, 18, Color(1.0, 0.78, 0.48, alpha), 3.0, true)
