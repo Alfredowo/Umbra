@@ -20,6 +20,7 @@ const REALITY_FLASH_CHILD_DURATION := 0.38
 const REALITY_FLASH_TRANSITION_OUT := 0.1875
 const TEST_ENEMY_IDS := ["kid", "officer", "soldier", "patrol", "van", "tank", "helicopter", "exosuit", "mech", "ufo", "specter"]
 const TEST_ENEMY_LABELS := ["Niño disfrazado", "Policía", "Soldado", "Patrulla", "Camioneta", "Tanque", "Helicóptero", "Soldado exotraje", "Robot", "OVNI", "Espectro"]
+const WEAPON_NAMES := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA", "BAZUCA", "GRANADAS", "AMETRALLADORA", "RAYO LÁSER", "LANZALLAMAS"]
 
 const INITIAL_CITY_PATROL_COUNT := 6
 const REINFORCEMENT_SCORE_STEP := 500
@@ -69,11 +70,19 @@ var test_enemy_select: OptionButton
 var test_count_input: SpinBox
 var test_status_label: Label
 var hud_label: Label
+var energy_bar: ProgressBar
+var score_value_label: Label
+var clock_label: Label
+var weapon_rows: Array[HBoxContainer] = []
+var weapon_name_labels: Array[Label] = []
+var weapon_ammo_labels: Array[Label] = []
+var game_elapsed := 0.0
 var pickup_toast := ""
 var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
 var heals_label: Label
 var candies_label: Label
+var waves_label: Label
 var boost_bar: ProgressBar
 var focus_bar: ProgressBar
 var focus_glow: ColorRect
@@ -153,6 +162,7 @@ func _process(delta: float) -> void:
 		_update_focus(delta, Input.is_key_pressed(KEY_SHIFT))
 		_sync_focus_visuals()
 		var world_delta := get_world_delta(delta)
+		game_elapsed += world_delta
 		player.boost_timer = maxf(0.0, player.boost_timer - world_delta)
 		_update_world_population(world_delta)
 		player.aim_at(get_global_mouse_position())
@@ -162,11 +172,22 @@ func _process(delta: float) -> void:
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     R:%d     %s [1–9]     IZQ ATAQUE · DER AUTO · ESPACIO DASH · ESC%s" % [hearts, roundi(player.energy), score, player.ufo_waves, player.current_weapon_name(), toast]
+		hud_label.text = "%s     ENERGÍA %d%%     R:%d     %s%s" % [hearts, roundi(player.energy), player.ufo_waves, player.current_weapon_name(), toast]
+		energy_bar.value = player.energy
+		score_value_label.text = format_score(score)
+		clock_label.text = format_game_clock(game_elapsed)
+		for index in weapon_rows.size():
+			weapon_rows[index].visible = player.owns_weapons[index]
+			weapon_name_labels[index].text = WEAPON_NAMES[index]
+			weapon_ammo_labels[index].text = "" if index < 2 else str(player.ammo[index])
+			var color := Color("f0ca83") if index == player.weapon_index else Color("e7e4dc")
+			weapon_name_labels[index].add_theme_color_override("font_color", color)
+			weapon_ammo_labels[index].add_theme_color_override("font_color", color)
 		for index in armor_icons.size():
 			armor_icons[index].modulate = Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
 		heals_label.text = "Q × %d" % player.heals
 		candies_label.text = "E × %d" % player.candies
+		waves_label.text = "R × %d" % player.ufo_waves
 		boost_bar.value = player.boost_timer
 		boost_bar.visible = player.boost_timer > 0.0
 		focus_bar.value = player.focus_charge
@@ -264,6 +285,13 @@ func _create_interface() -> void:
 	candies_label.add_theme_font_size_override("font_size", 16)
 	candies_label.add_theme_color_override("font_color", Color("e8dfce"))
 	vitals_row.add_child(candies_label)
+	waves_label = Label.new()
+	waves_label.text = "R × 0"
+	waves_label.custom_minimum_size = Vector2(56, 23)
+	waves_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	waves_label.add_theme_font_size_override("font_size", 14)
+	waves_label.add_theme_color_override("font_color", Color("e8dfce"))
+	vitals_row.add_child(waves_label)
 	boost_bar = ProgressBar.new()
 	boost_bar.position = Vector2(22, 76)
 	boost_bar.custom_minimum_size = Vector2(180, 15)
@@ -282,7 +310,125 @@ func _create_interface() -> void:
 	focus_bar.tooltip_text = "Carga de Ultra Instinto"
 	_style_meter(focus_bar, Color("b994e8"))
 	layer.add_child(focus_bar)
+	energy_bar = ProgressBar.new()
+	energy_bar.position = Vector2(22, 114)
+	energy_bar.custom_minimum_size = Vector2(180, 10)
+	energy_bar.max_value = 100.0
+	energy_bar.show_percentage = false
+	energy_bar.tooltip_text = "Energía para ataques y dash"
+	_style_meter(energy_bar, Color("dfbd7f"))
+	layer.add_child(energy_bar)
+	_create_inventory_hud(layer)
 	_create_test_room_panel(layer)
+
+func _create_inventory_hud(layer: CanvasLayer) -> void:
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.055, 0.065, 0.09, 0.78)
+	panel_style.border_color = Color(0.85, 0.77, 0.60, 0.18)
+	panel_style.border_width_top = 1
+	panel_style.content_margin_left = 10
+	panel_style.content_margin_right = 10
+	panel_style.content_margin_top = 8
+	panel_style.content_margin_bottom = 8
+	var weapon_panel := PanelContainer.new()
+	weapon_panel.position = Vector2(22, 136)
+	weapon_panel.custom_minimum_size = Vector2(220, 0)
+	weapon_panel.add_theme_stylebox_override("panel", panel_style)
+	layer.add_child(weapon_panel)
+	var weapon_content := VBoxContainer.new()
+	weapon_content.add_theme_constant_override("separation", 4)
+	weapon_panel.add_child(weapon_content)
+	var heading := Label.new()
+	heading.text = "ARMAS"
+	heading.add_theme_font_size_override("font_size", 13)
+	heading.add_theme_color_override("font_color", Color("c9b8a2"))
+	weapon_content.add_child(heading)
+	for index in WEAPON_NAMES.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.visible = index == 0
+		var shortcut := Label.new()
+		shortcut.text = str(index + 1)
+		shortcut.custom_minimum_size = Vector2(18, 0)
+		shortcut.add_theme_color_override("font_color", Color("d3cbbd"))
+		row.add_child(shortcut)
+		var weapon_name := Label.new()
+		weapon_name.text = WEAPON_NAMES[index]
+		weapon_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		weapon_name.add_theme_font_size_override("font_size", 13)
+		row.add_child(weapon_name)
+		var ammo := Label.new()
+		ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		ammo.custom_minimum_size = Vector2(26, 0)
+		ammo.add_theme_font_size_override("font_size", 12)
+		row.add_child(ammo)
+		weapon_content.add_child(row)
+		weapon_rows.append(row)
+		weapon_name_labels.append(weapon_name)
+		weapon_ammo_labels.append(ammo)
+	var score_panel := PanelContainer.new()
+	score_panel.anchor_left = 1.0
+	score_panel.anchor_right = 1.0
+	score_panel.offset_left = -174.0
+	score_panel.offset_right = -22.0
+	score_panel.offset_top = 18.0
+	score_panel.offset_bottom = 96.0
+	score_panel.add_theme_stylebox_override("panel", panel_style)
+	layer.add_child(score_panel)
+	var score_stack := VBoxContainer.new()
+	score_stack.add_theme_constant_override("separation", 2)
+	score_panel.add_child(score_stack)
+	var score_caption := Label.new()
+	score_caption.text = "PUNTOS"
+	score_caption.add_theme_font_size_override("font_size", 12)
+	score_caption.add_theme_color_override("font_color", Color("d9c49a"))
+	score_stack.add_child(score_caption)
+	score_value_label = Label.new()
+	score_value_label.text = "0"
+	score_value_label.add_theme_font_size_override("font_size", 28)
+	score_value_label.add_theme_color_override("font_color", Color("f1cf8c"))
+	score_stack.add_child(score_value_label)
+	clock_label = Label.new()
+	clock_label.anchor_left = 1.0
+	clock_label.anchor_right = 1.0
+	clock_label.offset_left = -174.0
+	clock_label.offset_right = -22.0
+	clock_label.offset_top = 102.0
+	clock_label.offset_bottom = 124.0
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock_label.text = format_game_clock(0.0)
+	clock_label.add_theme_font_size_override("font_size", 13)
+	clock_label.add_theme_color_override("font_color", Color("e8dfce"))
+	layer.add_child(clock_label)
+	var controls := Label.new()
+	controls.anchor_left = 0.0
+	controls.anchor_right = 1.0
+	controls.anchor_top = 1.0
+	controls.anchor_bottom = 1.0
+	controls.offset_left = 20.0
+	controls.offset_right = -20.0
+	controls.offset_top = -32.0
+	controls.offset_bottom = -10.0
+	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls.text = "WASD MOVER   ·   CLIC IZQ. ATACAR   ·   CLIC DER. AUTOAPUNTAR   ·   SHIFT ULTRA INSTINTO   ·   ESPACIO DASH   ·   E DULCE   ·   Q CURARSE   ·   R ONDA   ·   RUEDA / 1–9 ARMAS   ·   ESC PAUSA"
+	controls.add_theme_font_size_override("font_size", 11)
+	controls.add_theme_color_override("font_color", Color("ded8cb"))
+	layer.add_child(controls)
+
+static func format_game_clock(elapsed: float) -> String:
+	var total_minutes := 47 + floori(maxf(0.0, elapsed))
+	var hour := (23 + floori(float(total_minutes) / 60.0)) % 24
+	var minute := total_minutes % 60
+	return "%02d:%02d · 31 OCT" % [hour, minute]
+
+static func format_score(value: int) -> String:
+	var digits := str(maxi(0, value))
+	var formatted := ""
+	for index in digits.length():
+		formatted += digits.substr(index, 1)
+		if index < digits.length() - 1 and (digits.length() - index - 1) % 3 == 0:
+			formatted += ","
+	return formatted
 
 func _create_test_room_panel(layer: CanvasLayer) -> void:
 	test_panel = PanelContainer.new()
@@ -290,8 +436,8 @@ func _create_test_room_panel(layer: CanvasLayer) -> void:
 	test_panel.anchor_right = 1.0
 	test_panel.offset_left = -330.0
 	test_panel.offset_right = -18.0
-	test_panel.offset_top = 18.0
-	test_panel.offset_bottom = 284.0
+	test_panel.offset_top = 136.0
+	test_panel.offset_bottom = 402.0
 	test_panel.visible = false
 	layer.add_child(test_panel)
 	var content := VBoxContainer.new()
@@ -450,6 +596,7 @@ func _start_game(start_test_mode: bool = false) -> void:
 	started = true
 	paused = false
 	over = false
+	game_elapsed = 0.0
 	test_mode = start_test_mode
 	player.active = true
 	overlay.hide()
@@ -1582,6 +1729,7 @@ func on_player_hit() -> void:
 		pickup_toast_timer = 1.2
 
 func _reset_run() -> void:
+	game_elapsed = 0.0
 	for officer in police:
 		officer.queue_free()
 	police.clear()

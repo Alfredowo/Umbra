@@ -187,9 +187,14 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Se pueden generar de 1 a 8 niños o enemigos de cualquier rango cerca del jugador, reiniciar la sala y volver al menú.
 - Los enemigos conservan su comportamiento y pueden derrotar al jugador; la pantalla de fin permite reintentar la sala.
 
+### Hito 30: HUD de escritorio
+
+- El HUD muestra vida, chaleco, energía, consumibles, carga y duración de efectos, armas desbloqueadas y munición.
+- Se agregan puntaje con separador de miles, reloj de la noche y guía de controles en pantalla.
+
 ### Pendiente de portar
 
-- HUD completo, música y efectos de sonido.
+- Pulido visual del HUD y señales animadas de recursos completos; música y efectos de sonido.
 - Pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
 
