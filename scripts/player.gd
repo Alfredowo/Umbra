@@ -44,6 +44,7 @@ var last_attack_started := false
 var weapon_index := 0
 var owns_weapons: Array[bool] = [true, false, false, false, false, false, false, false, false]
 var ammo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+var ufo_waves := 0
 var aim_direction := Vector2.DOWN
 
 func aim_at(world_position: Vector2) -> void:

@@ -109,6 +109,12 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - A distancia de 70–900 unidades, carga el rayo durante 0.9 s; sigue al jugador a un máximo de 260 unidades/s durante los primeros 0.7 s y fija el apuntado en los últimos 0.2 s.
 - El rayo atraviesa la ciudad, se extiende hasta el borde, inflige 2 puntos de daño y permanece 0.9 s. El robot siempre deja el láser del jugador con 15 disparos.
 
+### Hito 18: OVNI y ondas expansivas
+
+- Aparece desde 50,000 puntos después de la llegada del robot. Vuela en ráfagas de 0.36–0.62 s, a 1.7× su velocidad, hacia destinos entre 170 y 410 unidades del jugador.
+- Carga una onda durante 0.62 s cada 5 s. La onda enemiga se expande a 430 unidades/s, causa 2 puntos de daño y se puede esquivar con el dash.
+- Al derrotarlo deja una carga de onda y puede reaparecer 25 s después. Al recoger la carga, el jugador puede generar una onda con R; se expande a 620 unidades/s y causa 3 puntos de daño a los enemigos.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
@@ -133,6 +139,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Llegada y vuelo del helicóptero | `scripts/police.gd`, `scripts/main.gd`, `assets/sprites/helicopter-body-sheet.webp` |
 | Soldado exotraje y nube de llama | `scripts/police.gd`, `scripts/enemy_flame.gd`, `scripts/main.gd`, `assets/sprites/exosuit-walk-sheet.webp` |
 | Robot y rayo enemigo | `scripts/police.gd`, `scripts/enemy_laser.gd`, `scripts/main.gd`, `assets/sprites/robot-walk-sheet.webp` |
+| OVNI, ondas y carga activable | `scripts/police.gd`, `scripts/ufo_wave.gd`, `scripts/weapon_pickup.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
