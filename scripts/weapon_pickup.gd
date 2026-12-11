@@ -36,7 +36,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
 	var weapon_icons := {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10, 7: 12, 8: 11}
-	var ammo_icons := {3: 7, 6: 14}
+	var ammo_icons := {3: 7, 4: 13, 5: 9, 6: 14}
 	var icon_index: int = ammo_icons.get(weapon_index, 15) if is_ammo else weapon_icons.get(weapon_index, 5)
 	var icon_row := floori(float(icon_index) / 4.0)
 	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)

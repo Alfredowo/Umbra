@@ -70,6 +70,12 @@ func current_weapon_name() -> String:
 		3:
 			if owns_weapons[3]:
 				return "ESCOPETA · %d" % ammo[3]
+		4:
+			if owns_weapons[4]:
+				return "BAZUCA · %d" % ammo[4]
+		5:
+			if owns_weapons[5]:
+				return "GRANADAS · %d" % ammo[5]
 		6:
 			if owns_weapons[6]:
 				return "AMETRALLADORA · %d" % ammo[6]
@@ -108,6 +114,30 @@ func start_machinegun_attack() -> bool:
 	attack_animation_duration = FIST_ANIMATION_DURATION
 	attack_weapon = 6
 	last_attack_damage = 2
+	last_attack_started = true
+	return true
+
+func start_bazooka_attack() -> bool:
+	if not owns_weapons[4] or ammo[4] <= 0 or attack_cooldown > 0.0:
+		return false
+	ammo[4] -= 1
+	attack_cooldown = 1.05
+	attack_timer = FIST_ANIMATION_DURATION
+	attack_animation_duration = FIST_ANIMATION_DURATION
+	attack_weapon = 4
+	last_attack_damage = 9
+	last_attack_started = true
+	return true
+
+func start_grenade_attack() -> bool:
+	if not owns_weapons[5] or ammo[5] <= 0 or attack_cooldown > 0.0:
+		return false
+	ammo[5] -= 1
+	attack_cooldown = 0.75
+	attack_timer = FIST_ANIMATION_DURATION
+	attack_animation_duration = FIST_ANIMATION_DURATION
+	attack_weapon = 5
+	last_attack_damage = 8
 	last_attack_started = true
 	return true
 
