@@ -41,9 +41,19 @@ func _initialize() -> void:
 	assert(is_equal_approx(player.focus_charge, 100.0))
 	scene._spawn_focus_candy_pickup(player.global_position)
 	var full_pickup = scene.pickups.back()
+	var focus_bar_position: Vector2 = scene.focus_bar.position
+	var focus_bar_size: Vector2 = scene.focus_bar.size
 	full_pickup._process(0.01)
 	assert(scene.pickups.has(full_pickup))
 	assert(full_pickup.full_focus_feedback_sent)
+	assert(scene.focus_feedback_timer > 0.0)
+	scene._update_full_resource_feedback(0.2)
+	assert(scene.focus_bar.modulate != Color.WHITE)
+	assert(scene.focus_bar.position == focus_bar_position)
+	assert(scene.focus_bar.size == focus_bar_size)
+	scene._update_full_resource_feedback(1.0)
+	assert(is_zero_approx(scene.focus_feedback_timer))
+	assert(scene.focus_bar.modulate == Color.WHITE)
 	full_pickup.position += Vector2.RIGHT * 100.0
 	full_pickup._process(0.01)
 	assert(not full_pickup.full_focus_feedback_sent)

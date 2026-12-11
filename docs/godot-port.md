@@ -207,9 +207,13 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Se agrega un preset x86_64 para Windows que incluye los recursos necesarios del juego en un ejecutable autocontenido.
 - `export-windows.bat` genera `builds/Umbral.exe`; la carpeta de compilaciones queda fuera de Git.
 
+### Hito 34: feedback de recursos completos
+
+- Cuando se acerca a un chaleco o dulce especial con el recurso al máximo, el icono del chaleco o la barra de Ultra Instinto emiten dos pulsos suaves junto con el aviso textual.
+- El feedback solo cambia el color, no el espacio del HUD ni las reglas del recurso.
+
 ### Pendiente de portar
 
-- Pulido visual del HUD y señales animadas de recursos completos.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
 
 ## Equivalencias de la implementación
