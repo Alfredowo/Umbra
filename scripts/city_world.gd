@@ -142,6 +142,41 @@ func is_actor_position_blocked(position: Vector2, foot_offset: float, collision_
 					return true
 	return false
 
+func segment_intersects_building(start: Vector2, finish: Vector2, radius := 0.0) -> bool:
+	var query_min := Vector2(minf(start.x, finish.x) - radius, minf(start.y, finish.y) - radius)
+	var query_max := Vector2(maxf(start.x, finish.x) + radius, maxf(start.y, finish.y) + radius)
+	var min_column := maxi(0, floori(query_min.x / BLOCK_SIZE))
+	var max_column := mini(CITY_COLUMNS - 1, floori(query_max.x / BLOCK_SIZE))
+	var min_row := maxi(0, floori(query_min.y / BLOCK_SIZE))
+	var max_row := mini(CITY_ROWS - 1, floori(query_max.y / BLOCK_SIZE))
+	for row in range(min_row, max_row + 1):
+		for column in range(min_column, max_column + 1):
+			for entry in buildings_by_block.get(Vector2i(column, row), []):
+				var bounds: Rect2 = building_collision_rect(entry["rect"]).grow(radius)
+				if _segment_intersects_rect(start, finish, bounds):
+					return true
+	return false
+
+static func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect2) -> bool:
+	var delta := finish - start
+	var p := [-delta.x, delta.x, -delta.y, delta.y]
+	var q := [start.x - rect.position.x, rect.end.x - start.x, start.y - rect.position.y, rect.end.y - start.y]
+	var first := 0.0
+	var last := 1.0
+	for index in 4:
+		if absf(p[index]) < 0.000000001:
+			if q[index] < 0.0:
+				return false
+			continue
+		var ratio: float = q[index] / p[index]
+		if p[index] < 0.0:
+			first = maxf(first, ratio)
+		else:
+			last = minf(last, ratio)
+		if first > last:
+			return false
+	return true
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("191827"))
 	for x in range(0, int(MAP_SIZE.x), 256):

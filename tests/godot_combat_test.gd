@@ -8,7 +8,7 @@ func _initialize() -> void:
 	var behind = PoliceScript.new()
 	var near_cop = PoliceScript.new()
 	var far_cop = PoliceScript.new()
-	player.facing = Vector2.RIGHT
+	player.aim_at(Vector2.RIGHT)
 	behind.position = Vector2(-20, 0)
 	near_cop.position = Vector2(20, 0)
 	far_cop.position = Vector2(34, 0)
