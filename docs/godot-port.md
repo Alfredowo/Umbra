@@ -197,10 +197,14 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - La música conserva el tema en bucle; el destello usa su efecto de sonido original y los eventos de combate, impactos, pickups y llegadas usan efectos sintetizados.
 - El menú de ajustes controla música, efectos y volumen general; los valores se guardan en la configuración local del usuario.
 
+### Hito 32: cierre de partida
+
+- La pantalla de derrota muestra el tiempo sobrevivido y el puntaje final, y permite reintentar o volver al menú desde la partida normal o la sala de pruebas.
+- El prototipo es de supervivencia sin condición de victoria; Godot conserva ese comportamiento.
+
 ### Pendiente de portar
 
 - Pulido visual del HUD y señales animadas de recursos completos.
-- Pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
 
 ## Equivalencias de la implementación
