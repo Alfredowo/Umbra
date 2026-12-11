@@ -394,10 +394,10 @@ func _create_interface() -> void:
 	for _index in 5:
 		var heart := Label.new()
 		heart.text = "♥"
-		heart.custom_minimum_size = Vector2(23, 28)
+		heart.custom_minimum_size = Vector2(26, 34)
 		heart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heart.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		heart.add_theme_font_size_override("font_size", 24)
+		heart.add_theme_font_size_override("font_size", 30)
 		heart.modulate = Color("a64b50")
 		vitals_row.add_child(heart)
 		health_icons.append(heart)
@@ -408,7 +408,7 @@ func _create_interface() -> void:
 		armor_texture.atlas = PICKUP_ATLAS
 		armor_texture.region = Rect2(Vector2(3, 0) * pickup_cell, pickup_cell)
 		armor_icon.texture = armor_texture
-		armor_icon.custom_minimum_size = Vector2(28, 28)
+		armor_icon.custom_minimum_size = Vector2(36, 36)
 		armor_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		armor_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		armor_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -416,7 +416,7 @@ func _create_interface() -> void:
 		vitals_row.add_child(armor_icon)
 		armor_icons.append(armor_icon)
 	var resources_row := HBoxContainer.new()
-	resources_row.position = Vector2(22, 98)
+	resources_row.position = Vector2(22, 106)
 	resources_row.add_theme_constant_override("separation", 12)
 	layer.add_child(resources_row)
 	gameplay_hud.append(resources_row)
@@ -457,7 +457,7 @@ func _create_interface() -> void:
 	layer.add_child(focus_bar)
 	gameplay_hud.append(focus_bar)
 	energy_bar = ProgressBar.new()
-	energy_bar.position = Vector2(22, 80)
+	energy_bar.position = Vector2(22, 88)
 	energy_bar.custom_minimum_size = Vector2(180, 10)
 	energy_bar.max_value = 100.0
 	energy_bar.show_percentage = false

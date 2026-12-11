@@ -1,7 +1,7 @@
 # Umbra — documento de diseño (GDD)
 
 **Estado:** documento central de visión y decisiones de diseño.
-**Última revisión:** 7 de diciembre de 2026.
+**Última revisión:** 11 de diciembre de 2026.
 
 Este GDD resume la intención de Umbra y enlaza los documentos especializados. Los valores y reglas detallados viven junto a su tema para que puedan actualizarse sin duplicar el diseño.
 
@@ -19,16 +19,17 @@ La jugabilidad trata a esos personajes como niños: salen de casas, llevan disfr
 
 ## Alcance
 
-### Prototipo actual
+### Implementación actual
 
-- Juego local de un jugador, ejecutado en navegador con Canvas y módulos JavaScript separados.
+- Juego local de un jugador para escritorio, implementado en Godot 4.7.2 y exportable como ejecutable de Windows.
+- El prototipo web Canvas se conserva como referencia para reglas, arte y comportamiento.
 - Ciudad top-down con cámara que sigue al protagonista, calles y tejados cenitales. El mapa actual no genera árboles ni autos.
 - Movimiento en ocho direcciones, apuntado con el mouse, combate, dash, armas, puntaje, enemigos, drops, recursos, música y efectos de sonido.
 - Interfaz de juego integrada a la pantalla; no es una página informativa ni usa un botón de pantalla completa.
 
 ### Destino previsto
 
-La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, con Steam como destino posterior. La migración, empaquetado, publicación, guardado, opciones, accesibilidad y contenido final todavía no están definidos en este prototipo. No se deben considerar implementados hasta acordarlos y construirlos.
+La versión actual es de escritorio y su preset genera un ejecutable autocontenido para Windows. Steam sigue siendo un destino posterior; publicación, guardado y contenido final todavía requieren definición. Las opciones de volumen ya están disponibles en el juego.
 
 ## Ciclo de juego
 
@@ -56,6 +57,6 @@ La intención es llevar el juego a Godot y distribuirlo como ejecutable de PC, c
 - Vida por unidades tipo corazones y energía regenerable tipo barra de acción.
 - Dulces y curaciones se guardan y se usan a decisión del jugador; la munición se muestra.
 - La partida es de supervivencia sin límite de tiempo ni condición de victoria. La dificultad escala indefinidamente por tiempo, puntaje y bajas, sin depender de si el jugador se mueve.
-- La versión web es un prototipo para PC; el diseño debe poder trasladarse a Godot sin convertir la experiencia en una web informativa.
+- La versión web es una referencia para PC; la experiencia principal es el juego nativo de escritorio en Godot, no una web informativa.
 
 Los valores detallados en los documentos temáticos describen el estado actual del prototipo; cualquier cambio de balance debe actualizar tanto el código como el documento correspondiente.
