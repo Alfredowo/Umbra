@@ -177,6 +177,8 @@ static func choose_patrol_rank(current_score: int, roll: float) -> String:
 		available.append({"id": "patrol", "weight": 1.4})
 	if current_score >= 7000:
 		available.append({"id": "van", "weight": 1.2})
+	if current_score >= 11000:
+		available.append({"id": "tank", "weight": 1.0})
 	var weight_total := 0.0
 	for rank in available:
 		weight_total += rank["weight"]
@@ -295,14 +297,15 @@ func _update_city_patrols(delta: float) -> void:
 
 func _spawn_city_patrol(column: int, row: int) -> bool:
 	var rank_id := choose_patrol_rank(score, rng.randf())
-	var is_vehicle := rank_id in ["patrol", "van"]
-	var actor_radius := 28.0 if is_vehicle else 15.0
+	var is_vehicle := rank_id in ["patrol", "van", "tank"]
+	var actor_radius := 32.0 if rank_id == "tank" else (28.0 if is_vehicle else 15.0)
+	var collision_radius := 27.0 if rank_id == "tank" else 21.0
 	var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
 	var best_position := Vector2.ZERO
 	var best_clearance := -INF
 	for attempt in 80:
 		var candidate := block_origin + Vector2(rng.randf_range(40.0, 600.0), rng.randf_range(40.0, 600.0))
-		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, 21.0, 21.0, 0.0, 0.0) if is_vehicle else city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0) if is_vehicle else city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
 		if blocked:
 			continue
 		var clearance := candidate.distance_to(player.position) - 520.0
@@ -375,9 +378,9 @@ func _spawn_ammo_pickup(weapon_index: int, at_position: Vector2, ammo_amount: in
 	add_child(pickup)
 	pickups.append(pickup)
 
-func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false) -> void:
+func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true) -> void:
 	var projectile = EnemyProjectileScript.new()
-	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine)
+	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision)
 	projectile.position = at_position
 	add_child(projectile)
 	enemy_projectiles.append(projectile)
@@ -489,7 +492,7 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var rank_tier := 3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))
+			var rank_tier := 4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)))
 			score += target.score_value
 			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
@@ -517,17 +520,24 @@ func remove_enemy_projectile(projectile: Node2D) -> void:
 	projectile.queue_free()
 
 func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
-	if city.segment_intersects_building(start, finish, 2.0):
+	if projectile.collides_with_buildings and city.segment_intersects_building(start, finish, 2.0):
 		remove_enemy_projectile(projectile)
 		return
 	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
-		remove_enemy_projectile(projectile)
+		if projectile.explosion_radius > 0.0:
+			detonate_enemy_projectile(projectile, finish)
+		else:
+			remove_enemy_projectile(projectile)
 		return
 	var closest_point := Geometry2D.get_closest_point_to_segment(player.global_position, start, finish)
-	if player.global_position.distance_to(closest_point) < 22.0:
-		if player.take_hit(projectile.damage):
-			on_player_hit()
-		remove_enemy_projectile(projectile)
+	var hit_distance := 30.0 if projectile.explosion_radius > 0.0 else 22.0
+	if player.global_position.distance_to(closest_point) < hit_distance:
+		if projectile.explosion_radius > 0.0:
+			detonate_enemy_projectile(projectile, finish)
+		else:
+			if player.take_hit(projectile.damage):
+				on_player_hit()
+			remove_enemy_projectile(projectile)
 		return
 	projectile.global_position = finish
 	projectile.queue_redraw()
@@ -566,12 +576,23 @@ func detonate_projectile(projectile: Node2D, at_position: Vector2) -> void:
 		if distance <= projectile.explosion_radius:
 			var scaled_damage := maxi(1, roundi(projectile.damage * (1.0 - distance / projectile.explosion_radius)))
 			_apply_attack_damage(target, scaled_damage)
+	spawn_explosion_effect(at_position, projectile.explosion_radius)
+	remove_projectile(projectile)
+
+func detonate_enemy_projectile(projectile: Node2D, at_position: Vector2) -> void:
+	if not enemy_projectiles.has(projectile):
+		return
+	if player.global_position.distance_to(at_position) <= projectile.explosion_radius and player.take_hit(projectile.damage):
+		on_player_hit()
+	spawn_explosion_effect(at_position, projectile.explosion_radius)
+	remove_enemy_projectile(projectile)
+
+func spawn_explosion_effect(at_position: Vector2, radius: float) -> void:
 	var effect = ExplosionEffectScript.new()
-	effect.configure(self, projectile.explosion_radius)
+	effect.configure(self, radius)
 	effect.position = at_position
 	add_child(effect)
 	explosions.append(effect)
-	remove_projectile(projectile)
 
 func ray_length_to_world_edge(origin: Vector2, direction: Vector2) -> float:
 	var horizontal := (CityWorld.MAP_SIZE.x - origin.x) / direction.x if direction.x > 0.0 else (-origin.x / direction.x if direction.x < 0.0 else INF)

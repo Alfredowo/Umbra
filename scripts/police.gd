@@ -33,6 +33,7 @@ var weapon_index := 2
 var fire_rate := 1.45
 var shot_speed := 255.0
 var shot_damage := 1
+var contact_damage := 1
 var weapon_range := 340.0
 var vehicle_type := ""
 var actor_radius := 15.0
@@ -85,6 +86,21 @@ func configure_rank(selected_rank: String) -> void:
 		vehicle_type = "van"
 		actor_radius = 28.0
 		collision_radius = 21.0
+	elif rank_id == "tank":
+		rank_label = "Tanque"
+		movement_speed = 82.0
+		max_health = 18
+		health = max_health
+		score_value = 4200
+		weapon_index = 4
+		fire_rate = 1.65
+		shot_speed = 370.0
+		shot_damage = 2
+		contact_damage = 2
+		weapon_range = 430.0
+		vehicle_type = "tank"
+		actor_radius = 32.0
+		collision_radius = 27.0
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -115,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_choose_patrol_target()
 	if distance_to_player < CONTACT_DISTANCE and contact_timer <= 0.0:
-		if player.take_hit(1):
+		if player.take_hit(contact_damage):
 			game.on_player_hit()
 		contact_timer = CONTACT_COOLDOWN
 	if distance_to_player >= CONTACT_DISTANCE and distance_to_player < weapon_range and fire_cooldown <= 0.0:
@@ -126,6 +142,8 @@ func _physics_process(delta: float) -> void:
 				game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true)
 		elif weapon_index == 6:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true)
+		elif weapon_index == 4:
+			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false)
 		else:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
 		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25)
@@ -166,8 +184,8 @@ func _draw() -> void:
 	if vehicle_type != "":
 		draw_texture_rect_region(UI, Rect2(-44, 5, 88, 24), shadow_source)
 		var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
-		var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else Vector2.ZERO
-		var vehicle_size := Vector2(100.0, 66.0) if vehicle_type == "van" else Vector2(85.0, 58.0)
+		var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else (Vector2(0, 1) if vehicle_type == "tank" else Vector2.ZERO)
+		var vehicle_size := Vector2(100.0, 66.0) if vehicle_type == "van" else (Vector2(78.0, 93.0) if vehicle_type == "tank" else Vector2(85.0, 58.0))
 		draw_set_transform(Vector2.ZERO, vehicle_angle + PI / 2.0, Vector2.ONE)
 		draw_texture_rect_region(VEHICLES, Rect2(-vehicle_size.x / 2.0, -vehicle_size.y / 2.0, vehicle_size.x, vehicle_size.y), Rect2(vehicle_index * vehicle_cell, vehicle_cell))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -181,5 +199,7 @@ func _draw() -> void:
 			var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
 			draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
 	if health < max_health:
-		draw_rect(Rect2(-13, -24, 26, 3), Color("382d35"))
-		draw_rect(Rect2(-13, -24, 26.0 * health / max_health, 3), Color("d87968"))
+		var bar_width := 75.0 if vehicle_type == "tank" else (67.0 if vehicle_type != "" else 26.0)
+		var bar_y := -42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0))
+		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width, 3), Color("382d35"))
+		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width * float(health) / max_health, 3), Color("d87968"))
