@@ -13,6 +13,7 @@ const FIST_ENERGY_COST := 8.0
 const BOOST_DURATION := 14.0
 const BOOST_MULTIPLIER := 1.25
 const BOOST_ENERGY_COST_MULTIPLIER := 0.8
+const AUTO_AIM_SPEED_MULTIPLIER := 0.85
 const FOCUS_AFTERIMAGE_LIFETIME := 1.0
 const FOCUS_AFTERIMAGE_INTERVAL := 0.07
 const FOCUS_TRAIL_COLORS := [Color(0.34, 0.92, 1.0), Color(0.34, 0.52, 1.0), Color(0.66, 0.4, 1.0), Color(1.0, 0.34, 0.76)]
@@ -43,6 +44,7 @@ var candies := 0
 var boost_timer := 0.0
 var focus_charge := 0.0
 var focus_active := false
+var auto_aim_active := false
 var afterimage_capture_timer := 0.0
 var afterimage_next_color := 0
 var afterimages: Array[Dictionary] = []
@@ -265,10 +267,14 @@ func regenerate_energy(delta: float) -> void:
 	energy = minf(100.0, energy + current_energy_regen_rate() * delta)
 
 func current_walk_speed() -> float:
-	return WALK_SPEED * BOOST_MULTIPLIER if boost_timer > 0.0 else WALK_SPEED
+	var boost_multiplier := BOOST_MULTIPLIER if boost_timer > 0.0 else 1.0
+	var aim_multiplier := AUTO_AIM_SPEED_MULTIPLIER if auto_aim_active else 1.0
+	return WALK_SPEED * boost_multiplier * aim_multiplier
 
 func current_dash_speed() -> float:
-	return DASH_SPEED * BOOST_MULTIPLIER if boost_timer > 0.0 else DASH_SPEED
+	var boost_multiplier := BOOST_MULTIPLIER if boost_timer > 0.0 else 1.0
+	var aim_multiplier := AUTO_AIM_SPEED_MULTIPLIER if auto_aim_active else 1.0
+	return DASH_SPEED * boost_multiplier * aim_multiplier
 
 func current_energy_regen_rate() -> float:
 	return 40.0 if boost_timer > 0.0 else ENERGY_REGEN_RATE

@@ -64,6 +64,8 @@ var focus_bar: ProgressBar
 var focus_glow: ColorRect
 var focus_active := false
 var focus_requires_release := false
+var auto_aim_active := false
+var auto_aim_target: Node2D
 var attack_held := false
 var laser_trigger_held := false
 var flame_trigger_held := false
@@ -95,6 +97,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and started and not paused:
 		player.aim_at(get_global_mouse_position())
 		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		auto_aim_active = event.pressed and started and not paused
+		player.auto_aim_active = auto_aim_active
+		if not auto_aim_active:
+			auto_aim_target = null
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		attack_held = event.pressed and started and not paused
 		if not attack_held:
@@ -107,7 +115,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if player_flame != null:
 				remove_player_flame(player_flame)
 		if attack_held:
-			player.aim_at(get_global_mouse_position())
+			if auto_aim_active:
+				_update_auto_aim()
+			else:
+				player.aim_at(get_global_mouse_position())
 			_attack_with_fists()
 		return
 	if event is InputEventMouseButton and event.pressed and started and not paused:
@@ -124,12 +135,13 @@ func _process(delta: float) -> void:
 		player.boost_timer = maxf(0.0, player.boost_timer - world_delta)
 		_update_world_population(world_delta)
 		player.aim_at(get_global_mouse_position())
+		_update_auto_aim()
 		if attack_held and player.attack_cooldown <= 0.0:
 			_attack_with_fists()
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     R:%d     %s [1–9]     MOUSE/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.ufo_waves, player.current_weapon_name(), toast]
+		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     R:%d     %s [1–9]     IZQ ATAQUE · DER AUTO · ESPACIO DASH · ESC%s" % [hearts, roundi(player.energy), score, player.ufo_waves, player.current_weapon_name(), toast]
 		for index in armor_icons.size():
 			armor_icons[index].modulate = Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
 		heals_label.text = "Q × %d" % player.heals
@@ -168,7 +180,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · E dulce · Q botiquín · R usar onda OVNI · ESPACIO dash · ESC pausa"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar · IZQ atacar · DER autoapuntar · 1–9 cambiar arma · E dulce · Q botiquín · R onda OVNI · ESPACIO dash · ESC pausa"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -303,6 +315,9 @@ static func get_second_candy_drop_chance(rank_tier: int) -> float:
 static func get_focus_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.15 + maxi(0, rank_tier) * 0.025)
 
+static func is_in_auto_aim_view(target_position: Vector2, view_center: Vector2, view_size: Vector2) -> bool:
+	return absf(target_position.x - view_center.x) <= view_size.x * 0.5 and absf(target_position.y - view_center.y) <= view_size.y * 0.5
+
 func get_world_delta(real_delta: float) -> float:
 	return real_delta * FOCUS_TIME_SCALE if focus_active else real_delta
 
@@ -313,6 +328,31 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 	if can_activate:
 		player.focus_charge = maxf(0.0, player.focus_charge - real_delta * FOCUS_DRAIN_RATE)
 	focus_active = can_activate and player.focus_charge > 0.0
+
+func _update_auto_aim() -> void:
+	player.auto_aim_active = auto_aim_active and started and not paused and not over
+	if not player.auto_aim_active:
+		auto_aim_target = null
+		return
+	var view_center: Vector2 = player.global_position
+	var view_size: Vector2 = get_viewport().get_visible_rect().size
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	if camera != null:
+		view_center = camera.get_screen_center_position()
+		view_size /= camera.zoom
+	var nearest_distance_squared := INF
+	auto_aim_target = null
+	for candidate in police + kids:
+		if not is_instance_valid(candidate) or not candidate.can_be_auto_aimed():
+			continue
+		if not is_in_auto_aim_view(candidate.global_position, view_center, view_size):
+			continue
+		var distance_squared: float = player.global_position.distance_squared_to(candidate.global_position)
+		if distance_squared < nearest_distance_squared:
+			nearest_distance_squared = distance_squared
+			auto_aim_target = candidate
+	if auto_aim_target != null:
+		player.aim_at(auto_aim_target.global_position)
 
 static func choose_patrol_rank(current_score: int, roll: float) -> String:
 	var available := [{"id": "officer", "weight": 2.4}]
@@ -1137,6 +1177,9 @@ func on_player_hit() -> void:
 		started = false
 		paused = false
 		player.active = false
+		auto_aim_active = false
+		auto_aim_target = null
+		player.auto_aim_active = false
 		_sync_focus_visuals()
 		title_label.text = "FIN DE LA PARTIDA"
 		help_label.text = "La policía te alcanzó. Puntaje: %d" % score
@@ -1195,11 +1238,14 @@ func _reset_run() -> void:
 	player.boost_timer = 0.0
 	player.focus_charge = 0.0
 	player.focus_active = false
+	player.auto_aim_active = false
 	player.afterimages.clear()
 	player.afterimage_capture_timer = 0.0
 	player.afterimage_next_color = 0
 	focus_active = false
 	focus_requires_release = false
+	auto_aim_active = false
+	auto_aim_target = null
 	player.last_hit_absorbed = false
 	player.energy = 100.0
 	player.energy_regen_delay = 0.0
@@ -1241,6 +1287,9 @@ func _reset_run() -> void:
 func _set_paused(value: bool) -> void:
 	paused = value
 	player.active = not value
+	auto_aim_active = false
+	auto_aim_target = null
+	player.auto_aim_active = false
 	_sync_focus_visuals()
 	if value:
 		attack_held = false
