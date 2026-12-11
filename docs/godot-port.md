@@ -79,9 +79,14 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Las granadas avanzan a 360 unidades/s y detonan tras 0.8 s, con daño 8 y radio 140.
 - Ambas armas consumen munición, se integran al inventario y dañan en área con caída proporcional a la distancia; conservan los sprites originales de proyectil y explosión. La munición puede aparecer en drops cuando el jugador posee el arma.
 
+### Hito 13: láser y lanzallamas del jugador
+
+- El láser alcanza el borde del mapa en hasta 0.35 s, consume una carga al iniciar y otra cada 0.3 s, y daña cada objetivo cada 0.3 s mientras se mantiene el clic.
+- El lanzallamas conserva la llamarada animada; crece hasta 130 unidades en 0.12 s, consume combustible y daña cada 0.1 s mientras se mantiene el clic.
+- Al soltar el botón o pausar, ambos ataques se detienen. Sin munición, el ataque vuelve a los puños.
+
 ### Pendiente de portar
 
-- Rayo láser y lanzallamas con sus ataques sostenidos y proyectiles.
 - Curación, consumibles, drops y la progresión de desbloqueos.
 - Otros vehículos, rangos policiales posteriores, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
@@ -99,9 +104,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Niños y rutina de casas de `js/game.js` | `scripts/trick_or_treater.gd`, `scripts/main.gd` |
 | Navaja, pistola y pickups de `js/game.js` | `scripts/player.gd`, `scripts/weapon_pickup.gd`, `scripts/player_projectile.gd`, `scripts/main.gd` |
 | Armas explosivas y efectos de `js/game.js` | `scripts/player_projectile.gd`, `scripts/explosion_effect.gd`, `scripts/main.gd` |
+| Láser y lanzallamas sostenidos | `scripts/player_laser.gd`, `scripts/player_flame.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd` y `godot --headless --path . --script res://tests/godot_explosives_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd`, `godot --headless --path . --script res://tests/godot_explosives_test.gd` y `godot --headless --path . --script res://tests/godot_sustained_weapons_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.

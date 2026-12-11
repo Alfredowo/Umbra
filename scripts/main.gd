@@ -6,6 +6,8 @@ const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
 const EnemyProjectileScript := preload("res://scripts/enemy_projectile.gd")
 const ExplosionEffectScript := preload("res://scripts/explosion_effect.gd")
+const PlayerLaserScript := preload("res://scripts/player_laser.gd")
+const PlayerFlameScript := preload("res://scripts/player_flame.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -25,6 +27,8 @@ var pickups: Array[Node2D] = []
 var projectiles: Array[Node2D] = []
 var enemy_projectiles: Array[Node2D] = []
 var explosions: Array[Node2D] = []
+var player_laser: Node2D
+var player_flame: Node2D
 var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
@@ -34,6 +38,8 @@ var hud_label: Label
 var pickup_toast := ""
 var pickup_toast_timer := 0.0
 var attack_held := false
+var laser_trigger_held := false
+var flame_trigger_held := false
 
 func _ready() -> void:
 	player.city_world = city
@@ -58,6 +64,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		attack_held = event.pressed and started and not paused
+		if not attack_held:
+			laser_trigger_held = false
+			flame_trigger_held = false
+			if player_laser != null:
+				if player.weapon_index == 7:
+					player.attack_cooldown = 0.0
+				remove_player_laser(player_laser)
+			if player_flame != null:
+				remove_player_flame(player_flame)
 		if attack_held:
 			player.aim_at(get_global_mouse_position())
 			_attack_with_fists()
@@ -385,6 +400,33 @@ func remove_pickup(pickup: Node2D) -> void:
 	pickup.queue_free()
 
 func _attack_with_fists() -> void:
+	if player.weapon_index in [7, 8] and player.owns_weapons[player.weapon_index]:
+		var is_laser: bool = player.weapon_index == 7
+		if (is_laser and laser_trigger_held) or (not is_laser and flame_trigger_held):
+			return
+		if player.attack_cooldown > 0.0:
+			return
+		if player.ammo[player.weapon_index] > 0:
+			var started_attack: bool = player.start_laser_attack() if is_laser else player.start_flamethrower_attack()
+			if started_attack:
+				if is_laser:
+					laser_trigger_held = true
+					player_laser = PlayerLaserScript.new()
+					player_laser.configure(self)
+					add_child(player_laser)
+				else:
+					flame_trigger_held = true
+					player_flame = PlayerFlameScript.new()
+					player_flame.configure(self)
+					add_child(player_flame)
+				player.queue_redraw()
+			return
+		if is_laser:
+			laser_trigger_held = true
+		else:
+			flame_trigger_held = true
+		pickup_toast = "SIN MUNICIÓN · GOLPE"
+		pickup_toast_timer = 1.2
 	if player.weapon_index in [2, 3, 4, 5, 6] and player.owns_weapons[player.weapon_index]:
 		if player.attack_cooldown > 0.0:
 			return
@@ -451,7 +493,8 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			score += target.score_value
 			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
-				var weapon_drop_amount := 3 if weapon_drop_index == 4 else (2 if weapon_drop_index == 5 else (30 if weapon_drop_index == 6 else (5 if weapon_drop_index == 3 else 8)))
+				var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+				var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
 				_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
 			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
 				var owned_ammo_weapons: Array[int] = []
@@ -460,7 +503,8 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 						owned_ammo_weapons.append(ammo_weapon)
 				var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
 				var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)] if not owned_ammo_weapons.is_empty() else fallback_ammo_weapon
-				var ammo_drop_amount := 3 if ammo_weapon_index == 4 else (2 if ammo_weapon_index == 5 else (30 if ammo_weapon_index == 6 else (5 if ammo_weapon_index == 3 else 8)))
+				var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+				var ammo_drop_amount: int = ammo_drop_amounts[ammo_weapon_index]
 				_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amount)
 		target.queue_free()
 
@@ -529,6 +573,21 @@ func detonate_projectile(projectile: Node2D, at_position: Vector2) -> void:
 	explosions.append(effect)
 	remove_projectile(projectile)
 
+func ray_length_to_world_edge(origin: Vector2, direction: Vector2) -> float:
+	var horizontal := (CityWorld.MAP_SIZE.x - origin.x) / direction.x if direction.x > 0.0 else (-origin.x / direction.x if direction.x < 0.0 else INF)
+	var vertical := (CityWorld.MAP_SIZE.y - origin.y) / direction.y if direction.y > 0.0 else (-origin.y / direction.y if direction.y < 0.0 else INF)
+	return maxf(0.0, minf(horizontal, vertical))
+
+func remove_player_laser(effect: Node2D) -> void:
+	if player_laser == effect:
+		player_laser = null
+	effect.queue_free()
+
+func remove_player_flame(effect: Node2D) -> void:
+	if player_flame == effect:
+		player_flame = null
+	effect.queue_free()
+
 func remove_explosion(effect: Node2D) -> void:
 	explosions.erase(effect)
 	effect.queue_free()
@@ -563,6 +622,12 @@ func _reset_run() -> void:
 	for effect in explosions:
 		effect.queue_free()
 	explosions.clear()
+	if player_laser != null:
+		player_laser.queue_free()
+		player_laser = null
+	if player_flame != null:
+		player_flame.queue_free()
+		player_flame = null
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
 	player.energy = 100.0
@@ -587,6 +652,8 @@ func _reset_run() -> void:
 	pickup_toast = ""
 	pickup_toast_timer = 0.0
 	attack_held = false
+	laser_trigger_held = false
+	flame_trigger_held = false
 	score = 0
 	kill_count = 0
 	patrol_spawn_timer = 0.0
@@ -598,6 +665,14 @@ func _set_paused(value: bool) -> void:
 	player.active = not value
 	if value:
 		attack_held = false
+		laser_trigger_held = false
+		flame_trigger_held = false
+		if player_laser != null:
+			if player.weapon_index == 7:
+				player.attack_cooldown = 0.0
+			remove_player_laser(player_laser)
+		if player_flame != null:
+			remove_player_flame(player_flame)
 		title_label.text = "PAUSA"
 		help_label.text = "La partida está en pausa."
 		action_button.text = "REANUDAR"

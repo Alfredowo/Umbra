@@ -79,6 +79,12 @@ func current_weapon_name() -> String:
 		6:
 			if owns_weapons[6]:
 				return "AMETRALLADORA · %d" % ammo[6]
+		7:
+			if owns_weapons[7]:
+				return "RAYO LÁSER · %d" % ammo[7]
+		8:
+			if owns_weapons[8]:
+				return "LANZALLAMAS · %d" % ammo[8]
 	return "PUÑOS"
 
 func start_pistol_attack() -> bool:
@@ -138,6 +144,30 @@ func start_grenade_attack() -> bool:
 	attack_animation_duration = FIST_ANIMATION_DURATION
 	attack_weapon = 5
 	last_attack_damage = 8
+	last_attack_started = true
+	return true
+
+func start_laser_attack() -> bool:
+	if not owns_weapons[7] or ammo[7] <= 0 or attack_cooldown > 0.0:
+		return false
+	ammo[7] -= 1
+	attack_cooldown = 0.3
+	attack_timer = FIST_ANIMATION_DURATION
+	attack_animation_duration = FIST_ANIMATION_DURATION
+	attack_weapon = 7
+	last_attack_damage = 2
+	last_attack_started = true
+	return true
+
+func start_flamethrower_attack() -> bool:
+	if not owns_weapons[8] or ammo[8] <= 0 or attack_cooldown > 0.0:
+		return false
+	ammo[8] -= 1
+	attack_cooldown = 0.1
+	attack_timer = FIST_ANIMATION_DURATION
+	attack_animation_duration = FIST_ANIMATION_DURATION
+	attack_weapon = 8
+	last_attack_damage = 1
 	last_attack_started = true
 	return true
 
