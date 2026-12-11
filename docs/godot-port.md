@@ -222,6 +222,11 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - `start-game.bat` abre la compilación nativa `builds/Umbral.exe` y muestra cómo generarla si todavía no existe.
 - El prototipo web se conserva como referencia y se inicia con `start-web-prototype.bat`.
 
+### Hito 37: medición opcional de FPS
+
+- F3 muestra u oculta un contador de FPS para evaluar el rendimiento en equipos de prueba; permanece oculto durante el juego normal.
+- La lectura se actualiza cuatro veces por segundo y no cambia las reglas ni el renderizado del juego cuando está oculta.
+
 ### Pendiente de portar
 
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.

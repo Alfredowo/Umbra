@@ -18,6 +18,16 @@ func _initialize() -> void:
 	assert(not scene.heals_label.visible)
 	assert(not scene.candies_label.visible)
 	assert(not scene.waves_label.visible)
+	assert(not scene.fps_label.visible)
+	var fps_toggle := InputEventKey.new()
+	fps_toggle.pressed = true
+	fps_toggle.keycode = KEY_F3
+	scene._unhandled_key_input(fps_toggle)
+	assert(scene.fps_label.visible)
+	scene._process(0.5)
+	assert(scene.fps_label.text.begins_with("FPS "))
+	scene._unhandled_key_input(fps_toggle)
+	assert(not scene.fps_label.visible)
 	scene._start_game()
 	scene.player.health = 4
 	scene._process(0.0)

@@ -81,6 +81,9 @@ var energy_bar: ProgressBar
 var score_value_label: Label
 var clock_label: Label
 var controls_label: Label
+var fps_label: Label
+var fps_overlay_visible := false
+var fps_refresh_timer := 0.0
 var weapon_rows: Array[HBoxContainer] = []
 var weapon_name_labels: Array[Label] = []
 var weapon_ammo_labels: Array[Label] = []
@@ -122,7 +125,11 @@ func _ready() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE and settings_screen.visible:
+	if event.keycode == KEY_F3:
+		fps_overlay_visible = not fps_overlay_visible
+		fps_label.visible = fps_overlay_visible
+		fps_refresh_timer = 0.0
+	elif event.keycode == KEY_ESCAPE and settings_screen.visible:
 		_close_settings()
 	elif event.keycode == KEY_ESCAPE and started:
 		_set_paused(not paused)
@@ -175,6 +182,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_weapon(1)
 
 func _process(delta: float) -> void:
+	if fps_overlay_visible:
+		fps_refresh_timer -= delta
+		if fps_refresh_timer <= 0.0:
+			fps_label.text = "FPS %d" % Engine.get_frames_per_second()
+			fps_refresh_timer = 0.25
 	if started and not paused:
 		_update_focus(delta, Input.is_key_pressed(KEY_SHIFT))
 		_sync_focus_visuals()
@@ -479,6 +491,22 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	clock_label.add_theme_font_size_override("font_size", 13)
 	clock_label.add_theme_color_override("font_color", Color("e8dfce"))
 	layer.add_child(clock_label)
+	fps_label = Label.new()
+	fps_label.anchor_left = 1.0
+	fps_label.anchor_right = 1.0
+	fps_label.offset_left = -104.0
+	fps_label.offset_right = -16.0
+	fps_label.offset_top = 160.0
+	fps_label.offset_bottom = 184.0
+	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fps_label.add_theme_font_size_override("font_size", 13)
+	fps_label.add_theme_color_override("font_color", Color("ded8cb"))
+	fps_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.04, 0.07, 0.9))
+	fps_label.add_theme_constant_override("shadow_offset_x", 1)
+	fps_label.add_theme_constant_override("shadow_offset_y", 1)
+	fps_label.tooltip_text = "Fotogramas por segundo · F3"
+	fps_label.visible = false
+	layer.add_child(fps_label)
 	controls_label = Label.new()
 	controls_label.anchor_left = 0.0
 	controls_label.anchor_right = 1.0
