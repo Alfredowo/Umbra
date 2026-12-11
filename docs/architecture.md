@@ -1,6 +1,8 @@
-# Arquitectura del prototipo
+# Arquitectura del juego
 
-El juego es un prototipo local para navegador. Está implementado con Canvas y módulos JavaScript, sin un paso de compilación documentado.
+La versión principal es el juego nativo de escritorio en Godot 4.7.2. El prototipo web Canvas se conserva como referencia para revisar reglas, arte y comportamiento durante la validación de paridad; se inicia por separado con `start-web-prototype.bat`.
+
+Esta tabla describe la arquitectura del prototipo web de referencia:
 
 | Archivo | Responsabilidad |
 | --- | --- |
