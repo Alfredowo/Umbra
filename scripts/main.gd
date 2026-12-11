@@ -5,6 +5,7 @@ const KidScript := preload("res://scripts/trick_or_treater.gd")
 const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
 const EnemyProjectileScript := preload("res://scripts/enemy_projectile.gd")
+const ExplosionEffectScript := preload("res://scripts/explosion_effect.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -23,6 +24,7 @@ var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
 var projectiles: Array[Node2D] = []
 var enemy_projectiles: Array[Node2D] = []
+var explosions: Array[Node2D] = []
 var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
@@ -47,16 +49,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_start_game()
 	elif event.keycode == KEY_SPACE and started and not paused:
 		player.try_start_dash()
-	elif started and not paused and event.keycode == KEY_1:
-		_select_weapon(0)
-	elif started and not paused and event.keycode == KEY_2:
-		_select_weapon(1)
-	elif started and not paused and event.keycode == KEY_3:
-		_select_weapon(2)
-	elif started and not paused and event.keycode == KEY_4:
-		_select_weapon(3)
-	elif started and not paused and event.keycode == KEY_7:
-		_select_weapon(6)
+	elif started and not paused and event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		_select_weapon(event.keycode - KEY_1)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and started and not paused:
@@ -391,7 +385,7 @@ func remove_pickup(pickup: Node2D) -> void:
 	pickup.queue_free()
 
 func _attack_with_fists() -> void:
-	if player.weapon_index in [2, 3, 6] and player.owns_weapons[player.weapon_index]:
+	if player.weapon_index in [2, 3, 4, 5, 6] and player.owns_weapons[player.weapon_index]:
 		if player.attack_cooldown > 0.0:
 			return
 		var selected_weapon: int = player.weapon_index
@@ -402,6 +396,10 @@ func _attack_with_fists() -> void:
 					attack_started = player.start_pistol_attack()
 				3:
 					attack_started = player.start_shotgun_attack()
+				4:
+					attack_started = player.start_bazooka_attack()
+				5:
+					attack_started = player.start_grenade_attack()
 				6:
 					attack_started = player.start_machinegun_attack()
 			if attack_started:
@@ -410,10 +408,14 @@ func _attack_with_fists() -> void:
 					var spread_angle := (-0.28 + 0.14 * pellet_index) if selected_weapon == 3 else 0.0
 					var shot_direction: Vector2 = player.aim_direction.rotated(spread_angle)
 					var projectile = ProjectileScript.new()
-					var speed := 500.0 if selected_weapon == 3 else (610.0 if selected_weapon == 6 else 580.0)
-					var damage := 1 if selected_weapon == 3 else 2
-					var max_range := 195.0 if selected_weapon == 3 else -1.0
-					projectile.configure(self, shot_direction * speed, damage, max_range, selected_weapon == 3, selected_weapon == 6)
+					var speed := 420.0 if selected_weapon == 4 else (360.0 if selected_weapon == 5 else (500.0 if selected_weapon == 3 else (610.0 if selected_weapon == 6 else 580.0)))
+					var damage := 9 if selected_weapon == 4 else (8 if selected_weapon == 5 else (1 if selected_weapon == 3 else 2))
+					var max_range := 520.0 if selected_weapon == 4 else (300.0 if selected_weapon == 5 else (195.0 if selected_weapon == 3 else -1.0))
+					var blast_radius := 58.0 if selected_weapon == 4 else (140.0 if selected_weapon == 5 else 0.0)
+					var fuse := 0.8 if selected_weapon == 5 else 0.0
+					var collides_with_buildings := selected_weapon in [2, 3, 6]
+					var projectile_type := "rocket" if selected_weapon == 4 else ("grenade" if selected_weapon == 5 else "bullet")
+					projectile.configure(self, shot_direction * speed, damage, max_range, selected_weapon == 3, selected_weapon == 6, blast_radius, fuse, collides_with_buildings, projectile_type)
 					projectile.position = player.global_position + shot_direction * 22.0
 					add_child(projectile)
 					projectiles.append(projectile)
@@ -449,7 +451,7 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			score += target.score_value
 			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
-				var weapon_drop_amount := 30 if weapon_drop_index == 6 else (5 if weapon_drop_index == 3 else 8)
+				var weapon_drop_amount := 3 if weapon_drop_index == 4 else (2 if weapon_drop_index == 5 else (30 if weapon_drop_index == 6 else (5 if weapon_drop_index == 3 else 8)))
 				_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
 			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
 				var owned_ammo_weapons: Array[int] = []
@@ -458,7 +460,7 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 						owned_ammo_weapons.append(ammo_weapon)
 				var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
 				var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)] if not owned_ammo_weapons.is_empty() else fallback_ammo_weapon
-				var ammo_drop_amount := 30 if ammo_weapon_index == 6 else (5 if ammo_weapon_index == 3 else 8)
+				var ammo_drop_amount := 3 if ammo_weapon_index == 4 else (2 if ammo_weapon_index == 5 else (30 if ammo_weapon_index == 6 else (5 if ammo_weapon_index == 3 else 8)))
 				_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amount)
 		target.queue_free()
 
@@ -487,22 +489,49 @@ func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector
 	projectile.queue_redraw()
 
 func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
-	if city.segment_intersects_building(start, finish, 2.0):
+	if projectile.collides_with_buildings and city.segment_intersects_building(start, finish, 2.0):
 		remove_projectile(projectile)
 		return
 	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
-		remove_projectile(projectile)
+		if projectile.explosion_radius > 0.0:
+			detonate_projectile(projectile, finish)
+		else:
+			remove_projectile(projectile)
 		return
 	for target in police + kids:
 		if not is_instance_valid(target) or target.health <= 0:
 			continue
 		var closest_point := Geometry2D.get_closest_point_to_segment(target.global_position, start, finish)
 		if target.global_position.distance_to(closest_point) < 20.0:
-			_apply_attack_damage(target, projectile.damage)
-			remove_projectile(projectile)
+			if projectile.explosion_radius > 0.0:
+				detonate_projectile(projectile, finish)
+			else:
+				_apply_attack_damage(target, projectile.damage)
+				remove_projectile(projectile)
 			return
 	projectile.global_position = finish
 	projectile.queue_redraw()
+
+func detonate_projectile(projectile: Node2D, at_position: Vector2) -> void:
+	if not projectiles.has(projectile):
+		return
+	for target in police + kids:
+		if not is_instance_valid(target) or target.health <= 0 or target.get("intangible") == true:
+			continue
+		var distance := target.global_position.distance_to(at_position)
+		if distance <= projectile.explosion_radius:
+			var scaled_damage := maxi(1, roundi(projectile.damage * (1.0 - distance / projectile.explosion_radius)))
+			_apply_attack_damage(target, scaled_damage)
+	var effect = ExplosionEffectScript.new()
+	effect.configure(self, projectile.explosion_radius)
+	effect.position = at_position
+	add_child(effect)
+	explosions.append(effect)
+	remove_projectile(projectile)
+
+func remove_explosion(effect: Node2D) -> void:
+	explosions.erase(effect)
+	effect.queue_free()
 
 func on_player_hit() -> void:
 	if player.health <= 0:
@@ -531,6 +560,9 @@ func _reset_run() -> void:
 	for projectile in enemy_projectiles:
 		projectile.queue_free()
 	enemy_projectiles.clear()
+	for effect in explosions:
+		effect.queue_free()
+	explosions.clear()
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
 	player.energy = 100.0

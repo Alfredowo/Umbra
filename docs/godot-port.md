@@ -73,9 +73,15 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - La camioneta dispara a 370 unidades/s cada 0.32–0.57 s; puede dejar la ametralladora, que dispara a 610 unidades/s y consume hasta 30 balas a 0.105 s por disparo.
 - Mantener el clic dispara de nuevo al terminar el enfriamiento; soltarlo o pausar detiene el fuego.
 
+### Hito 12: bazuca y granadas
+
+- La bazuca dispara cohetes a 420 unidades/s, con daño 9, alcance 520 y explosión de radio 58 al impactar o agotar el alcance.
+- Las granadas avanzan a 360 unidades/s y detonan tras 0.8 s, con daño 8 y radio 140.
+- Ambas armas consumen munición, se integran al inventario y dañan en área con caída proporcional a la distancia; conservan los sprites originales de proyectil y explosión. La munición puede aparecer en drops cuando el jugador posee el arma.
+
 ### Pendiente de portar
 
-- Bazuca, granadas, rayo láser y lanzallamas con sus proyectiles.
+- Rayo láser y lanzallamas con sus ataques sostenidos y proyectiles.
 - Curación, consumibles, drops y la progresión de desbloqueos.
 - Otros vehículos, rangos policiales posteriores, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
@@ -92,9 +98,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Primer combate y policía de `js/game.js` | `scripts/player.gd`, `scripts/police.gd`, `scripts/main.gd` |
 | Niños y rutina de casas de `js/game.js` | `scripts/trick_or_treater.gd`, `scripts/main.gd` |
 | Navaja, pistola y pickups de `js/game.js` | `scripts/player.gd`, `scripts/weapon_pickup.gd`, `scripts/player_projectile.gd`, `scripts/main.gd` |
+| Armas explosivas y efectos de `js/game.js` | `scripts/player_projectile.gd`, `scripts/explosion_effect.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd` y `godot --headless --path . --script res://tests/godot_machinegun_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd` y `godot --headless --path . --script res://tests/godot_explosives_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
