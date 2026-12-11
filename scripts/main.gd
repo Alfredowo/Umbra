@@ -34,6 +34,13 @@ const FOCUS_CANDY_CHARGE := 45.0
 const FOCUS_DRAIN_RATE := 8.0
 const FOCUS_TIME_SCALE := 0.35
 const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
+const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
+const MIN_WINDOW_SIZE := Vector2i(1280, 720)
+const LEFT_HUD_X := 22.0
+const LEFT_HUD_TOP := 20.0
+const LEFT_HUD_ENERGY_TOP := 62.0
+const LEFT_HUD_RESOURCES_TOP := 80.0
+const LEFT_HUD_WEAPONS_TOP := 122.0
 
 @onready var city = $City
 @onready var player = $Player
@@ -102,6 +109,9 @@ var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
 var armor_feedback_timer := 0.0
 var focus_feedback_timer := 0.0
+var vitals_row: HBoxContainer
+var resources_row: HBoxContainer
+var weapon_panel: PanelContainer
 var heals_label: Label
 var candies_label: Label
 var waves_label: Label
@@ -127,8 +137,35 @@ var attack_held := false
 var laser_trigger_held := false
 var flame_trigger_held := false
 
+static func ui_scale_for_window(window_size: Vector2i) -> float:
+	var ratio := minf(float(window_size.x) / REFERENCE_WINDOW_SIZE.x, float(window_size.y) / REFERENCE_WINDOW_SIZE.y)
+	return maxf(1.0, floorf(ratio * 4.0) / 4.0)
+
+static func toggled_window_mode(mode: int) -> int:
+	return DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN
+
+static func camera_limit_rect(view_world_size: Vector2) -> Rect2i:
+	var margin := Vector2(minf(view_world_size.x / 4.0, CityWorld.EXTERIOR_MARGIN), minf(view_world_size.y / 4.0, CityWorld.EXTERIOR_MARGIN))
+	var start := Vector2i(-margin)
+	return Rect2i(start, Vector2i(CityWorld.MAP_SIZE + margin) - start)
+
+func _update_display_scale() -> void:
+	var window := get_window()
+	window.min_size = MIN_WINDOW_SIZE
+	if window.size.x < MIN_WINDOW_SIZE.x or window.size.y < MIN_WINDOW_SIZE.y:
+		window.size = window.size.max(MIN_WINDOW_SIZE)
+	window.content_scale_factor = ui_scale_for_window(window.size)
+	var camera: Camera2D = player.get_node("Camera2D")
+	var limits := camera_limit_rect(get_viewport_rect().size / camera.zoom)
+	camera.limit_left = limits.position.x
+	camera.limit_top = limits.position.y
+	camera.limit_right = limits.end.x
+	camera.limit_bottom = limits.end.y
+
 func _ready() -> void:
 	player.city_world = city
+	get_window().size_changed.connect(_update_display_scale)
+	_update_display_scale()
 	city.z_index = -1
 	world_brightness = CanvasModulate.new()
 	world_brightness.color = Color(1.2, 1.2, 1.2, 1.0)
@@ -147,6 +184,10 @@ func _create_lamp_posts() -> void:
 		lamp_posts.append(post)
 
 func _sync_world_depths() -> void:
+	var ground_actors: Array = [player]
+	ground_actors.append_array(police)
+	ground_actors.append_array(kids)
+	city.update_roof_occlusion(ground_actors)
 	player.z_index = clampi(floori(player.global_position.y + 12.0), 0, 4095)
 	for actor in police:
 		if is_instance_valid(actor):
@@ -386,8 +427,8 @@ func _create_interface() -> void:
 	hud_label.visible = false
 	layer.add_child(hud_label)
 	gameplay_hud.append(hud_label)
-	var vitals_row := HBoxContainer.new()
-	vitals_row.position = Vector2(22, 48)
+	vitals_row = HBoxContainer.new()
+	vitals_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_TOP)
 	vitals_row.add_theme_constant_override("separation", 3)
 	layer.add_child(vitals_row)
 	gameplay_hud.append(vitals_row)
@@ -415,8 +456,8 @@ func _create_interface() -> void:
 		armor_icon.tooltip_text = "El chaleco absorbe un impacto"
 		vitals_row.add_child(armor_icon)
 		armor_icons.append(armor_icon)
-	var resources_row := HBoxContainer.new()
-	resources_row.position = Vector2(22, 106)
+	resources_row = HBoxContainer.new()
+	resources_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_RESOURCES_TOP)
 	resources_row.add_theme_constant_override("separation", 12)
 	layer.add_child(resources_row)
 	gameplay_hud.append(resources_row)
@@ -457,7 +498,7 @@ func _create_interface() -> void:
 	layer.add_child(focus_bar)
 	gameplay_hud.append(focus_bar)
 	energy_bar = ProgressBar.new()
-	energy_bar.position = Vector2(22, 88)
+	energy_bar.position = Vector2(LEFT_HUD_X, LEFT_HUD_ENERGY_TOP)
 	energy_bar.custom_minimum_size = Vector2(180, 10)
 	energy_bar.max_value = 100.0
 	energy_bar.show_percentage = false
@@ -542,8 +583,8 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	panel_style.content_margin_right = 10
 	panel_style.content_margin_top = 8
 	panel_style.content_margin_bottom = 8
-	var weapon_panel := PanelContainer.new()
-	weapon_panel.position = Vector2(22, 160)
+	weapon_panel = PanelContainer.new()
+	weapon_panel.position = Vector2(LEFT_HUD_X, LEFT_HUD_WEAPONS_TOP)
 	weapon_panel.custom_minimum_size = Vector2(220, 0)
 	weapon_panel.add_theme_stylebox_override("panel", panel_style)
 	layer.add_child(weapon_panel)

@@ -8,7 +8,7 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 ## Trabajo activo
 
-- **Cierre de la migración a Godot:** completar la auditoría de paridad visual, colisiones, pantalla completa, fondo exterior y HUD. La lista verificable está en [Pendientes de paridad visual](docs/godot-port.md#pendientes-de-paridad-visual); la migración no se considera cerrada hasta resolverla y volver a validar el juego.
+- **Cierre de la migración a Godot:** la lista de paridad visual está resuelta (hito 39). Falta revisar a mano `builds/Umbra.exe` (ya regenerado); las diferencias aceptadas están en [Diferencias conocidas](docs/godot-port.md#diferencias-conocidas).
 
 ## Orden sugerido
 

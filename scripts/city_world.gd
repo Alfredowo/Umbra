@@ -12,6 +12,12 @@ const LAMP_COLLISION_HALF_SIZE := Vector2(11, 11)
 const LAMP_BASE_OFFSET := 21.0
 const LAMP_POST_SIZE := Vector2(40, 52)
 const SIDEWALK_CORNER_SIZE := 32
+const EXTERIOR_MARGIN := 640.0
+const EXTERIOR_COLOR := Color("151622")
+const ROOF_OCCLUSION_HEIGHT := 40.0
+const ROOF_OCCLUSION_Z := 4000
+const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
+const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
 
 const ASPHALT := preload("res://assets/sprites/autumn-asphalt-tile.webp")
 const SIDEWALK := preload("res://assets/sprites/autumn-sidewalk-tile.webp")
@@ -21,6 +27,20 @@ const HOUSES := preload("res://assets/sprites/autumn-house-facade-atlas.webp")
 const PROPS := preload("res://assets/sprites/city-props-atlas.webp")
 const SpriteFit := preload("res://scripts/sprite_fit.gd")
 
+class RoofOccluder extends Node2D:
+	var building_rect := Rect2()
+	var facade := 0
+
+	func _draw() -> void:
+		var region := SpriteFit.atlas_region(HOUSES, 2, 2, facade)
+		var bounds := SpriteFit.opaque_bounds(HOUSES, region)
+		var clipped := SpriteFit.clipped_fit(bounds, building_rect, CityWorld.roof_occlusion_rect(building_rect))
+		if clipped.is_empty():
+			return
+		draw_texture_rect_region(HOUSES, clipped["destination"], clipped["source"])
+
+var roof_occluders: Dictionary = {}
+var occluding_buildings: Array = []
 var buildings: Array[Dictionary] = []
 var buildings_by_block: Dictionary = {}
 var gardens: Array[Rect2] = []
@@ -43,6 +63,25 @@ static func building_rect(block_x: int, block_y: int, placement_index: int) -> R
 
 static func building_collision_rect(building: Rect2) -> Rect2:
 	return Rect2(building.position + Vector2(1, 32), building.size - Vector2(9, 40))
+
+static func exterior_ground_rect() -> Rect2:
+	return Rect2(Vector2(-EXTERIOR_MARGIN, -EXTERIOR_MARGIN), MAP_SIZE + Vector2(EXTERIOR_MARGIN, EXTERIOR_MARGIN) * 2.0)
+
+static func exterior_street_rects() -> Array[Rect2]:
+	return [
+		Rect2(0, MAP_SIZE.y, MAP_SIZE.x + STREET_WIDTH, STREET_WIDTH),
+		Rect2(MAP_SIZE.x, 0, STREET_WIDTH, MAP_SIZE.y + STREET_WIDTH)
+	]
+
+static func sidewalk_piece_is_inside_map(piece: Rect2) -> bool:
+	return piece.intersects(Rect2(Vector2.ZERO, MAP_SIZE))
+
+static func roof_occlusion_rect(building: Rect2) -> Rect2:
+	return Rect2(building.position, Vector2(building.size.x, ROOF_OCCLUSION_HEIGHT))
+
+static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2) -> bool:
+	var collision := building_collision_rect(building)
+	return foot_y >= building.position.y + 10.0 and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
 
 static func sidewalk_band_rect(road_index: int, block_index: int, horizontal: bool, side: int) -> Rect2:
 	var road_start := float(road_index) * BLOCK_SIZE
@@ -91,6 +130,14 @@ func _build_city() -> void:
 				var building := building_rect(column, row, index)
 				var shop := index == 3 and (column + row) % 3 == 0
 				var entry := {"rect": building, "facade": 3 if shop else (buildings.size() + column) % 3, "shop": shop}
+				var occluder := RoofOccluder.new()
+				occluder.building_rect = building
+				occluder.facade = entry["facade"]
+				occluder.z_as_relative = false
+				occluder.z_index = ROOF_OCCLUSION_Z
+				occluder.visible = false
+				add_child(occluder)
+				roof_occluders[entry] = occluder
 				buildings.append(entry)
 				block_buildings.append(entry)
 				var garden_x := column * BLOCK_SIZE + (STREET_WIDTH + 32 if index % 2 == 0 else BLOCK_SIZE / 2 + 66)
@@ -125,6 +172,25 @@ func _build_lamp_glow() -> void:
 	lamp_glow.fill = GradientTexture2D.FILL_RADIAL
 	lamp_glow.fill_from = Vector2(0.5, 0.5)
 	lamp_glow.fill_to = Vector2(1.0, 0.5)
+
+func update_roof_occlusion(actors: Array) -> void:
+	var occluding: Array = []
+	for actor in actors:
+		if not is_instance_valid(actor) or actor.get("airborne") == true:
+			continue
+		var vehicle_type: Variant = actor.get("vehicle_type")
+		var half_width := VEHICLE_OCCLUSION_HALF_WIDTH if vehicle_type != null and vehicle_type != "" and vehicle_type != "specter" else PEDESTRIAN_OCCLUSION_HALF_WIDTH
+		var foot_y: float = actor.global_position.y + PLAYER_FOOT_OFFSET
+		var key := Vector2i(clampi(floori(actor.global_position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(actor.global_position.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
+		for entry in buildings_by_block.get(key, []):
+			if not occluding.has(entry) and building_occludes_actor(foot_y, actor.global_position.x, half_width, entry["rect"]):
+				occluding.append(entry)
+	for entry in occluding_buildings:
+		if not occluding.has(entry):
+			roof_occluders[entry].visible = false
+	for entry in occluding:
+		roof_occluders[entry].visible = true
+	occluding_buildings = occluding
 
 func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
 	if position.x < 0 or position.y < 0 or position.x > MAP_SIZE.x or position.y > MAP_SIZE.y:
@@ -208,9 +274,11 @@ static func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect
 	return true
 
 func _draw() -> void:
+	var ground := exterior_ground_rect()
+	draw_rect(ground, EXTERIOR_COLOR)
 	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("191827"))
-	for x in range(0, int(MAP_SIZE.x), 256):
-		for y in range(0, int(MAP_SIZE.y), 256):
+	for x in range(floori(ground.position.x / 256.0) * 256, ceili(ground.end.x), 256):
+		for y in range(floori(ground.position.y / 256.0) * 256, ceili(ground.end.y), 256):
 			draw_texture_rect(ASPHALT, Rect2(x, y, 256, 256), false)
 	for x in range(0, int(MAP_SIZE.x), int(BLOCK_SIZE)):
 		draw_rect(Rect2(x, 0, STREET_WIDTH, MAP_SIZE.y), Color("1b1a2c82"))
@@ -218,8 +286,51 @@ func _draw() -> void:
 		draw_rect(Rect2(0, y, MAP_SIZE.x, STREET_WIDTH), Color("1b1a2c82"))
 	_draw_sidewalks()
 	_draw_gardens()
+	_draw_block_tint()
 	_draw_lights()
 	_draw_houses_and_decorations()
+	_draw_exterior_street()
+	_draw_map_boundary()
+
+func _draw_block_tint() -> void:
+	for column in CITY_COLUMNS:
+		for row in CITY_ROWS:
+			var origin := Vector2(column, row) * BLOCK_SIZE
+			var inset := Vector2(STREET_WIDTH + 9.0, STREET_WIDTH + 10.0)
+			draw_rect(Rect2(origin + inset, Vector2.ONE * (BLOCK_SIZE - STREET_WIDTH - 20.0)), Color("62604a20"))
+
+func _draw_exterior_street() -> void:
+	var asphalt := Color("171d2bce")
+	var edge := Color("8b74645c")
+	var shadow := Color("1117229c")
+	var width := MAP_SIZE.x
+	var height := MAP_SIZE.y
+	for rect in exterior_street_rects():
+		draw_rect(rect, asphalt)
+	draw_rect(Rect2(0, height + STREET_WIDTH - 3, width + STREET_WIDTH, 3), edge)
+	draw_rect(Rect2(0, height + STREET_WIDTH - 8, width + STREET_WIDTH, 2), shadow)
+	draw_rect(Rect2(width + STREET_WIDTH - 3, 0, 3, height + STREET_WIDTH), edge)
+	draw_rect(Rect2(width + STREET_WIDTH - 8, 0, 2, height + STREET_WIDTH), shadow)
+
+func _draw_map_boundary() -> void:
+	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("77726d"), false, 5.0)
+	var amber := Color("d4a44c")
+	var left := 3.0
+	var top := 3.0
+	var right := MAP_SIZE.x - 3.0
+	var bottom := MAP_SIZE.y - 3.0
+	_draw_dashed_edge(Vector2(left, top), Vector2(right, top), amber)
+	_draw_dashed_edge(Vector2(right, top), Vector2(right, bottom), amber)
+	_draw_dashed_edge(Vector2(right, bottom), Vector2(left, bottom), amber)
+	_draw_dashed_edge(Vector2(left, bottom), Vector2(left, top), amber)
+
+func _draw_dashed_edge(from: Vector2, to: Vector2, color: Color) -> void:
+	var length := from.distance_to(to)
+	var direction := from.direction_to(to)
+	var travelled := 0.0
+	while travelled < length:
+		draw_line(from + direction * travelled, from + direction * minf(travelled + 20.0, length), color, 2.0)
+		travelled += 54.0
 
 func _draw_sidewalks() -> void:
 	var tile_size := Vector2(64, 64)
@@ -227,12 +338,16 @@ func _draw_sidewalks() -> void:
 		for row in CITY_ROWS:
 			for side in 2:
 				var band := sidewalk_band_rect(column, row, false, side)
+				if not sidewalk_piece_is_inside_map(band):
+					continue
 				_draw_repeating_tile(SIDEWALK, band, tile_size)
 				draw_rect(Rect2(band.end.x - 3.0 if side == 0 else band.position.x, band.position.y, 3.0, band.size.y), Color(0.63, 0.57, 0.50, 0.44))
 	for row in range(CITY_ROWS + 1):
 		for column in CITY_COLUMNS:
 			for side in 2:
 				var band := sidewalk_band_rect(row, column, true, side)
+				if not sidewalk_piece_is_inside_map(band):
+					continue
 				_draw_repeating_tile(SIDEWALK, band, tile_size)
 				draw_rect(Rect2(band.position.x, band.end.y - 3.0 if side == 0 else band.position.y, band.size.x, 3.0), Color(0.63, 0.57, 0.50, 0.44))
 	for column in range(CITY_COLUMNS + 1):
@@ -240,6 +355,8 @@ func _draw_sidewalks() -> void:
 			for corner in sidewalk_corner_tiles(column, row):
 				var position: Vector2 = corner["position"]
 				var index: int = int(corner["index"])
+				if not sidewalk_piece_is_inside_map(Rect2(position, Vector2(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE))):
+					continue
 				draw_texture_rect_region(SIDEWALK_CORNERS, Rect2(position, Vector2(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE)), sidewalk_corner_atlas_region(index))
 
 func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -> void:

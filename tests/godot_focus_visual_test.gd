@@ -26,6 +26,12 @@ func _initialize() -> void:
 	player._update_focus_afterimages(0.07)
 	assert(player.afterimages.size() == 2)
 	assert(player.afterimages[0].color != player.afterimages[1].color)
+	assert(player.afterimage_layer != null and player.afterimage_layer.get_parent() == player)
+	assert(player.afterimage_layer.show_behind_parent)
+	assert(player.afterimage_layer.material is ShaderMaterial)
+	assert(player.FOCUS_AFTERIMAGE_ALPHA >= 0.5)
+	for trail_color in player.FOCUS_TRAIL_COLORS:
+		assert(maxf(trail_color.r, maxf(trail_color.g, trail_color.b)) >= 0.95)
 	player.focus_active = false
 	player._update_focus_afterimages(1.0)
 	assert(player.afterimages.is_empty())

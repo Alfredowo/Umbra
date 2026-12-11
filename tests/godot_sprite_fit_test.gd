@@ -1,6 +1,7 @@
 extends SceneTree
 
 const SpriteFit := preload("res://scripts/sprite_fit.gd")
+const Player := preload("res://scripts/player.gd")
 const SOLDIER := preload("res://assets/sprites/soldier-walk-sheet.webp")
 
 func _initialize() -> void:
@@ -21,5 +22,18 @@ func _initialize() -> void:
 	assert(SpriteFit.atlas_region(SOLDIER, 4, 1, 3).position.x == SOLDIER.get_width() * 3 / 4)
 	var small_atlas := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
 	assert(SpriteFit.atlas_scaled_crop(small_atlas, 4, 4, 5, Vector2i(2, 2), Rect2i(1, 0, 1, 2)) == Rect2i(3, 2, 1, 2))
+	var effects := preload("res://assets/sprites/combat-effects-atlas.webp")
+	var bullet_crop := SpriteFit.combat_crop(effects, 0)
+	var bullet_cell := SpriteFit.atlas_region(effects, 4, 4, 0)
+	assert(bullet_crop.size.x >= 58 and bullet_crop.size.x <= 62)
+	assert(bullet_crop.size.y >= 29 and bullet_crop.size.y <= 33)
+	assert(Rect2i(Vector2i.ZERO, bullet_cell.size).encloses(Rect2i(bullet_crop.position - bullet_cell.position, bullet_crop.size)))
+	var measured := SpriteFit.opaque_bounds(effects, bullet_cell)
+	assert(absi(measured.position.x - bullet_crop.position.x) <= 4 and absi(measured.size.x - bullet_crop.size.x) <= 4)
+	var explosion_crop := SpriteFit.combat_crop(effects, 15)
+	assert(explosion_crop.size.x > 150 and explosion_crop.size.x < 200)
+	assert(SpriteFit.combat_crop(effects, 16) == Rect2i())
+	assert(Player.punch_arc_point(0.0) == Vector2(11, -12))
+	assert(Player.punch_arc_point(1.0).is_equal_approx(Vector2(11, 12)))
 	print("Godot sprite fit tests passed")
 	quit()

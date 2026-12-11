@@ -34,6 +34,11 @@ func _initialize() -> void:
 	assert(scene.armor_icons[0].custom_minimum_size.y >= 36.0)
 	var vitals_row := scene.health_icons[0].get_parent() as Control
 	assert(scene.energy_bar.position.y - (vitals_row.position.y + vitals_row.size.y) <= 8.0)
+	assert(vitals_row.position.y <= 24.0)
+	assert(scene.energy_bar.position.y >= vitals_row.position.y + vitals_row.size.y)
+	assert(scene.resources_row.position.y >= scene.energy_bar.position.y + scene.energy_bar.custom_minimum_size.y)
+	assert(scene.weapon_panel.position.y >= scene.resources_row.position.y + 22.0 + 8.0)
+	assert(scene.weapon_panel.position.y + scene.weapon_panel.size.y < 720.0 - 54.0)
 	assert(not scene.controls_label.visible)
 	assert(scene.title_label.text == "UMBRA")
 	assert(not scene.help_label.visible)
