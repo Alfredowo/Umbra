@@ -42,8 +42,8 @@ var attack_weapon := 0
 var last_attack_damage := 1
 var last_attack_started := false
 var weapon_index := 0
-var owns_weapons: Array[bool] = [true, false, false, false]
-var ammo: Array[int] = [0, 0, 0, 0]
+var owns_weapons: Array[bool] = [true, false, false, false, false, false, false, false, false]
+var ammo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 var aim_direction := Vector2.DOWN
 
 func aim_at(world_position: Vector2) -> void:
@@ -70,6 +70,9 @@ func current_weapon_name() -> String:
 		3:
 			if owns_weapons[3]:
 				return "ESCOPETA · %d" % ammo[3]
+		6:
+			if owns_weapons[6]:
+				return "AMETRALLADORA · %d" % ammo[6]
 	return "PUÑOS"
 
 func start_pistol_attack() -> bool:
@@ -93,6 +96,18 @@ func start_shotgun_attack() -> bool:
 	attack_animation_duration = FIST_ANIMATION_DURATION
 	attack_weapon = 3
 	last_attack_damage = 1
+	last_attack_started = true
+	return true
+
+func start_machinegun_attack() -> bool:
+	if not owns_weapons[6] or ammo[6] <= 0 or attack_cooldown > 0.0:
+		return false
+	ammo[6] -= 1
+	attack_cooldown = 0.105
+	attack_timer = FIST_ANIMATION_DURATION
+	attack_animation_duration = FIST_ANIMATION_DURATION
+	attack_weapon = 6
+	last_attack_damage = 2
 	last_attack_started = true
 	return true
 

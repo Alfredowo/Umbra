@@ -67,9 +67,15 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - El vehículo dispara una bala a 300 unidades/s cada 1.20–1.45 s y usa colisión de vehículo al moverse por la ciudad.
 - Puede dejar pistola o escopeta y munición de ambas, con las probabilidades correspondientes a su rango.
 
+### Hito 11: camioneta y ametralladora
+
+- Desde 7,000 puntos, las patrullas nuevas pueden incluir la camioneta con 11 de vida, velocidad de 108 unidades/s, 2,200 puntos y su sprite original.
+- La camioneta dispara a 370 unidades/s cada 0.32–0.57 s; puede dejar la ametralladora, que dispara a 610 unidades/s y consume hasta 30 balas a 0.105 s por disparo.
+- Mantener el clic dispara de nuevo al terminar el enfriamiento; soltarlo o pausar detiene el fuego.
+
 ### Pendiente de portar
 
-- Bazuca, granadas, ametralladora, rayo láser y lanzallamas con sus proyectiles.
+- Bazuca, granadas, rayo láser y lanzallamas con sus proyectiles.
 - Curación, consumibles, drops y la progresión de desbloqueos.
 - Otros vehículos, rangos policiales posteriores, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
@@ -91,4 +97,4 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd` y `godot --headless --path . --script res://tests/godot_patrol_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd` y `godot --headless --path . --script res://tests/godot_machinegun_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
