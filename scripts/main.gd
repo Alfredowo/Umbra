@@ -1,6 +1,7 @@
 extends Node2D
 
 const PoliceScript := preload("res://scripts/police.gd")
+const KidScript := preload("res://scripts/trick_or_treater.gd")
 
 @onready var city = $City
 @onready var player = $Player
@@ -11,6 +12,8 @@ var over := false
 var alerted := false
 var score := 0
 var police: Array[Node2D] = []
+var kids: Array[Node2D] = []
+var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
 var help_label: Label
@@ -19,6 +22,7 @@ var hud_label: Label
 
 func _ready() -> void:
 	player.city_world = city
+	rng.randomize()
 	_create_interface()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -93,12 +97,11 @@ func _start_game() -> void:
 	over = false
 	player.active = true
 	overlay.hide()
+	_spawn_initial_kids()
 	_spawn_initial_police()
 	hud_label.text = "♥♥♥♥♥     ENERGÍA 100/100     0 PUNTOS"
 
 func _spawn_initial_police() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
 	var sectors := range(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
 	sectors.shuffle()
 	for sector in sectors.slice(0, 6):
@@ -109,7 +112,7 @@ func _spawn_initial_police() -> void:
 		var spawn := block_origin + Vector2(320, 320)
 		for attempt in 80:
 			var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
-			if player.position.distance_to(candidate) >= 520.0 and not city.is_position_blocked(candidate, 26.0, 14.0):
+			if player.position.distance_to(candidate) >= 520.0 and not city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0):
 				spawn = candidate
 				break
 		var officer = PoliceScript.new()
@@ -122,16 +125,44 @@ func _spawn_initial_police() -> void:
 		police.append(officer)
 		officer._choose_patrol_target()
 
+func _spawn_initial_kids() -> void:
+	var nearby_buildings: Array[Dictionary] = []
+	for building in city.buildings:
+		var exit_position: Vector2 = KidScript.building_exit(building)
+		var distance := exit_position.distance_to(player.position)
+		if distance > 90.0 and distance < 420.0 and not city.is_position_blocked(exit_position, 10.0, 0.0):
+			nearby_buildings.append(building)
+	if nearby_buildings.is_empty():
+		nearby_buildings = city.buildings
+	for _index in 6:
+		var visit_building: Dictionary = nearby_buildings[rng.randi_range(0, nearby_buildings.size() - 1)]
+		var home_building: Dictionary = KidScript.choose_home_building(city.buildings, visit_building, rng)
+		var kid = KidScript.new()
+		kid.configure(city, self, visit_building, home_building, Vector2.ZERO, rng.randi_range(0, 3), rng)
+		add_child(kid)
+		kids.append(kid)
+
+func remove_kid(kid: Node2D) -> void:
+	kids.erase(kid)
+	kid.queue_free()
+
 func _attack_with_fists() -> void:
-	var target: Node2D = player.start_melee_attack(police)
+	var targets: Array = []
+	targets.append_array(police)
+	targets.append_array(kids)
+	var target: Node2D = player.start_melee_attack(targets)
 	if not player.last_attack_started or target == null:
 		return
 	alerted = true
 	for officer in police:
 		officer.alerted = true
 	if target.take_damage(1):
-		police.erase(target)
-		score += 250
+		if target.get("kind") == "kid":
+			kids.erase(target)
+			score += 50
+		else:
+			police.erase(target)
+			score += 250
 		target.queue_free()
 	player.queue_redraw()
 
@@ -150,6 +181,9 @@ func _reset_run() -> void:
 	for officer in police:
 		officer.queue_free()
 	police.clear()
+	for kid in kids:
+		kid.queue_free()
+	kids.clear()
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
 	player.energy = 100.0
