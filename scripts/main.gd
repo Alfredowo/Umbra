@@ -18,6 +18,8 @@ const REALITY_FLASH_PRELUDE := 0.1165
 const REALITY_FLASH_TRANSITION_IN := 0.066
 const REALITY_FLASH_CHILD_DURATION := 0.38
 const REALITY_FLASH_TRANSITION_OUT := 0.1875
+const TEST_ENEMY_IDS := ["kid", "officer", "soldier", "patrol", "van", "tank", "helicopter", "exosuit", "mech", "ufo", "specter"]
+const TEST_ENEMY_LABELS := ["Niño disfrazado", "Policía", "Soldado", "Patrulla", "Camioneta", "Tanque", "Helicóptero", "Soldado exotraje", "Robot", "OVNI", "Espectro"]
 
 const INITIAL_CITY_PATROL_COUNT := 6
 const REINFORCEMENT_SCORE_STEP := 500
@@ -33,6 +35,7 @@ const FOCUS_TIME_SCALE := 0.35
 var started := false
 var paused := false
 var over := false
+var test_mode := false
 var alerted := false
 var score := 0
 var kill_count := 0
@@ -60,6 +63,11 @@ var overlay: ColorRect
 var title_label: Label
 var help_label: Label
 var action_button: Button
+var test_room_button: Button
+var test_panel: PanelContainer
+var test_enemy_select: OptionButton
+var test_count_input: SpinBox
+var test_status_label: Label
 var hud_label: Label
 var pickup_toast := ""
 var pickup_toast_timer := 0.0
@@ -212,6 +220,13 @@ func _create_interface() -> void:
 	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_button.pressed.connect(_on_action_pressed)
 	layout.add_child(action_button)
+	test_room_button = Button.new()
+	test_room_button.text = "SALA DE PRUEBAS"
+	test_room_button.custom_minimum_size = Vector2(220, 42)
+	test_room_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	test_room_button.visible = OS.has_feature("debug")
+	test_room_button.pressed.connect(_start_test_room)
+	layout.add_child(test_room_button)
 	hud_label = Label.new()
 	hud_label.position = Vector2(22, 18)
 	hud_label.add_theme_font_size_override("font_size", 18)
@@ -267,6 +282,53 @@ func _create_interface() -> void:
 	focus_bar.tooltip_text = "Carga de Ultra Instinto"
 	_style_meter(focus_bar, Color("b994e8"))
 	layer.add_child(focus_bar)
+	_create_test_room_panel(layer)
+
+func _create_test_room_panel(layer: CanvasLayer) -> void:
+	test_panel = PanelContainer.new()
+	test_panel.anchor_left = 1.0
+	test_panel.anchor_right = 1.0
+	test_panel.offset_left = -330.0
+	test_panel.offset_right = -18.0
+	test_panel.offset_top = 18.0
+	test_panel.offset_bottom = 284.0
+	test_panel.visible = false
+	layer.add_child(test_panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	test_panel.add_child(content)
+	var heading := Label.new()
+	heading.text = "SALA DE PRUEBAS"
+	heading.add_theme_font_size_override("font_size", 20)
+	content.add_child(heading)
+	test_enemy_select = OptionButton.new()
+	for index in TEST_ENEMY_IDS.size():
+		test_enemy_select.add_item(TEST_ENEMY_LABELS[index])
+		test_enemy_select.set_item_metadata(index, TEST_ENEMY_IDS[index])
+	content.add_child(test_enemy_select)
+	test_count_input = SpinBox.new()
+	test_count_input.min_value = 1
+	test_count_input.max_value = 8
+	test_count_input.step = 1
+	test_count_input.value = 1
+	test_count_input.prefix = "CANTIDAD "
+	content.add_child(test_count_input)
+	var spawn_button := Button.new()
+	spawn_button.text = "GENERAR"
+	spawn_button.pressed.connect(_on_test_spawn_pressed)
+	content.add_child(spawn_button)
+	var reset_button := Button.new()
+	reset_button.text = "REINICIAR SALA"
+	reset_button.pressed.connect(_reset_test_room)
+	content.add_child(reset_button)
+	var exit_button := Button.new()
+	exit_button.text = "VOLVER AL MENÚ"
+	exit_button.pressed.connect(_exit_test_room)
+	content.add_child(exit_button)
+	test_status_label = Label.new()
+	test_status_label.text = "Genera personajes cerca del jugador."
+	test_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(test_status_label)
 
 func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 	var background := StyleBoxFlat.new()
@@ -376,22 +438,168 @@ func _select_reality_flash_kids() -> void:
 
 func _on_action_pressed() -> void:
 	if over:
+		var restart_test := test_mode
 		_reset_run()
-		_start_game()
+		_start_game(restart_test)
 	elif not started:
 		_start_game()
 	else:
 		_set_paused(false)
 
-func _start_game() -> void:
+func _start_game(start_test_mode: bool = false) -> void:
 	started = true
 	paused = false
 	over = false
+	test_mode = start_test_mode
 	player.active = true
 	overlay.hide()
-	_spawn_initial_kids()
-	_spawn_initial_police()
+	test_panel.visible = test_mode
+	if test_mode:
+		player.focus_charge = FOCUS_METER_MAX
+		player.heals = 99
+		player.candies = 99
+		player.ufo_waves = 99
+		player.armor = 3
+		player.owns_weapons.fill(true)
+		player.ammo.fill(99)
+		player.ammo[0] = 0
+		player.ammo[1] = 0
+		test_status_label.text = "Sala lista. La progresión automática está desactivada."
+	else:
+		_spawn_initial_kids()
+		_spawn_initial_police()
 	hud_label.text = "♥♥♥♥♥     ENERGÍA 100/100     0 PUNTOS"
+
+func _start_test_room() -> void:
+	_reset_run()
+	_start_game(true)
+
+static func clamp_test_spawn_count(count: int) -> int:
+	return clampi(count, 1, 8)
+
+func _on_test_spawn_pressed() -> void:
+	var rank_id: String = str(test_enemy_select.get_item_metadata(test_enemy_select.selected))
+	var count := clamp_test_spawn_count(roundi(test_count_input.value))
+	test_count_input.value = count
+	var spawned := spawn_test_enemies(rank_id, count)
+	if spawned == count:
+		test_status_label.text = "Generados: %d" % spawned
+	else:
+		test_status_label.text = "Generados: %d. No hubo espacio para más." % spawned
+
+func spawn_test_enemies(enemy_id: String, count: int = 1) -> int:
+	if not test_mode or not started or over or not TEST_ENEMY_IDS.has(enemy_id):
+		return 0
+	var amount := clamp_test_spawn_count(count)
+	var spawned := 0
+	for _index in amount:
+		if enemy_id == "kid":
+			if _spawn_test_kid():
+				spawned += 1
+			continue
+		var actor = PoliceScript.new()
+		actor.city_world = city
+		actor.player = player
+		actor.game = self
+		actor.configure_rank(enemy_id)
+		var spawn_position := _test_enemy_spawn_position(actor)
+		if spawn_position.x < 0.0:
+			actor.free()
+			break
+		actor.position = spawn_position
+		actor.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+		actor.vehicle_angle = spawn_position.direction_to(player.global_position).angle()
+		actor.alerted = true
+		actor.pursuing = true
+		actor.fire_cooldown = rng.randf_range(0.4, 1.4)
+		add_child(actor)
+		police.append(actor)
+		spawned += 1
+	return spawned
+
+func _spawn_test_kid() -> bool:
+	var camera: Camera2D = player.get_node("Camera2D")
+	var view_size: Vector2 = get_viewport_rect().size / camera.zoom
+	var max_distance := minf(320.0, minf(view_size.x * 0.4, view_size.y * 0.4))
+	var candidates: Array[Dictionary] = []
+	for building in city.buildings:
+		var exit_position: Vector2 = KidScript.building_exit(building)
+		var distance := exit_position.distance_to(player.global_position)
+		if distance < 80.0 or distance > max_distance or city.is_position_blocked(exit_position, 10.0, 0.0):
+			continue
+		var crowded := false
+		for other in police:
+			if is_instance_valid(other) and exit_position.distance_to(other.global_position) < other.actor_radius + 52.0:
+				crowded = true
+				break
+		for kid in kids:
+			if is_instance_valid(kid) and exit_position.distance_to(kid.global_position) < 64.0:
+				crowded = true
+				break
+		if not crowded:
+			candidates.append(building)
+	if candidates.is_empty():
+		return false
+	var visit: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var home := KidScript.choose_home_building(city.buildings, visit, rng)
+	var kid = KidScript.new()
+	kid.configure(city, self, visit, home, Vector2.ZERO, rng.randi_range(0, 3), rng)
+	kid.emerging_timer = 0.0
+	add_child(kid)
+	kids.append(kid)
+	return true
+
+func _test_enemy_spawn_position(actor: Node2D) -> Vector2:
+	var camera: Camera2D = player.get_node("Camera2D")
+	var view_size := get_viewport_rect().size / camera.zoom
+	var helicopter: bool = actor.rank_id == "helicopter"
+	var max_radius := minf(320.0, maxf(230.0, view_size.x * 0.38)) if helicopter else maxf(100.0, minf(340.0, minf(view_size.x, view_size.y) * 0.42))
+	var min_radius := minf(250.0, max_radius) if helicopter else minf(190.0, max_radius * 0.62)
+	for _attempt in 120:
+		var angle := (0.0 if rng.randf() < 0.5 else PI) + rng.randf_range(-0.225, 0.225) if helicopter else rng.randf_range(0.0, TAU)
+		var candidate: Vector2 = player.global_position + Vector2.from_angle(angle) * rng.randf_range(min_radius, max_radius)
+		var radius: float = actor.actor_radius
+		if candidate.x < radius + 20.0 or candidate.y < radius + 20.0 or candidate.x > CityWorld.MAP_SIZE.x - radius - 20.0 or candidate.y > CityWorld.MAP_SIZE.y - radius - 20.0:
+			continue
+		if not actor.airborne and actor.rank_id != "specter":
+			var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, actor.collision_radius, actor.collision_radius, 0.0, 0.0) if actor.vehicle_type in ["patrol", "van", "tank", "exosuit", "mech"] else city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+			if blocked:
+				continue
+		var crowded := false
+		for other in police:
+			if is_instance_valid(other) and candidate.distance_to(other.global_position) < radius + other.actor_radius + 28.0:
+				crowded = true
+				break
+		if crowded:
+			continue
+		for kid in kids:
+			if is_instance_valid(kid) and candidate.distance_to(kid.global_position) < radius + 40.0:
+				crowded = true
+				break
+		if not crowded:
+			return candidate
+	return Vector2(-1.0, -1.0)
+
+func _reset_test_room() -> void:
+	if not test_mode:
+		return
+	_reset_run()
+	_start_game(true)
+	test_status_label.text = "Sala reiniciada."
+
+func _exit_test_room() -> void:
+	if not test_mode:
+		return
+	_reset_run()
+	started = false
+	paused = false
+	over = false
+	player.active = false
+	test_panel.hide()
+	title_label.text = "UMBRAL"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar · IZQ atacar · DER autoapuntar · 1–9 cambiar arma · E dulce · Q botiquín · R onda OVNI · ESPACIO dash · ESC pausa"
+	action_button.text = "INICIAR"
+	overlay.show()
 
 static func get_kid_target(kills: int) -> int:
 	return maxi(2, 7 - floori(float(kills) / 3.0))
@@ -621,13 +829,15 @@ func _spawn_kid() -> void:
 	kids.append(kid)
 
 func _update_world_population(delta: float) -> void:
+	if test_mode:
+		return
 	ufo_respawn_timer = maxf(0.0, ufo_respawn_timer - delta)
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
 
 func _try_call_reinforcement() -> bool:
-	if not alerted or score < next_reinforcement_score:
+	if test_mode or not alerted or score < next_reinforcement_score:
 		return false
 	if not _spawn_reinforcement():
 		return false
@@ -782,6 +992,8 @@ func _spawn_alien_troops(origin: Vector2) -> void:
 		police.append(troop)
 
 func _update_city_patrols(delta: float) -> void:
+	if test_mode:
+		return
 	var current_score: int = score
 	var quota := get_patrol_quota(current_score)
 	var patrols: Array[Node2D] = police.filter(func(officer: Node2D) -> bool: return is_instance_valid(officer) and officer.is_patrol)
@@ -1355,6 +1567,7 @@ func on_player_hit() -> void:
 		auto_aim_active = false
 		auto_aim_target = null
 		player.auto_aim_active = false
+		test_panel.hide()
 		_sync_focus_visuals()
 		title_label.text = "FIN DE LA PARTIDA"
 		help_label.text = "La policía te alcanzó. Puntaje: %d" % score
@@ -1464,10 +1677,13 @@ func _reset_run() -> void:
 	ufo_respawn_timer = 0.0
 	alerted = false
 	over = false
+	test_mode = false
+	test_panel.hide()
 
 func _set_paused(value: bool) -> void:
 	paused = value
 	player.active = not value
+	test_panel.visible = test_mode and started and not value and not over
 	auto_aim_active = false
 	auto_aim_target = null
 	player.auto_aim_active = false
