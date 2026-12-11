@@ -52,9 +52,19 @@ func _initialize() -> void:
 	player.armor = 3
 	scene._spawn_vest_pickup(player.global_position)
 	var full_vest = scene.pickups.back()
+	var armor_icon_position: Vector2 = scene.armor_icons[0].position
+	var armor_icon_size: Vector2 = scene.armor_icons[0].size
 	full_vest._process(0.01)
 	assert(scene.pickups.has(full_vest))
 	assert(full_vest.full_armor_feedback_sent)
+	assert(scene.armor_feedback_timer > 0.0)
+	scene._update_full_resource_feedback(0.2)
+	assert(scene.armor_icons[0].modulate != Color.WHITE)
+	assert(scene.armor_icons[0].position == armor_icon_position)
+	assert(scene.armor_icons[0].size == armor_icon_size)
+	scene._update_full_resource_feedback(1.0)
+	assert(is_zero_approx(scene.armor_feedback_timer))
+	assert(scene.armor_icons[0].modulate == Color.WHITE)
 	full_vest.position += Vector2.RIGHT * 100.0
 	full_vest._process(0.01)
 	assert(not full_vest.full_armor_feedback_sent)

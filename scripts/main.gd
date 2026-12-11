@@ -30,6 +30,7 @@ const FOCUS_METER_MAX := 100.0
 const FOCUS_CANDY_CHARGE := 45.0
 const FOCUS_DRAIN_RATE := 8.0
 const FOCUS_TIME_SCALE := 0.35
+const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 
 @onready var city = $City
 @onready var player = $Player
@@ -87,6 +88,8 @@ var audio_manager: Node
 var pickup_toast := ""
 var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
+var armor_feedback_timer := 0.0
+var focus_feedback_timer := 0.0
 var heals_label: Label
 var candies_label: Label
 var waves_label: Label
@@ -182,6 +185,7 @@ func _process(delta: float) -> void:
 		if attack_held and player.attack_cooldown <= 0.0:
 			_attack_with_fists()
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
+		_update_full_resource_feedback(delta)
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
 		hud_label.text = "%s     ENERGÍA %d%%     R:%d     %s%s" % [hearts, roundi(player.energy), player.ufo_waves, player.current_weapon_name(), toast]
@@ -195,8 +199,6 @@ func _process(delta: float) -> void:
 			var color := Color("f0ca83") if index == player.weapon_index else Color("e7e4dc")
 			weapon_name_labels[index].add_theme_color_override("font_color", color)
 			weapon_ammo_labels[index].add_theme_color_override("font_color", color)
-		for index in armor_icons.size():
-			armor_icons[index].modulate = Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
 		heals_label.text = "Q × %d" % player.heals
 		candies_label.text = "E × %d" % player.candies
 		waves_label.text = "R × %d" % player.ufo_waves
@@ -204,6 +206,23 @@ func _process(delta: float) -> void:
 		boost_bar.visible = player.boost_timer > 0.0
 		focus_bar.value = player.focus_charge
 		focus_bar.visible = player.focus_charge > 0.0
+
+func _update_full_resource_feedback(delta: float) -> void:
+	armor_feedback_timer = maxf(0.0, armor_feedback_timer - delta)
+	focus_feedback_timer = maxf(0.0, focus_feedback_timer - delta)
+	var armor_pulse := _get_full_resource_pulse(armor_feedback_timer)
+	for index in armor_icons.size():
+		var base_color := Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
+		armor_icons[index].modulate = base_color.lerp(Color("ffe0a1"), 0.42 * armor_pulse)
+	focus_bar.modulate = Color.WHITE.lerp(Color("d8bfff"), 0.38 * _get_full_resource_pulse(focus_feedback_timer))
+
+static func _get_full_resource_pulse(remaining: float) -> float:
+	if remaining <= 0.0:
+		return 0.0
+	var progress := clampf(1.0 - remaining / FULL_RESOURCE_FEEDBACK_DURATION, 0.0, 1.0)
+	var envelope := 1.0 - progress
+	var wave := sin(progress * TAU * 2.0 + PI * 0.5)
+	return wave * wave * envelope
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -1547,6 +1566,7 @@ func collect_vest(pickup: Node2D) -> bool:
 			pickup.full_armor_feedback_sent = true
 			pickup_toast = "CHALECO COMPLETO"
 			pickup_toast_timer = 1.2
+			armor_feedback_timer = FULL_RESOURCE_FEEDBACK_DURATION
 		return false
 	player.armor = 3
 	audio_manager.play_event("vestPickup")
@@ -1573,6 +1593,7 @@ func collect_focus_candy(pickup: Node2D) -> bool:
 			pickup.full_focus_feedback_sent = true
 			pickup_toast = "ULTRA INSTINTO AL MÁXIMO"
 			pickup_toast_timer = 1.2
+			focus_feedback_timer = FULL_RESOURCE_FEEDBACK_DURATION
 		return false
 	player.focus_charge += charge_added
 	audio_manager.play_event("focusCandyPickup")
@@ -1956,6 +1977,8 @@ func _reset_run() -> void:
 	player.last_attack_started = false
 	pickup_toast = ""
 	pickup_toast_timer = 0.0
+	armor_feedback_timer = 0.0
+	focus_feedback_timer = 0.0
 	attack_held = false
 	laser_trigger_held = false
 	flame_trigger_held = false
