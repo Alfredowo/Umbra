@@ -8,6 +8,7 @@ const HELICOPTER_BODY := preload("res://assets/sprites/helicopter-body-sheet.web
 const EXOSUIT := preload("res://assets/sprites/exosuit-walk-sheet.webp")
 const ROBOT := preload("res://assets/sprites/robot-walk-sheet.webp")
 const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp")
+const SpriteFit := preload("res://scripts/sprite_fit.gd")
 
 const ACTOR_RADIUS := 15.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
@@ -456,37 +457,33 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, 1.4, 0.0, TAU, 16, Color("928b8e"), 0.8, true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		elif vehicle_type == "exosuit":
-			var exosuit_cell := EXOSUIT.get_size() / Vector2(4.0, 1.0)
 			var exosuit_frame := int(animation_time / 135.0) % 4 if moving else 0
-			draw_texture_rect_region(EXOSUIT, Rect2(-29.5, -44.0, 59.0, 88.0), Rect2(Vector2(exosuit_frame, 0) * exosuit_cell, exosuit_cell))
+			_draw_atlas_fit(EXOSUIT, SpriteFit.atlas_region(EXOSUIT, 4, 1, exosuit_frame), Rect2(-29.5, -44.0, 59.0, 88.0))
 		elif vehicle_type == "mech":
-			var robot_cell := ROBOT.get_size() / Vector2(2.0, 2.0)
 			var robot_frame := int(animation_time / 135.0) % 4 if moving else 0
 			var bob := sin(animation_time / 190.0)
-			var robot_source := Rect2(Vector2(robot_frame % 2, int(robot_frame / 2)) * robot_cell, robot_cell)
-			draw_texture_rect_region(ROBOT, Rect2(-45.0, -52.0 + bob, 90.0, 104.0), robot_source)
+			_draw_atlas_fit(ROBOT, SpriteFit.atlas_region(ROBOT, 2, 2, robot_frame), Rect2(-45.0, -52.0 + bob, 90.0, 104.0))
 		elif vehicle_type == "ufo":
-			var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
 			var ufo_bob := sin(animation_time / 145.0) * 2.0
-			draw_texture_rect_region(VEHICLES, Rect2(-53.0, -36.0 + ufo_bob, 106.0, 72.0), Rect2(Vector2(1, 2) * vehicle_cell, vehicle_cell))
+			_draw_atlas_fit(VEHICLES, SpriteFit.atlas_region(VEHICLES, 2, 3, 5), Rect2(-53.0, -36.0 + ufo_bob, 106.0, 72.0))
 		else:
-			var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
-			var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else (Vector2(0, 1) if vehicle_type == "tank" else Vector2.ZERO)
+			var vehicle_index := 1 if vehicle_type == "van" else (2 if vehicle_type == "tank" else 0)
 			var vehicle_size := Vector2(100.0, 66.0) if vehicle_type == "van" else (Vector2(78.0, 93.0) if vehicle_type == "tank" else Vector2(85.0, 58.0))
 			draw_set_transform(Vector2.ZERO, vehicle_angle + PI / 2.0, Vector2.ONE)
-			draw_texture_rect_region(VEHICLES, Rect2(-vehicle_size.x / 2.0, -vehicle_size.y / 2.0, vehicle_size.x, vehicle_size.y), Rect2(vehicle_index * vehicle_cell, vehicle_cell))
+			_draw_atlas_fit(VEHICLES, SpriteFit.atlas_region(VEHICLES, 2, 3, vehicle_index), Rect2(-vehicle_size.x / 2.0, -vehicle_size.y / 2.0, vehicle_size.x, vehicle_size.y))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_texture_rect_region(UI, Rect2(-16, 1, 32, 16), shadow_source)
 		if rank_id == "soldier":
-			var soldier_cell := SOLDIER.get_size() / 4
-			draw_texture_rect_region(SOLDIER, Rect2(-13, -18, 26, 32), Rect2(Vector2(frame, 0) * soldier_cell, soldier_cell))
+			var soldier_source := SpriteFit.atlas_region(SOLDIER, 4, 1, frame)
+			_draw_atlas_fit(SOLDIER, soldier_source, Rect2(-13, -18, 26, 32))
 		else:
 			var actor_cell := ACTORS.get_size() / 4
 			var actor_row := 2 if kind == "alien" else 0
 			var actor_source := Rect2(Vector2(frame, actor_row) * actor_cell, actor_cell)
 			var actor_size := actor_sprite_size(kind, rank_id)
 			draw_texture_rect_region(ACTORS, Rect2(-actor_size.x / 2.0, -actor_size.y / 2.0, actor_size.x, actor_size.y), actor_source)
+
 	if health < max_health:
 		var bar_width := 100.0 if vehicle_type == "mech" else (106.0 if vehicle_type == "helicopter" else (79.0 if vehicle_type == "ufo" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else (31.0 if rank_id == "alienTroop" else 26.0)))))
 		var bar_y := -60.0 if vehicle_type == "mech" else (-54.0 if vehicle_type == "helicopter" else (-45.0 if vehicle_type == "ufo" else (-50.0 if vehicle_type == "exosuit" else (-42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0))))))
@@ -507,3 +504,9 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, shield_radius, Color(0.62, 0.99, 0.53, 0.06 * shield_fade * shield_pulse))
 		draw_arc(Vector2.ZERO, shield_radius, 0.0, TAU, 48, Color(0.85, 1.0, 0.82, 0.78 * shield_fade * shield_pulse), 1.6, true)
 		draw_arc(Vector2.ZERO, shield_radius - 4.0, 0.0, TAU, 48, Color(0.64, 1.0, 0.53, 0.25 * shield_fade), 1.0, true)
+
+func _draw_atlas_fit(texture: Texture2D, atlas_region: Rect2i, destination: Rect2) -> void:
+	var bounds := SpriteFit.opaque_bounds(texture, atlas_region)
+	if bounds.size.x <= 0 or bounds.size.y <= 0:
+		return
+	draw_texture_rect_region(texture, SpriteFit.fitted_rect(bounds, destination), Rect2(bounds))

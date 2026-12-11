@@ -19,6 +19,7 @@ const SIDEWALK_CORNERS := preload("res://assets/sprites/autumn-sidewalk-corner-a
 const GARDEN_GRASS := preload("res://assets/sprites/autumn-garden-grass-tile.webp")
 const HOUSES := preload("res://assets/sprites/autumn-house-facade-atlas.webp")
 const PROPS := preload("res://assets/sprites/city-props-atlas.webp")
+const SpriteFit := preload("res://scripts/sprite_fit.gd")
 
 var buildings: Array[Dictionary] = []
 var buildings_by_block: Dictionary = {}
@@ -261,14 +262,18 @@ func _draw_lights() -> void:
 		draw_texture_rect(lamp_glow, Rect2(lamp - Vector2(82, 82), Vector2(164, 164)), false)
 
 func _draw_houses_and_decorations() -> void:
-	var house_cell := HOUSES.get_size() / 2
 	for entry in buildings:
 		var facade: int = entry["facade"]
-		var source := Rect2(Vector2(facade % 2, facade / 2) * house_cell, house_cell)
-		draw_texture_rect_region(HOUSES, entry["rect"], source)
-	var prop_cell := PROPS.get_size() / 2
+		var source := SpriteFit.atlas_region(HOUSES, 2, 2, facade)
+		_draw_atlas_fit(HOUSES, source, entry["rect"])
 	for decoration in decorations:
 		var index := 2 if decoration["kind"] == "pumpkin" else 3
-		var source := Rect2(Vector2(index % 2, index / 2) * prop_cell, prop_cell)
+		var source := SpriteFit.atlas_region(PROPS, 2, 2, index)
 		var size := Vector2(42, 34) if index == 2 else Vector2(46, 36)
-		draw_texture_rect_region(PROPS, Rect2(decoration["position"] - size / 2, size), source)
+		_draw_atlas_fit(PROPS, source, Rect2(decoration["position"] - size / 2, size))
+
+func _draw_atlas_fit(texture: Texture2D, atlas_region: Rect2i, destination: Rect2) -> void:
+	var bounds := SpriteFit.opaque_bounds(texture, atlas_region)
+	if bounds.size.x <= 0 or bounds.size.y <= 0:
+		return
+	draw_texture_rect_region(texture, SpriteFit.fitted_rect(bounds, destination), Rect2(bounds))
