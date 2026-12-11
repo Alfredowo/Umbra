@@ -6,6 +6,7 @@ const SOLDIER := preload("res://assets/sprites/soldier-walk-sheet.webp")
 const VEHICLES := preload("res://assets/sprites/vehicles-atlas.webp")
 const HELICOPTER_BODY := preload("res://assets/sprites/helicopter-body-sheet.webp")
 const EXOSUIT := preload("res://assets/sprites/exosuit-walk-sheet.webp")
+const ROBOT := preload("res://assets/sprites/robot-walk-sheet.webp")
 
 const ACTOR_RADIUS := 15.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
@@ -43,6 +44,8 @@ var intangible := false
 var helicopter_shot_count := 0
 var rocket_windup := 0.0
 var rocket_target_position := Vector2.ZERO
+var laser_windup := 0.0
+var laser_target_position := Vector2.ZERO
 var actor_radius := 15.0
 var collision_radius := COLLISION_RADIUS
 var vehicle_angle := PI / 2.0
@@ -79,6 +82,21 @@ func configure_rank(selected_rank: String) -> void:
 		vehicle_type = "patrol"
 		actor_radius = 28.0
 		collision_radius = 21.0
+	elif rank_id == "mech":
+		rank_label = "Robot"
+		movement_speed = 62.0
+		max_health = 34
+		health = max_health
+		score_value = 14000
+		weapon_index = -1
+		fire_rate = 2.1
+		shot_speed = 780.0
+		shot_damage = 2
+		contact_damage = 2
+		weapon_range = 900.0
+		vehicle_type = "mech"
+		actor_radius = 38.0
+		collision_radius = 38.0
 	elif rank_id == "van":
 		rank_label = "Camioneta"
 		movement_speed = 108.0
@@ -164,6 +182,10 @@ func _physics_process(delta: float) -> void:
 			if moving:
 				global_position += direction * movement_speed * delta
 			vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
+		elif vehicle_type == "mech":
+			moving = distance_to_player > 38.0
+			if moving:
+				_move_actor(direction * movement_speed * delta)
 		else:
 			moving = distance_to_player > CONTACT_DISTANCE
 			if moving:
@@ -175,12 +197,14 @@ func _physics_process(delta: float) -> void:
 		else:
 			_choose_patrol_target()
 	var contact_distance := 35.0 if airborne else CONTACT_DISTANCE
-	if distance_to_player < contact_distance and contact_timer <= 0.0:
+	if vehicle_type != "mech" and distance_to_player < contact_distance and contact_timer <= 0.0:
 		if player.take_hit(contact_damage):
 			game.on_player_hit()
 		contact_timer = 1.1 if airborne else CONTACT_COOLDOWN
 	if airborne:
 		_process_helicopter_attack(delta, to_player, distance_to_player)
+	elif vehicle_type == "mech":
+		_process_mech_attack(delta, distance_to_player)
 	elif distance_to_player >= CONTACT_DISTANCE and distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		var direction := to_player.normalized()
 		if weapon_index == 3:
@@ -197,6 +221,27 @@ func _physics_process(delta: float) -> void:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
 		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
 	queue_redraw()
+
+func _process_mech_attack(delta: float, distance_to_player: float) -> void:
+	if distance_to_player < 52.0 and fire_cooldown <= 0.0:
+		if player.take_hit(contact_damage):
+			game.on_player_hit()
+		fire_cooldown = 0.85
+	if laser_windup > 0.0:
+		if laser_windup > 0.2:
+			var offset: Vector2 = player.global_position - laser_target_position
+			var target_distance := offset.length()
+			var tracking_step := minf(target_distance, 260.0 * delta)
+			if target_distance > 0.0:
+				laser_target_position += offset / target_distance * tracking_step
+		laser_windup = maxf(0.0, laser_windup - delta)
+		if laser_windup <= 0.0:
+			var direction := (laser_target_position - global_position).normalized()
+			game.spawn_enemy_laser(self, direction)
+			fire_cooldown = fire_rate
+	elif distance_to_player >= 70.0 and distance_to_player < weapon_range and fire_cooldown <= 0.0:
+		laser_target_position = player.global_position
+		laser_windup = 0.9
 
 func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_player: float) -> void:
 	if rocket_windup > 0.0:
@@ -251,8 +296,8 @@ func _draw() -> void:
 	var shadow_cell := UI.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	if vehicle_type != "":
-		var shadow_width := 121.0 if vehicle_type == "helicopter" else (73.0 if vehicle_type == "exosuit" else 88.0)
-		var shadow_height := 33.0 if vehicle_type == "helicopter" else (21.0 if vehicle_type == "exosuit" else 24.0)
+		var shadow_width := 121.0 if vehicle_type == "helicopter" else (109.0 if vehicle_type == "mech" else (73.0 if vehicle_type == "exosuit" else 88.0))
+		var shadow_height := 33.0 if vehicle_type == "helicopter" else (29.0 if vehicle_type == "mech" else (21.0 if vehicle_type == "exosuit" else 24.0))
 		draw_texture_rect_region(UI, Rect2(-shadow_width / 2.0, 5, shadow_width, shadow_height), shadow_source)
 		if vehicle_type == "helicopter":
 			var helicopter_cell := HELICOPTER_BODY.get_size() / 2
@@ -273,6 +318,12 @@ func _draw() -> void:
 			var exosuit_cell := EXOSUIT.get_size() / Vector2(4.0, 1.0)
 			var exosuit_frame := int(animation_time / 135.0) % 4 if moving else 0
 			draw_texture_rect_region(EXOSUIT, Rect2(-29.5, -44.0, 59.0, 88.0), Rect2(Vector2(exosuit_frame, 0) * exosuit_cell, exosuit_cell))
+		elif vehicle_type == "mech":
+			var robot_cell := ROBOT.get_size() / Vector2(2.0, 2.0)
+			var robot_frame := int(animation_time / 135.0) % 4 if moving else 0
+			var bob := sin(animation_time / 190.0)
+			var robot_source := Rect2(Vector2(robot_frame % 2, int(robot_frame / 2)) * robot_cell, robot_cell)
+			draw_texture_rect_region(ROBOT, Rect2(-45.0, -52.0 + bob, 90.0, 104.0), robot_source)
 		else:
 			var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
 			var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else (Vector2(0, 1) if vehicle_type == "tank" else Vector2.ZERO)
@@ -290,7 +341,15 @@ func _draw() -> void:
 			var actor_source := Rect2(Vector2(frame, 0) * actor_cell, actor_cell)
 			draw_texture_rect_region(ACTORS, Rect2(-13, -18, 26, 32), actor_source)
 	if health < max_health:
-		var bar_width := 106.0 if vehicle_type == "helicopter" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else 26.0))
-		var bar_y := -54.0 if vehicle_type == "helicopter" else (-50.0 if vehicle_type == "exosuit" else (-42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0))))
+		var bar_width := 100.0 if vehicle_type == "mech" else (106.0 if vehicle_type == "helicopter" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else 26.0)))
+		var bar_y := -60.0 if vehicle_type == "mech" else (-54.0 if vehicle_type == "helicopter" else (-50.0 if vehicle_type == "exosuit" else (-42.0 if vehicle_type == "tank" else (-37.0 if vehicle_type == "van" else (-33.0 if vehicle_type == "patrol" else -24.0)))))
 		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width, 3), Color("382d35"))
 		draw_rect(Rect2(-bar_width / 2.0, bar_y, bar_width * float(health) / max_health, 3), Color("d87968"))
+	if laser_windup > 0.0:
+		var direction := (laser_target_position - global_position).normalized()
+		var beam_length: float = game.ray_length_to_world_edge(global_position, direction)
+		var pulse := 0.35 + 0.35 * (0.5 + 0.5 * sin(animation_time / 45.0))
+		draw_set_transform(Vector2.ZERO, direction.angle(), Vector2.ONE)
+		draw_dashed_line(Vector2.ZERO, Vector2(beam_length, 0), Color(1.0, 0.34, 0.43, pulse), 4.0, 20.0, true)
+		draw_dashed_line(Vector2.ZERO, Vector2(beam_length, 0), Color(1.0, 0.94, 0.87, pulse), 1.5, 11.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

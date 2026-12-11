@@ -103,6 +103,12 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Dispara una nube de llama cada 1.25–1.35 s. La llama crece durante 0.15 s hasta 130 unidades, gira hacia el jugador a un máximo de 1.6 rad/s, inflige 1 punto de daño una vez y dura 0.78 s.
 - Al derrotarlo siempre deja el lanzallamas con 50 unidades de combustible; conserva además sus drops de rango.
 
+### Hito 17: robot y rayo láser enemigo
+
+- Aparece al llegar a 35,000 puntos después de la llegada del helicóptero. Conserva 34 puntos de vida, velocidad de 62, sprite animado y daño de contacto 2.
+- A distancia de 70–900 unidades, carga el rayo durante 0.9 s; sigue al jugador a un máximo de 260 unidades/s durante los primeros 0.7 s y fija el apuntado en los últimos 0.2 s.
+- El rayo atraviesa la ciudad, se extiende hasta el borde, inflige 2 puntos de daño y permanece 0.9 s. El robot siempre deja el láser del jugador con 15 disparos.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
@@ -126,6 +132,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Tanque y cohetes policiales | `scripts/police.gd`, `scripts/enemy_projectile.gd`, `scripts/main.gd` |
 | Llegada y vuelo del helicóptero | `scripts/police.gd`, `scripts/main.gd`, `assets/sprites/helicopter-body-sheet.webp` |
 | Soldado exotraje y nube de llama | `scripts/police.gd`, `scripts/enemy_flame.gd`, `scripts/main.gd`, `assets/sprites/exosuit-walk-sheet.webp` |
+| Robot y rayo enemigo | `scripts/police.gd`, `scripts/enemy_laser.gd`, `scripts/main.gd`, `assets/sprites/robot-walk-sheet.webp` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
