@@ -231,6 +231,14 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
 
+### Procedimiento para medir en Ryzen Vega
+
+1. Ejecutar `builds/Umbral.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3.
+2. Tras 15 segundos de juego, anotar los FPS del HUD y el porcentaje de **3D** en Administrador de tareas → Rendimiento → GPU.
+3. Repetir la lectura durante un combate con más enemigos, después de unos minutos de partida.
+
+Registrar también el nombre de la GPU que muestra Windows. La lectura del menú no sustituye la medición durante la partida.
+
 ## Equivalencias de la implementación
 
 | Prototipo web | Proyecto Godot |
