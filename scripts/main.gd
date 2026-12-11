@@ -64,7 +64,9 @@ var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
 var help_label: Label
+var final_score_label: Label
 var action_button: Button
+var menu_button: Button
 var settings_button: Button
 var settings_screen: ColorRect
 var settings_sliders: Dictionary = {}
@@ -245,12 +247,25 @@ func _create_interface() -> void:
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
 	layout.add_child(help_label)
+	final_score_label = Label.new()
+	final_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	final_score_label.add_theme_font_size_override("font_size", 30)
+	final_score_label.add_theme_color_override("font_color", Color("f1cf8c"))
+	final_score_label.visible = false
+	layout.add_child(final_score_label)
 	action_button = Button.new()
 	action_button.text = "INICIAR"
 	action_button.custom_minimum_size = Vector2(220, 50)
 	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_button.pressed.connect(_on_action_pressed)
 	layout.add_child(action_button)
+	menu_button = Button.new()
+	menu_button.text = "MENÚ PRINCIPAL"
+	menu_button.custom_minimum_size = Vector2(220, 42)
+	menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	menu_button.visible = false
+	menu_button.pressed.connect(_return_to_menu)
+	layout.add_child(menu_button)
 	test_room_button = Button.new()
 	test_room_button.text = "SALA DE PRUEBAS"
 	test_room_button.custom_minimum_size = Vector2(220, 42)
@@ -680,6 +695,10 @@ func _start_game(start_test_mode: bool = false) -> void:
 	audio_manager.start_music()
 	player.active = true
 	overlay.hide()
+	final_score_label.hide()
+	menu_button.hide()
+	test_room_button.hide()
+	settings_button.hide()
 	test_panel.visible = test_mode
 	if test_mode:
 		player.focus_charge = FOCUS_METER_MAX
@@ -818,15 +837,23 @@ func _reset_test_room() -> void:
 func _exit_test_room() -> void:
 	if not test_mode:
 		return
+	_return_to_menu()
+
+func _return_to_menu() -> void:
 	_reset_run()
 	started = false
 	paused = false
 	over = false
 	player.active = false
+	settings_screen.hide()
 	test_panel.hide()
 	title_label.text = "UMBRAL"
 	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar · IZQ atacar · DER autoapuntar · 1–9 cambiar arma · E dulce · Q botiquín · R onda OVNI · ESPACIO dash · ESC pausa"
+	final_score_label.hide()
 	action_button.text = "INICIAR"
+	menu_button.hide()
+	test_room_button.visible = OS.has_feature("debug")
+	settings_button.show()
 	overlay.show()
 
 static func get_kid_target(kills: int) -> int:
@@ -1829,9 +1856,14 @@ func on_player_hit() -> void:
 		player.auto_aim_active = false
 		test_panel.hide()
 		_sync_focus_visuals()
-		title_label.text = "FIN DE LA PARTIDA"
-		help_label.text = "La policía te alcanzó. Puntaje: %d" % score
-		action_button.text = "REINTENTAR"
+		title_label.text = "TE ALCANZARON"
+		help_label.text = "Resististe %d segundos." % floori(game_elapsed)
+		final_score_label.text = "PUNTAJE FINAL\n%s" % format_score(score)
+		final_score_label.show()
+		action_button.text = "VOLVER A INTENTAR"
+		menu_button.show()
+		test_room_button.hide()
+		settings_button.hide()
 		overlay.show()
 	elif player.last_hit_absorbed:
 		pickup_toast = "EL CHALECO ABSORBIÓ EL IMPACTO"
@@ -1945,6 +1977,7 @@ func _set_paused(value: bool) -> void:
 	paused = value
 	player.active = not value
 	test_panel.visible = test_mode and started and not value and not over
+	settings_button.visible = value
 	auto_aim_active = false
 	auto_aim_target = null
 	player.auto_aim_active = false

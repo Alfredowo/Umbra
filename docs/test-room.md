@@ -18,7 +18,7 @@ WASD, mouse, espacio y las demás acciones funcionan igual que en la partida nor
 - No aparecen niños, patrullas ni refuerzos automáticamente; la dificultad no escala con el tiempo o el puntaje.
 - Los personajes generados usan su comportamiento, ataques, colisiones y drops habituales.
 - Los enemigos terrestres aparecen en espacios transitables cerca del jugador; los aéreos pueden aparecer sobre edificios.
-- El jugador conserva su vida normal y puede perder la prueba. Si ocurre, se puede reiniciar desde la pantalla de fin.
+- El jugador conserva su vida normal y puede perder la prueba. La pantalla de fin permite reintentar o volver al menú.
 - La sala usa el mismo mapa y renderer que la partida normal. No altera las reglas del modo de supervivencia.
 
 ## Godot de escritorio
