@@ -192,9 +192,14 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - El HUD muestra vida, chaleco, energía, consumibles, carga y duración de efectos, armas desbloqueadas y munición.
 - Se agregan puntaje con separador de miles, reloj de la noche y guía de controles en pantalla.
 
+### Hito 31: audio y ajustes
+
+- La música conserva el tema en bucle; el destello usa su efecto de sonido original y los eventos de combate, impactos, pickups y llegadas usan efectos sintetizados.
+- El menú de ajustes controla música, efectos y volumen general; los valores se guardan en la configuración local del usuario.
+
 ### Pendiente de portar
 
-- Pulido visual del HUD y señales animadas de recursos completos; música y efectos de sonido.
+- Pulido visual del HUD y señales animadas de recursos completos.
 - Pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
 

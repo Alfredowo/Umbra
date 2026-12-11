@@ -2,6 +2,7 @@ extends Node2D
 
 const PoliceScript := preload("res://scripts/police.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
+const AudioManagerScript := preload("res://scripts/audio_manager.gd")
 const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
 const EnemyProjectileScript := preload("res://scripts/enemy_projectile.gd")
@@ -64,6 +65,9 @@ var overlay: ColorRect
 var title_label: Label
 var help_label: Label
 var action_button: Button
+var settings_button: Button
+var settings_screen: ColorRect
+var settings_sliders: Dictionary = {}
 var test_room_button: Button
 var test_panel: PanelContainer
 var test_enemy_select: OptionButton
@@ -77,6 +81,7 @@ var weapon_rows: Array[HBoxContainer] = []
 var weapon_name_labels: Array[Label] = []
 var weapon_ammo_labels: Array[Label] = []
 var game_elapsed := 0.0
+var audio_manager: Node
 var pickup_toast := ""
 var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
@@ -103,17 +108,22 @@ var flame_trigger_held := false
 func _ready() -> void:
 	player.city_world = city
 	rng.randomize()
+	audio_manager = AudioManagerScript.new()
+	add_child(audio_manager)
 	_create_interface()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE and started:
+	if event.keycode == KEY_ESCAPE and settings_screen.visible:
+		_close_settings()
+	elif event.keycode == KEY_ESCAPE and started:
 		_set_paused(not paused)
-	elif event.keycode == KEY_ENTER and not started:
+	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible:
 		_start_game()
 	elif event.keycode == KEY_SPACE and started and not paused:
-		player.try_start_dash()
+		if player.try_start_dash():
+			audio_manager.play_event("dash")
 	elif event.keycode == KEY_R and started and not paused:
 		_activate_ufo_wave()
 	elif event.keycode == KEY_Q and started and not paused:
@@ -248,6 +258,12 @@ func _create_interface() -> void:
 	test_room_button.visible = OS.has_feature("debug")
 	test_room_button.pressed.connect(_start_test_room)
 	layout.add_child(test_room_button)
+	settings_button = Button.new()
+	settings_button.text = "AJUSTES"
+	settings_button.custom_minimum_size = Vector2(220, 42)
+	settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	settings_button.pressed.connect(_open_settings)
+	layout.add_child(settings_button)
 	hud_label = Label.new()
 	hud_label.position = Vector2(22, 18)
 	hud_label.add_theme_font_size_override("font_size", 18)
@@ -320,6 +336,7 @@ func _create_interface() -> void:
 	layer.add_child(energy_bar)
 	_create_inventory_hud(layer)
 	_create_test_room_panel(layer)
+	_create_settings_screen(layer)
 
 func _create_inventory_hud(layer: CanvasLayer) -> void:
 	var panel_style := StyleBoxFlat.new()
@@ -476,6 +493,67 @@ func _create_test_room_panel(layer: CanvasLayer) -> void:
 	test_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(test_status_label)
 
+func _create_settings_screen(layer: CanvasLayer) -> void:
+	settings_screen = ColorRect.new()
+	settings_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_screen.color = Color(0.035, 0.04, 0.075, 0.96)
+	settings_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_screen.visible = false
+	layer.add_child(settings_screen)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_screen.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(460, 0)
+	center.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 18)
+	panel.add_child(content)
+	var heading := Label.new()
+	heading.text = "AJUSTES"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 32)
+	heading.add_theme_color_override("font_color", Color("d7b9a0"))
+	content.add_child(heading)
+	_add_volume_slider(content, "MÚSICA", "music")
+	_add_volume_slider(content, "EFECTOS", "effects")
+	_add_volume_slider(content, "VOLUMEN GENERAL", "master")
+	var keys := Label.new()
+	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · Esc pausa"
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys.add_theme_color_override("font_color", Color("ded8cb"))
+	content.add_child(keys)
+	var close_button := Button.new()
+	close_button.text = "VOLVER"
+	close_button.pressed.connect(_close_settings)
+	content.add_child(close_button)
+
+func _add_volume_slider(parent: VBoxContainer, title: String, channel: String) -> void:
+	var control := VBoxContainer.new()
+	control.add_theme_constant_override("separation", 4)
+	parent.add_child(control)
+	var heading := Label.new()
+	heading.text = "%s · %d%%" % [title, roundi(audio_manager.get_volume(channel) * 100.0)]
+	control.add_child(heading)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 100.0
+	slider.step = 1.0
+	slider.value = audio_manager.get_volume(channel) * 100.0
+	slider.value_changed.connect(func(value: float) -> void:
+		heading.text = "%s · %d%%" % [title, roundi(value)]
+		audio_manager.set_volume(channel, value / 100.0)
+	)
+	control.add_child(slider)
+	settings_sliders[channel] = slider
+
+func _open_settings() -> void:
+	settings_screen.show()
+
+func _close_settings() -> void:
+	settings_screen.hide()
+
 func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 	var background := StyleBoxFlat.new()
 	background.bg_color = Color(0.08, 0.07, 0.11, 0.92)
@@ -598,6 +676,8 @@ func _start_game(start_test_mode: bool = false) -> void:
 	over = false
 	game_elapsed = 0.0
 	test_mode = start_test_mode
+	settings_screen.hide()
+	audio_manager.start_music()
 	player.active = true
 	overlay.hide()
 	test_panel.visible = test_mode
@@ -659,6 +739,7 @@ func spawn_test_enemies(enemy_id: String, count: int = 1) -> int:
 		actor.alerted = true
 		actor.pursuing = true
 		actor.fire_cooldown = rng.randf_range(0.4, 1.4)
+		_play_arrival_sound(enemy_id)
 		add_child(actor)
 		police.append(actor)
 		spawned += 1
@@ -810,6 +891,7 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 	var flash_focus_required := REALITY_FLASH_DURATION * FOCUS_DRAIN_RATE
 	if focus_active and player.focus_charge >= flash_focus_required and float(reality_flash_trigger if reality_flash_trigger != null else -1.0) >= 0.0 and spent_before < float(reality_flash_trigger) and spent_total >= float(reality_flash_trigger) and _has_enough_visible_reality_flash_actors():
 		reality_flash_timer = REALITY_FLASH_DURATION
+		audio_manager.play_event("realityFlashGlitch", REALITY_FLASH_DURATION)
 	reality_flash_spent = spent_total
 	if reality_flash_spent >= FOCUS_METER_MAX - 0.000001:
 		reality_flash_spent = maxf(0.0, reality_flash_spent - FOCUS_METER_MAX)
@@ -1030,6 +1112,7 @@ func _spawn_rank(rank_id: String) -> bool:
 	actor.alerted = true
 	actor.pursuing = true
 	actor.fire_cooldown = rng.randf_range(0.4, 1.4)
+	_play_arrival_sound(rank_id)
 	if rank_id == "ufo":
 		actor.dash_timer = rng.randf_range(0.25, 0.55)
 	add_child(actor)
@@ -1044,6 +1127,11 @@ func _spawn_rank(rank_id: String) -> bool:
 		"specter":
 			specter_spawn_count += 1
 	return true
+
+func _play_arrival_sound(rank_id: String) -> void:
+	var sounds := {"helicopter": "helicopterArrive", "exosuit": "exosuitArrive", "mech": "mechArrive", "ufo": "ufoArrive", "specter": "specterArrive"}
+	if sounds.has(rank_id):
+		audio_manager.play_event(sounds[rank_id])
 
 func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 	var camera: Camera2D = player.get_node("Camera2D")
@@ -1225,6 +1313,7 @@ func remove_kid(kid: Node2D) -> void:
 
 func _select_weapon(index: int) -> void:
 	if player.select_weapon(index):
+		audio_manager.play_event("weaponSwitch")
 		pickup_toast = player.current_weapon_name()
 		pickup_toast_timer = 1.2
 
@@ -1239,6 +1328,7 @@ func _use_medkit() -> void:
 		return
 	player.heals -= 1
 	var restored: int = player.heal(2)
+	audio_manager.play_event("heal")
 	pickup_toast = "BOTIQUÍN · +%d VIDA" % restored
 	pickup_toast_timer = 1.2
 
@@ -1254,6 +1344,7 @@ func _use_candy() -> void:
 	player.candies -= 1
 	player.energy = 100.0
 	player.boost_timer = player.BOOST_DURATION
+	audio_manager.play_event("sweet")
 	pickup_toast = "SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO"
 	pickup_toast_timer = 1.5
 
@@ -1325,6 +1416,7 @@ func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
 	pickups.append(pickup)
 
 func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true) -> void:
+	audio_manager.play_event("enemyBazooka" if blast_radius > 0.0 else ("enemyMachinegun" if machine else ("enemyShotgun" if pellet else "enemyPistol")))
 	var projectile = EnemyProjectileScript.new()
 	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision)
 	projectile.position = at_position
@@ -1332,6 +1424,7 @@ func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 2
 	enemy_projectiles.append(projectile)
 
 func spawn_enemy_flame(source_actor: Node2D, initial_angle: float) -> void:
+	audio_manager.play_event("enemyFlamethrower")
 	var flame = EnemyFlameScript.new()
 	flame.configure(self, source_actor, initial_angle)
 	add_child(flame)
@@ -1342,6 +1435,7 @@ func remove_enemy_flame(flame: Node2D) -> void:
 	flame.queue_free()
 
 func spawn_enemy_laser(source_actor: Node2D, direction: Vector2) -> void:
+	audio_manager.play_event("laserCharge")
 	var laser = EnemyLaserScript.new()
 	laser.configure(self, source_actor, direction)
 	laser.global_position = source_actor.global_position
@@ -1353,6 +1447,7 @@ func remove_enemy_laser(laser: Node2D) -> void:
 	laser.queue_free()
 
 func spawn_enemy_wave(owner_type: String, at_position: Vector2, source_actor: Node2D = null, damage := 2, speed := 430.0) -> void:
+	audio_manager.play_event("ufoWave")
 	var wave = UfoWaveScript.new()
 	wave.configure(self, owner_type, at_position, source_actor, damage, speed)
 	add_child(wave)
@@ -1377,6 +1472,7 @@ func collect_wave_charge(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
 	player.ufo_waves += 1
+	audio_manager.play_event("ufoWavePickup")
 	pickup_toast = "ONDA OVNI GUARDADA · R PARA USAR"
 	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
@@ -1388,6 +1484,7 @@ func _activate_ufo_wave() -> bool:
 		return false
 	player.ufo_waves -= 1
 	spawn_enemy_wave("player", player.global_position, null, 3, 620.0)
+	audio_manager.play_event("ufoWave")
 	pickup_toast = "ONDA OVNI ACTIVADA"
 	pickup_toast_timer = 1.2
 	return true
@@ -1401,6 +1498,7 @@ func collect_weapon(pickup: Node2D) -> void:
 		pickup_toast = "%s RECOGIDA · PULSA %d" % [weapon_names[pickup.weapon_index], pickup.weapon_index + 1]
 	else:
 		pickup_toast = "MUNICIÓN +%d" % pickup.amount
+	audio_manager.play_event("ammoPickup" if pickup.is_ammo else "weaponPickup")
 	player.ammo[pickup.weapon_index] += pickup.amount
 	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
@@ -1409,6 +1507,7 @@ func collect_medkit(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
 	player.heals += 1
+	audio_manager.play_event("medkitPickup")
 	pickup_toast = "CURACIÓN GUARDADA · +2 CORAZONES"
 	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
@@ -1423,6 +1522,7 @@ func collect_vest(pickup: Node2D) -> bool:
 			pickup_toast_timer = 1.2
 		return false
 	player.armor = 3
+	audio_manager.play_event("vestPickup")
 	pickup_toast = "CHALECO RECOGIDO · 3 IMPACTOS PROTEGIDOS"
 	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
@@ -1432,6 +1532,7 @@ func collect_candy(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
 	player.candies += 1
+	audio_manager.play_event("candyPickup")
 	pickup_toast = "DULCE GUARDADO"
 	pickup_toast_timer = 1.5
 	remove_pickup(pickup)
@@ -1447,6 +1548,7 @@ func collect_focus_candy(pickup: Node2D) -> bool:
 			pickup_toast_timer = 1.2
 		return false
 	player.focus_charge += charge_added
+	audio_manager.play_event("focusCandyPickup")
 	if not focus_active:
 		focus_requires_release = true
 	pickup_toast = "DULCE ESPECIAL · ULTRA INSTINTO +%d" % roundi(charge_added)
@@ -1468,6 +1570,7 @@ func _attack_with_fists() -> void:
 		if player.ammo[player.weapon_index] > 0:
 			var started_attack: bool = player.start_laser_attack() if is_laser else player.start_flamethrower_attack()
 			if started_attack:
+				audio_manager.play_event("laserCharge" if is_laser else "flamethrowerShot")
 				if is_laser:
 					laser_trigger_held = true
 					player_laser = PlayerLaserScript.new()
@@ -1504,6 +1607,8 @@ func _attack_with_fists() -> void:
 				6:
 					attack_started = player.start_machinegun_attack()
 			if attack_started:
+				var weapon_sounds := {2: "pistolShot", 3: "shotgunShot", 4: "bazookaShot", 5: "grenadeThrow", 6: "machinegunShot"}
+				audio_manager.play_event(weapon_sounds[selected_weapon])
 				var pellet_count := 5 if selected_weapon == 3 else 1
 				for pellet_index in pellet_count:
 					var spread_angle := (-0.28 + 0.14 * pellet_index) if selected_weapon == 3 else 0.0
@@ -1530,16 +1635,21 @@ func _attack_with_fists() -> void:
 	var target: Node2D = player.start_melee_attack(targets)
 	if not player.last_attack_started or target == null:
 		return
+	audio_manager.play_event("knifeAttack" if player.attack_weapon == 1 else "attack")
 	_apply_attack_damage(target, player.last_attack_damage)
 	player.queue_redraw()
 
 func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := false) -> void:
 	if target.get("intangible") == true and not can_hit_intangible:
 		return
+	if not alerted:
+		audio_manager.play_event("alert")
 	alerted = true
 	for officer in police:
 		officer.alerted = true
+	audio_manager.play_event("enemyHit")
 	if target.take_damage(damage):
+		audio_manager.play_event("enemyDown")
 		kill_count += 1
 		if target.get("kind") == "kid":
 			score += 50
@@ -1661,6 +1771,7 @@ func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> 
 func detonate_projectile(projectile: Node2D, at_position: Vector2) -> void:
 	if not projectiles.has(projectile):
 		return
+	audio_manager.play_event("playerExplosion")
 	for target in police + kids:
 		if not is_instance_valid(target) or target.health <= 0 or target.get("intangible") == true:
 			continue
@@ -1674,6 +1785,7 @@ func detonate_projectile(projectile: Node2D, at_position: Vector2) -> void:
 func detonate_enemy_projectile(projectile: Node2D, at_position: Vector2) -> void:
 	if not enemy_projectiles.has(projectile):
 		return
+	audio_manager.play_event("enemyExplosion")
 	if player.global_position.distance_to(at_position) <= projectile.explosion_radius and player.take_hit(projectile.damage):
 		on_player_hit()
 	spawn_explosion_effect(at_position, projectile.explosion_radius)
@@ -1706,6 +1818,7 @@ func remove_explosion(effect: Node2D) -> void:
 	effect.queue_free()
 
 func on_player_hit() -> void:
+	audio_manager.play_event("armorHit" if player.last_hit_absorbed else "playerHit")
 	if player.health <= 0:
 		over = true
 		started = false

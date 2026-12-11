@@ -1,0 +1,199 @@
+extends Node
+
+const MUSIC_TRACK := preload("res://assets/audio/umbral-loop0.mp3")
+const REALITY_FLASH_SOUND := preload("res://assets/audio/reality-flash-glitch.mp3")
+const SETTINGS_PATH := "user://umbral-settings.cfg"
+const SAMPLE_RATE := 22050
+const SFX_PROFILES := {
+	"attack": [145.0, 0.075, "triangle", 0.032, -65.0, 0.25],
+	"knifeAttack": [940.0, 0.12, "saw", 0.018, -620.0, 0.3],
+	"pistolShot": [180.0, 0.065, "square", 0.022, -105.0, 0.65],
+	"shotgunShot": [105.0, 0.13, "triangle", 0.04, -60.0, 0.9],
+	"machinegunShot": [260.0, 0.035, "square", 0.018, -110.0, 0.65],
+	"flamethrowerShot": [92.0, 0.14, "saw", 0.025, -210.0, 0.65],
+	"bazookaShot": [82.0, 0.22, "saw", 0.045, -52.0, 0.9],
+	"grenadeThrow": [430.0, 0.12, "triangle", 0.018, -210.0, 0.25],
+	"playerExplosion": [72.0, 0.34, "saw", 0.06, -45.0, 0.95],
+	"enemyHit": [230.0, 0.045, "triangle", 0.018, -80.0, 0.3],
+	"enemyDown": [320.0, 0.11, "triangle", 0.025, -180.0, 0.25],
+	"laserCharge": [280.0, 0.82, "saw", 0.03, 760.0, 0.2],
+	"laserShot": [1180.0, 0.16, "saw", 0.04, -970.0, 0.55],
+	"ufoWave": [110.0, 0.25, "sine", 0.04, -40.0, 0.8],
+	"dash": [430.0, 0.13, "saw", 0.022, -300.0, 0.35],
+	"pickup": [650.0, 0.1, "sine", 0.035, 190.0, 0.0],
+	"weaponSwitch": [340.0, 0.045, "square", 0.018, 95.0, 0.0],
+	"armorHit": [180.0, 0.1, "triangle", 0.035, -80.0, 0.35],
+	"playerHit": [95.0, 0.16, "saw", 0.05, -40.0, 0.65],
+	"alert": [490.0, 0.18, "square", 0.035, -130.0, 0.0],
+	"ufoWaveCharge": [180.0, 0.42, "sine", 0.04, 300.0, 0.0],
+	"helicopterArrive": [82.0, 0.36, "saw", 0.025, -18.0, 0.4],
+	"mechArrive": [58.0, 0.32, "sine", 0.075, -28.0, 0.2],
+	"exosuitArrive": [118.0, 0.22, "saw", 0.035, -75.0, 0.65],
+	"ufoArrive": [420.0, 0.42, "sine", 0.035, -260.0, 0.0],
+	"specterArrive": [310.0, 0.52, "sine", 0.026, -250.0, 0.4]
+}
+
+var volumes := {"music": 0.7, "effects": 0.8, "master": 0.8}
+var settings_path := SETTINGS_PATH
+var music_player: AudioStreamPlayer
+var reality_flash_stream: AudioStreamMP3
+var effect_players: Array[AudioStreamPlayer] = []
+var effect_streams: Dictionary = {}
+var last_event_time: Dictionary = {}
+var next_player := 0
+
+func _ready() -> void:
+	music_player = AudioStreamPlayer.new()
+	music_player.stream = MUSIC_TRACK
+	(music_player.stream as AudioStreamMP3).loop = true
+	add_child(music_player)
+	reality_flash_stream = REALITY_FLASH_SOUND
+	if _audio_output_available():
+		for _index in 8:
+			var player := AudioStreamPlayer.new()
+			add_child(player)
+			effect_players.append(player)
+	_load_settings()
+	_apply_volumes()
+
+func _exit_tree() -> void:
+	if music_player != null:
+		music_player.stop()
+		music_player.stream = null
+	for player in effect_players:
+		player.stop()
+		player.stream = null
+	effect_streams.clear()
+
+static func volume_to_db(value: float) -> float:
+	return -80.0 if value <= 0.0 else linear_to_db(clampf(value, 0.0, 1.0))
+
+static func _audio_output_available() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+func get_volume(channel: String) -> float:
+	return float(volumes.get(channel, 0.0))
+
+func set_volume(channel: String, value: float) -> void:
+	if not volumes.has(channel):
+		return
+	volumes[channel] = clampf(value, 0.0, 1.0)
+	_apply_volumes()
+	_save_settings()
+
+func start_music() -> void:
+	if _audio_output_available() and music_player != null and not music_player.playing:
+		music_player.play()
+
+func stop_music() -> void:
+	if music_player != null:
+		music_player.stop()
+
+func play_event(event: String, target_duration: float = 0.0) -> void:
+	if not _audio_output_available() or effect_players.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var minimum_gap := 0.085 if event in ["machinegunShot", "enemyMachinegun", "helicopterGun"] else (0.055 if event == "enemyHit" else 0.025)
+	if now - float(last_event_time.get(event, -100.0)) < minimum_gap:
+		return
+	last_event_time[event] = now
+	var player := _next_effect_player()
+	if event == "realityFlashGlitch":
+		player.stream = reality_flash_stream
+		player.pitch_scale = reality_flash_stream.get_length() / target_duration if target_duration > 0.0 else 1.0
+	else:
+		var profile: Array = _profile_for(event)
+		if profile.is_empty():
+			return
+		if not effect_streams.has(event):
+			effect_streams[event] = _build_sound(profile)
+		player.stream = effect_streams[event]
+		player.pitch_scale = 1.0
+	player.play()
+
+func _next_effect_player() -> AudioStreamPlayer:
+	var player := effect_players[next_player]
+	next_player = (next_player + 1) % effect_players.size()
+	player.volume_db = volume_to_db(get_volume("effects"))
+	return player
+
+func _profile_for(event: String) -> Array:
+	if SFX_PROFILES.has(event):
+		return SFX_PROFILES[event]
+	if event in ["fistAttack", "enemyPistol", "enemyShotgun", "enemyBazooka"]:
+		return SFX_PROFILES["attack" if event == "fistAttack" else ("pistolShot" if event == "enemyPistol" else ("shotgunShot" if event == "enemyShotgun" else "bazookaShot"))]
+	if event in ["enemyMachinegun", "helicopterGun"]:
+		return SFX_PROFILES["machinegunShot"]
+	if event == "enemyFlamethrower":
+		return SFX_PROFILES["flamethrowerShot"]
+	if event in ["playerExplosion", "enemyExplosion"]:
+		return SFX_PROFILES["playerExplosion"]
+	if event in ["candyPickup", "focusCandyPickup", "ufoWavePickup", "sweet", "weaponPickup", "vestPickup", "ammoPickup", "medkitPickup", "heal", "pickup"]:
+		return SFX_PROFILES["pickup"]
+	if event in ["playerHit", "hit"]:
+		return SFX_PROFILES["playerHit"]
+	if event == "warning":
+		return SFX_PROFILES["alert"]
+	if event == "ufoWaveCharge":
+		return SFX_PROFILES["ufoWaveCharge"]
+	if event in ["knifeAttack", "pistolShot", "shotgunShot", "machinegunShot", "flamethrowerShot", "bazookaShot", "grenadeThrow", "laserCharge", "laserShot", "ufoWave", "dash", "weaponSwitch", "armorHit", "enemyHit", "enemyDown", "alert", "helicopterArrive", "mechArrive", "exosuitArrive", "ufoArrive", "specterArrive"]:
+		return SFX_PROFILES[event]
+	return []
+
+func _build_sound(profile: Array) -> AudioStreamWAV:
+	var frequency: float = profile[0]
+	var duration: float = profile[1]
+	var wave: String = profile[2]
+	var amplitude: float = profile[3]
+	var slide: float = profile[4]
+	var noise_amount: float = profile[5]
+	var frame_count := ceili(duration * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(frame_count * 2)
+	var noise_rng := RandomNumberGenerator.new()
+	noise_rng.randomize()
+	for index in frame_count:
+		var time := float(index) / SAMPLE_RATE
+		var phase := TAU * (frequency * time + 0.5 * slide * time * time / duration)
+		var oscillator := sin(phase)
+		match wave:
+			"triangle": oscillator = 2.0 / PI * asin(sin(phase))
+			"square": oscillator = 1.0 if sin(phase) >= 0.0 else -1.0
+			"saw": oscillator = 2.0 * (phase / TAU - floorf(phase / TAU + 0.5))
+		var envelope := exp(-5.0 * time / duration) * clampf(1.0 - time / duration, 0.0, 1.0)
+		var sample := clampf((oscillator * (1.0 - noise_amount) + noise_rng.randf_range(-1.0, 1.0) * noise_amount) * envelope * amplitude, -1.0, 1.0)
+		var signed_sample := roundi(sample * 32767.0)
+		data[index * 2] = signed_sample & 0xff
+		data[index * 2 + 1] = (signed_sample >> 8) & 0xff
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = SAMPLE_RATE
+	stream.stereo = false
+	stream.data = data
+	return stream
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(settings_path) != OK:
+		return
+	for channel in volumes.keys():
+		volumes[channel] = clampf(float(config.get_value("audio", channel, volumes[channel])), 0.0, 1.0)
+
+func _save_settings() -> void:
+	if settings_path.is_empty():
+		return
+	var config := ConfigFile.new()
+	for channel in volumes.keys():
+		config.set_value("audio", channel, volumes[channel])
+	var error := config.save(settings_path)
+	if error != OK:
+		push_warning("No se pudieron guardar los ajustes de audio: %s" % error_string(error))
+
+func _apply_volumes() -> void:
+	var master := get_volume("master")
+	if AudioServer.bus_count > 0:
+		AudioServer.set_bus_volume_linear(0, master)
+	if music_player != null:
+		music_player.volume_db = volume_to_db(0.48 * get_volume("music"))
+	for player in effect_players:
+		player.volume_db = volume_to_db(get_volume("effects"))
