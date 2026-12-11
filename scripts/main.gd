@@ -10,6 +10,7 @@ const PlayerLaserScript := preload("res://scripts/player_laser.gd")
 const PlayerFlameScript := preload("res://scripts/player_flame.gd")
 const EnemyFlameScript := preload("res://scripts/enemy_flame.gd")
 const EnemyLaserScript := preload("res://scripts/enemy_laser.gd")
+const UfoWaveScript := preload("res://scripts/ufo_wave.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -26,6 +27,7 @@ var patrol_spawn_timer := 0.0
 var helicopter_spawned := false
 var exosuit_spawned := false
 var mech_spawned := false
+var ufo_respawn_timer := 0.0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
@@ -33,6 +35,7 @@ var projectiles: Array[Node2D] = []
 var enemy_projectiles: Array[Node2D] = []
 var enemy_flames: Array[Node2D] = []
 var enemy_lasers: Array[Node2D] = []
+var enemy_waves: Array[Node2D] = []
 var explosions: Array[Node2D] = []
 var player_laser: Node2D
 var player_flame: Node2D
@@ -62,6 +65,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_start_game()
 	elif event.keycode == KEY_SPACE and started and not paused:
 		player.try_start_dash()
+	elif event.keycode == KEY_R and started and not paused:
+		_activate_ufo_wave()
 	elif started and not paused and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_select_weapon(event.keycode - KEY_1)
 
@@ -99,7 +104,7 @@ func _process(delta: float) -> void:
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     %s [1–9 · RUEDA]     MOUSE APUNTAR/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.current_weapon_name(), toast]
+		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     R:%d     %s [1–9]     MOUSE/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.ufo_waves, player.current_weapon_name(), toast]
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -122,7 +127,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · ESPACIO dash · ESC pausa"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · R usar onda OVNI · ESPACIO dash · ESC pausa"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -261,12 +266,15 @@ func _spawn_kid() -> void:
 	kids.append(kid)
 
 func _update_world_population(delta: float) -> void:
+	ufo_respawn_timer = maxf(0.0, ufo_respawn_timer - delta)
 	if score >= 16000 and not helicopter_spawned:
 		_spawn_helicopter()
 	if score >= 24000 and not exosuit_spawned:
 		_spawn_exosuit()
 	if score >= 35000 and helicopter_spawned and not mech_spawned:
 		_spawn_mech()
+	if score >= 50000 and mech_spawned and ufo_respawn_timer <= 0.0 and not _has_active_ufo():
+		_spawn_ufo()
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
@@ -349,6 +357,32 @@ func _spawn_mech() -> void:
 	add_child(mech)
 	police.append(mech)
 	mech_spawned = true
+
+func _spawn_ufo() -> void:
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var direction := Vector2(side, 0.0).rotated(rng.randf_range(-0.5, 0.5))
+	var spawn_position: Vector2 = player.global_position + direction * rng.randf_range(250.0, 340.0)
+	spawn_position.x = clampf(spawn_position.x, 50.0, CityWorld.MAP_SIZE.x - 50.0)
+	spawn_position.y = clampf(spawn_position.y, 50.0, CityWorld.MAP_SIZE.y - 50.0)
+	var ufo = PoliceScript.new()
+	ufo.city_world = city
+	ufo.player = player
+	ufo.game = self
+	ufo.configure_rank("ufo")
+	ufo.position = spawn_position
+	ufo.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+	ufo.alerted = true
+	ufo.pursuing = true
+	ufo.dash_timer = rng.randf_range(0.25, 0.55)
+	ufo.fire_cooldown = rng.randf_range(0.4, 1.4)
+	add_child(ufo)
+	police.append(ufo)
+
+func _has_active_ufo() -> bool:
+	for actor in police:
+		if is_instance_valid(actor) and actor.rank_id == "ufo":
+			return true
+	return false
 
 func _update_city_patrols(delta: float) -> void:
 	var current_score: int = score
@@ -470,6 +504,13 @@ func _spawn_ammo_pickup(weapon_index: int, at_position: Vector2, ammo_amount: in
 	add_child(pickup)
 	pickups.append(pickup)
 
+func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure_wave_charge(self)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
 func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true) -> void:
 	var projectile = EnemyProjectileScript.new()
 	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision)
@@ -497,6 +538,35 @@ func spawn_enemy_laser(source_actor: Node2D, direction: Vector2) -> void:
 func remove_enemy_laser(laser: Node2D) -> void:
 	enemy_lasers.erase(laser)
 	laser.queue_free()
+
+func spawn_enemy_wave(owner_type: String, at_position: Vector2, source_actor: Node2D = null, damage := 2, speed := 430.0) -> void:
+	var wave = UfoWaveScript.new()
+	wave.configure(self, owner_type, at_position, source_actor, damage, speed)
+	add_child(wave)
+	enemy_waves.append(wave)
+
+func remove_enemy_wave(wave: Node2D) -> void:
+	enemy_waves.erase(wave)
+	wave.queue_free()
+
+func collect_wave_charge(pickup: Node2D) -> void:
+	if not pickups.has(pickup):
+		return
+	player.ufo_waves += 1
+	pickup_toast = "ONDA OVNI GUARDADA · R PARA USAR"
+	pickup_toast_timer = 2.0
+	remove_pickup(pickup)
+
+func _activate_ufo_wave() -> bool:
+	if player.ufo_waves <= 0:
+		pickup_toast = "SIN ONDAS OVNI"
+		pickup_toast_timer = 1.2
+		return false
+	player.ufo_waves -= 1
+	spawn_enemy_wave("player", player.global_position, null, 3, 620.0)
+	pickup_toast = "ONDA OVNI ACTIVADA"
+	pickup_toast_timer = 1.2
+	return true
 
 func collect_weapon(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
@@ -605,9 +675,12 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var rank_tier := 7 if rank_id == "mech" else (6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))))))
+			var rank_tier := 8 if rank_id == "ufo" else (7 if rank_id == "mech" else (6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)))))))
 			score += target.score_value
-			if rank_id == "mech":
+			if rank_id == "ufo":
+				ufo_respawn_timer = 25.0
+				_spawn_wave_charge_pickup(target.global_position)
+			elif rank_id == "mech":
 				_spawn_weapon_pickup(7, target.global_position, 15)
 			elif rank_id == "exosuit":
 				_spawn_weapon_pickup(8, target.global_position, 50)
@@ -763,6 +836,9 @@ func _reset_run() -> void:
 	for laser in enemy_lasers:
 		laser.queue_free()
 	enemy_lasers.clear()
+	for wave in enemy_waves:
+		wave.queue_free()
+	enemy_waves.clear()
 	for effect in explosions:
 		effect.queue_free()
 	explosions.clear()
@@ -787,6 +863,7 @@ func _reset_run() -> void:
 	player.owns_weapons.fill(false)
 	player.owns_weapons[0] = true
 	player.ammo.fill(0)
+	player.ufo_waves = 0
 	player.weapon_index = 0
 	player.attack_timer = 0.0
 	player.attack_animation_duration = 0.16
@@ -804,6 +881,7 @@ func _reset_run() -> void:
 	helicopter_spawned = false
 	exosuit_spawned = false
 	mech_spawned = false
+	ufo_respawn_timer = 0.0
 	alerted = false
 	over = false
 

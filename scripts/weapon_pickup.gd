@@ -11,6 +11,7 @@ var is_ammo := false
 var amount := 0
 var life := LIFETIME
 var bob := 0.0
+var is_wave_charge := false
 
 func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_count := 0) -> void:
 	game = owner_game
@@ -19,6 +20,11 @@ func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_
 	amount = ammo_count
 	life = LIFETIME
 	bob = 0.0
+	is_wave_charge = false
+
+func configure_wave_charge(owner_game) -> void:
+	configure(owner_game)
+	is_wave_charge = true
 
 func _process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
@@ -29,7 +35,10 @@ func _process(delta: float) -> void:
 		game.remove_pickup(self)
 		return
 	if global_position.distance_to(game.player.global_position) < PICKUP_RANGE:
-		game.collect_weapon(self)
+		if is_wave_charge:
+			game.collect_wave_charge(self)
+		else:
+			game.collect_weapon(self)
 		return
 	queue_redraw()
 
@@ -47,4 +56,10 @@ func _draw() -> void:
 		alpha = 1.0 if cos(2.0 * PI * (2.0 * (5.0 - life) + 0.3 * pow(5.0 - life, 2.0))) >= 0.0 else 0.2
 	var offset_y := sin(bob) * 4.0
 	draw_texture_rect_region(UI_ATLAS, Rect2(0, 8 + offset_y, 35, 14), shadow_source, Color(1, 1, 1, alpha))
+	if is_wave_charge:
+		var pulse := 0.75 + 0.25 * sin(bob * 2.0)
+		draw_arc(Vector2(21, 17 + offset_y), 10.0, -PI * 0.78, PI * 0.78, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.5, true)
+		draw_arc(Vector2(21, 17 + offset_y), 6.0, -PI * 0.68, PI * 0.68, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.0, true)
+		draw_circle(Vector2(21, 17 + offset_y), 2.5, Color("fff1bd", alpha))
+		return
 	draw_texture_rect_region(PICKUP_ATLAS, Rect2(0, offset_y, 42, 34), source, Color(1, 1, 1, alpha))
