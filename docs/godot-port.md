@@ -32,9 +32,16 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Conserva los sprites de monstruo y anima su aparición; las colisiones del mapa consultan solo las cuadras vecinas para sostener el volumen inicial de NPCs.
 - Los puños pueden derrotar niños por 50 puntos y la agresión activa la alerta policial.
 
+### Hito 5: navaja e inventario inicial
+
+- Los niños derrotados tienen la probabilidad original de 14% de soltar una navaja; el pickup dura 30 segundos y se recoge a menos de 27 píxeles.
+- La navaja conserva 2 de daño, 65 de alcance, 0.38 s de enfriamiento, costo de 8 de energía y su animación de corte.
+- Se selecciona con `2` o la rueda del mouse; `1` vuelve a los puños. El HUD muestra el arma activa y el reinicio limpia el inventario.
+
 ### Pendiente de portar
 
-- Navaja, armas de fuego, proyectiles, curación, objetos y drops.
+- Pistola, escopeta, bazuca, granadas, ametralladora, rayo láser y lanzallamas con sus proyectiles.
+- Curación, consumibles, drops y la progresión de desbloqueos.
 - Reposición dinámica de niños, variantes de policía, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
@@ -49,9 +56,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Dash y energía de `js/game.js` | `scripts/player.gd`, `scripts/main.gd` |
 | Primer combate y policía de `js/game.js` | `scripts/player.gd`, `scripts/police.gd`, `scripts/main.gd` |
 | Niños y rutina de casas de `js/game.js` | `scripts/trick_or_treater.gd`, `scripts/main.gd` |
+| Navaja y pickup de `js/game.js` | `scripts/player.gd`, `scripts/knife_pickup.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd` y `godot --headless --path . --script res://tests/godot_kid_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd` y `godot --headless --path . --script res://tests/godot_weapon_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.

@@ -29,6 +29,9 @@ static func building_exit(building: Dictionary) -> Vector2:
 	var rect: Rect2 = building["rect"]
 	return rect.position + Vector2(rect.size.x / 2.0, rect.size.y + 29.0)
 
+static func should_drop_knife(roll: float) -> bool:
+	return roll < 0.14
+
 static func choose_home_building(buildings: Array[Dictionary], visit: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var measured: Array[Dictionary] = []
 	var visit_exit := building_exit(visit)
