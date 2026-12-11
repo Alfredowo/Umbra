@@ -16,6 +16,7 @@ const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 const REINFORCEMENT_SCORE_STEP := 500
+const MAX_ACTIVE_MECHS := 3
 const FOCUS_METER_MAX := 100.0
 const FOCUS_CANDY_CHARGE := 45.0
 const FOCUS_DRAIN_RATE := 8.0
@@ -30,12 +31,12 @@ var over := false
 var alerted := false
 var score := 0
 var kill_count := 0
+var next_reinforcement_score := REINFORCEMENT_SCORE_STEP
 var patrol_spawn_timer := 0.0
-var helicopter_spawned := false
-var exosuit_spawned := false
-var mech_spawned := false
-var ufo_spawned := false
-var specter_spawned := false
+var helicopter_spawn_count := 0
+var mech_spawn_count := 0
+var ufo_spawn_count := 0
+var specter_spawn_count := 0
 var ufo_respawn_timer := 0.0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
@@ -381,7 +382,7 @@ static func choose_patrol_rank(current_score: int, roll: float) -> String:
 			return rank["id"]
 	return available.back()["id"]
 
-static func choose_reinforcement_rank(current_score: int, roll: float) -> String:
+static func choose_reinforcement_rank(current_score: int, roll: float, allow_mech := true, allow_specter := false) -> String:
 	var available := [{"id": "officer", "min_score": 0, "weight": 2.4}]
 	var ranks := [
 		{"id": "soldier", "min_score": 1500, "weight": 1.7},
@@ -390,10 +391,11 @@ static func choose_reinforcement_rank(current_score: int, roll: float) -> String
 		{"id": "tank", "min_score": 11000, "weight": 1.0},
 		{"id": "helicopter", "min_score": 16000, "weight": 0.8},
 		{"id": "exosuit", "min_score": 24000, "weight": 0.6},
-		{"id": "mech", "min_score": 35000, "weight": 0.4}
+		{"id": "mech", "min_score": 35000, "weight": 0.4},
+		{"id": "specter", "min_score": 70000, "weight": 0.2}
 	]
 	for rank in ranks:
-		if current_score >= rank["min_score"]:
+		if current_score >= rank["min_score"] and (rank["id"] != "mech" or allow_mech) and (rank["id"] != "specter" or allow_specter):
 			available.append(rank)
 	var weight_total := 0.0
 	for rank in available:
@@ -471,153 +473,140 @@ func _spawn_kid() -> void:
 
 func _update_world_population(delta: float) -> void:
 	ufo_respawn_timer = maxf(0.0, ufo_respawn_timer - delta)
-	if score >= 16000 and not helicopter_spawned:
-		_spawn_helicopter()
-	if score >= 24000 and not exosuit_spawned:
-		_spawn_exosuit()
-	if score >= 35000 and helicopter_spawned and not mech_spawned:
-		_spawn_mech()
-	if score >= 50000 and mech_spawned and ufo_respawn_timer <= 0.0 and not _has_active_ufo():
-		_spawn_ufo()
-	if score >= 70000 and ufo_spawned and not specter_spawned:
-		_spawn_specter()
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
 
-func _spawn_helicopter() -> void:
-	var side := 1.0 if rng.randf() < 0.5 else -1.0
-	var direction := Vector2(side, 0.0).rotated(rng.randf_range(-0.225, 0.225))
-	var spawn_distance := rng.randf_range(250.0, 320.0)
-	var position: Vector2 = player.position + direction * spawn_distance
-	position.x = clampf(position.x, 50.0, CityWorld.MAP_SIZE.x - 50.0)
-	position.y = clampf(position.y, 50.0, CityWorld.MAP_SIZE.y - 50.0)
-	var helicopter = PoliceScript.new()
-	helicopter.city_world = city
-	helicopter.player = player
-	helicopter.game = self
-	helicopter.configure_rank("helicopter")
-	helicopter.position = position
-	helicopter.block_origin = position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
-	helicopter.alerted = true
-	helicopter.pursuing = true
-	helicopter.fire_cooldown = rng.randf_range(0.4, 1.4)
-	add_child(helicopter)
-	police.append(helicopter)
-	helicopter_spawned = true
+func _try_call_reinforcement() -> bool:
+	if not alerted or score < next_reinforcement_score:
+		return false
+	if not _spawn_reinforcement():
+		return false
+	next_reinforcement_score = score + REINFORCEMENT_SCORE_STEP
+	return true
 
-func _spawn_exosuit() -> void:
-	var spawn_position := Vector2.ZERO
-	var found_position := false
-	for attempt in 48:
-		var direction := Vector2.from_angle(rng.randf_range(0.0, TAU))
-		var candidate: Vector2 = player.global_position + direction * rng.randf_range(220.0, 320.0)
-		candidate.x = clampf(candidate.x, 40.0, CityWorld.MAP_SIZE.x - 40.0)
-		candidate.y = clampf(candidate.y, 40.0, CityWorld.MAP_SIZE.y - 40.0)
-		if not city.is_actor_position_blocked(candidate, 0.0, 21.0, 21.0, 0.0, 0.0):
-			spawn_position = candidate
-			found_position = true
-			break
-	if not found_position:
-		return
-	var exosuit = PoliceScript.new()
-	exosuit.city_world = city
-	exosuit.player = player
-	exosuit.game = self
-	exosuit.configure_rank("exosuit")
-	exosuit.position = spawn_position
-	exosuit.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
-	exosuit.vehicle_angle = spawn_position.direction_to(player.global_position).angle()
-	exosuit.alerted = true
-	exosuit.pursuing = true
-	exosuit.fire_cooldown = rng.randf_range(0.4, 1.4)
-	add_child(exosuit)
-	police.append(exosuit)
-	exosuit_spawned = true
+func _spawn_reinforcement() -> bool:
+	var active_reinforcements := police.filter(func(actor: Node2D) -> bool: return is_instance_valid(actor) and not actor.is_patrol)
+	if active_reinforcements.size() >= get_active_police_limit(score):
+		return false
+	var first_helicopter := score >= 16000 and helicopter_spawn_count == 0
+	var active_mechs := active_reinforcements.filter(func(actor: Node2D) -> bool: return actor.rank_id == "mech").size()
+	var mech_ready := score >= 35000 and helicopter_spawn_count > mech_spawn_count and active_mechs < MAX_ACTIVE_MECHS
+	var ufo_ready := score >= 50000 and mech_spawn_count > 0 and ufo_respawn_timer <= 0.0 and not _has_active_ufo()
+	var specter_ready := score >= 70000 and ufo_spawn_count > 0
+	var rank_id := ""
+	if first_helicopter:
+		rank_id = "helicopter"
+	elif mech_ready and mech_spawn_count == 0:
+		rank_id = "mech"
+	elif ufo_ready and ufo_spawn_count == 0:
+		rank_id = "ufo"
+	elif specter_ready and specter_spawn_count == 0:
+		rank_id = "specter"
+	elif ufo_ready:
+		rank_id = "ufo"
+	else:
+		rank_id = choose_reinforcement_rank(score, rng.randf(), mech_ready, specter_ready)
+	return _spawn_rank(rank_id)
 
-func _spawn_mech() -> void:
-	var spawn_position := Vector2.ZERO
-	var found_position := false
-	for attempt in 48:
-		var direction := Vector2.from_angle(rng.randf_range(0.0, TAU))
-		var candidate: Vector2 = player.global_position + direction * rng.randf_range(240.0, 360.0)
-		candidate.x = clampf(candidate.x, 50.0, CityWorld.MAP_SIZE.x - 50.0)
-		candidate.y = clampf(candidate.y, 50.0, CityWorld.MAP_SIZE.y - 50.0)
-		if not city.is_actor_position_blocked(candidate, 0.0, 38.0, 38.0, 0.0, 0.0):
-			spawn_position = candidate
-			found_position = true
-			break
-	if not found_position:
-		return
-	var mech = PoliceScript.new()
-	mech.city_world = city
-	mech.player = player
-	mech.game = self
-	mech.configure_rank("mech")
-	mech.position = spawn_position
-	mech.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
-	mech.vehicle_angle = spawn_position.direction_to(player.global_position).angle()
-	mech.alerted = true
-	mech.pursuing = true
-	mech.fire_cooldown = rng.randf_range(0.4, 1.4)
-	add_child(mech)
-	police.append(mech)
-	mech_spawned = true
+func _spawn_rank(rank_id: String) -> bool:
+	var actor = PoliceScript.new()
+	actor.city_world = city
+	actor.player = player
+	actor.game = self
+	actor.configure_rank(rank_id)
+	var spawn_position := _reinforcement_spawn_position(actor, rank_id == "specter")
+	if spawn_position.x < 0.0:
+		return false
+	actor.position = spawn_position
+	actor.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+	actor.vehicle_angle = spawn_position.direction_to(player.global_position).angle()
+	actor.alerted = true
+	actor.pursuing = true
+	actor.fire_cooldown = rng.randf_range(0.4, 1.4)
+	if rank_id == "ufo":
+		actor.dash_timer = rng.randf_range(0.25, 0.55)
+	add_child(actor)
+	police.append(actor)
+	match rank_id:
+		"helicopter":
+			helicopter_spawn_count += 1
+		"mech":
+			mech_spawn_count += 1
+		"ufo":
+			ufo_spawn_count += 1
+		"specter":
+			specter_spawn_count += 1
+	return true
 
-func _spawn_ufo() -> void:
-	var side := 1.0 if rng.randf() < 0.5 else -1.0
-	var direction := Vector2(side, 0.0).rotated(rng.randf_range(-0.5, 0.5))
-	var spawn_position: Vector2 = player.global_position + direction * rng.randf_range(250.0, 340.0)
-	spawn_position.x = clampf(spawn_position.x, 50.0, CityWorld.MAP_SIZE.x - 50.0)
-	spawn_position.y = clampf(spawn_position.y, 50.0, CityWorld.MAP_SIZE.y - 50.0)
-	var ufo = PoliceScript.new()
-	ufo.city_world = city
-	ufo.player = player
-	ufo.game = self
-	ufo.configure_rank("ufo")
-	ufo.position = spawn_position
-	ufo.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
-	ufo.alerted = true
-	ufo.pursuing = true
-	ufo.dash_timer = rng.randf_range(0.25, 0.55)
-	ufo.fire_cooldown = rng.randf_range(0.4, 1.4)
-	add_child(ufo)
-	police.append(ufo)
-	ufo_spawned = true
-
-func _spawn_specter() -> void:
+func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 	var camera: Camera2D = player.get_node("Camera2D")
 	var view_size: Vector2 = get_viewport_rect().size / camera.zoom
-	var view_center: Vector2 = player.global_position
-	var margin_x := minf(48.0, view_size.x * 0.2)
-	var margin_y := minf(48.0, view_size.y * 0.2)
-	var min_x := maxf(0.0, view_center.x - view_size.x / 2.0 + margin_x)
-	var max_x := minf(CityWorld.MAP_SIZE.x, view_center.x + view_size.x / 2.0 - margin_x)
-	var min_y := maxf(0.0, view_center.y - view_size.y / 2.0 + margin_y)
-	var max_y := minf(CityWorld.MAP_SIZE.y, view_center.y + view_size.y / 2.0 - margin_y)
-	var minimum_distance := minf(220.0, minf(view_size.x, view_size.y) * 0.3)
-	var spawn_position := view_center
-	var best_distance := -1.0
-	for attempt in 48:
-		var candidate := Vector2(rng.randf_range(min_x, max_x), rng.randf_range(min_y, max_y))
-		var distance_to_player: float = candidate.distance_to(player.global_position)
-		if distance_to_player > best_distance:
-			spawn_position = candidate
-			best_distance = distance_to_player
-		if distance_to_player >= minimum_distance:
-			break
-	var specter = PoliceScript.new()
-	specter.city_world = city
-	specter.player = player
-	specter.game = self
-	specter.configure_rank("specter")
-	specter.position = spawn_position
-	specter.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
-	specter.alerted = true
-	specter.pursuing = true
-	add_child(specter)
-	police.append(specter)
-	specter_spawned = true
+	var active_camera: Camera2D = get_viewport().get_camera_2d()
+	var center: Vector2 = active_camera.get_screen_center_position() if active_camera != null else player.global_position
+	if inside_view:
+		var margin_x := minf(48.0, view_size.x * 0.2)
+		var margin_y := minf(48.0, view_size.y * 0.2)
+		var min_x := maxf(0.0, center.x - view_size.x * 0.5 + margin_x)
+		var max_x := minf(CityWorld.MAP_SIZE.x, center.x + view_size.x * 0.5 - margin_x)
+		var min_y := maxf(0.0, center.y - view_size.y * 0.5 + margin_y)
+		var max_y := minf(CityWorld.MAP_SIZE.y, center.y + view_size.y * 0.5 - margin_y)
+		var minimum_distance := minf(220.0, minf(view_size.x, view_size.y) * 0.3)
+		var best_point := center
+		var best_distance := -1.0
+		for attempt in 48:
+			var candidate := Vector2(rng.randf_range(min_x, max_x), rng.randf_range(min_y, max_y))
+			var candidate_distance: float = candidate.distance_to(center)
+			if candidate_distance > best_distance:
+				best_point = candidate
+				best_distance = candidate_distance
+			if candidate_distance >= minimum_distance:
+				return candidate
+		return best_point
+	var half_size := view_size * 0.5 + Vector2.ONE * 24.0
+	var preferred_sides: Array[Vector2] = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]
+	if player.has_moved:
+		preferred_sides.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.dot(player.last_move) > b.dot(player.last_move))
+	var best_point := Vector2(-1.0, -1.0)
+	var best_clearance := -INF
+	for attempt in 100:
+		var side_index := 0
+		if player.has_moved:
+			var side_roll := rng.randf()
+			side_index = 0 if side_roll < 0.55 else (1 if side_roll < 0.75 else (2 if side_roll < 0.95 else 3))
+		else:
+			side_index = rng.randi_range(0, 3)
+		var side: Vector2 = preferred_sides[side_index]
+		var candidate := Vector2.ZERO
+		if absf(side.y) > 0.5:
+			candidate = Vector2(center.x + rng.randf_range(-half_size.x + 24.0, half_size.x - 24.0), center.y + side.y * half_size.y)
+		else:
+			candidate = Vector2(center.x + side.x * half_size.x, center.y + rng.randf_range(-half_size.y + 24.0, half_size.y - 24.0))
+		var boundary_margin: float = maxf(25.0, actor.actor_radius + 20.0)
+		candidate.x = clampf(candidate.x, boundary_margin, CityWorld.MAP_SIZE.x - boundary_margin)
+		candidate.y = clampf(candidate.y, boundary_margin, CityWorld.MAP_SIZE.y - boundary_margin)
+		var blocked := false
+		if not actor.airborne:
+			if actor.vehicle_type in ["patrol", "van", "tank", "exosuit", "mech"]:
+				var radius: float = actor.collision_radius
+				blocked = city.is_actor_position_blocked(candidate, 0.0, radius, radius, 0.0, 0.0)
+			else:
+				blocked = city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+		if blocked:
+			continue
+		var clearance := INF
+		for other in police:
+			if is_instance_valid(other):
+				clearance = minf(clearance, candidate.distance_to(other.global_position) - actor.actor_radius - other.actor_radius - 28.0)
+		for kid in kids:
+			if is_instance_valid(kid):
+				clearance = minf(clearance, candidate.distance_to(kid.global_position) - actor.actor_radius - 12.0 - 28.0)
+		if clearance > best_clearance:
+			best_point = candidate
+			best_clearance = clearance
+		if clearance >= 0.0:
+			return candidate
+	return best_point
 
 func _has_active_ufo() -> bool:
 	for actor in police:
@@ -1045,8 +1034,8 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	if target.take_damage(damage):
 		kill_count += 1
 		if target.get("kind") == "kid":
-			kids.erase(target)
 			score += 50
+			_try_call_reinforcement()
 			if KidScript.should_drop_knife(rng.randf()):
 				_spawn_weapon_pickup(1, target.global_position)
 			if rng.randf() < 0.8:
@@ -1055,16 +1044,16 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 				else:
 					_spawn_candy_pickup(target.global_position)
 		else:
-			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
 			var rank_tier := 9 if rank_id == "specter" else (8 if rank_id == "ufo" else (7 if rank_id == "mech" else (6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))))))))
-			score += target.score_value
 			if rank_id == "ufo":
 				ufo_respawn_timer = 25.0
 				_spawn_wave_charge_pickup(target.global_position)
 				_spawn_alien_troops(target.global_position)
-			elif rank_id == "mech":
+			score += target.score_value
+			_try_call_reinforcement()
+			if rank_id == "mech":
 				_spawn_weapon_pickup(7, target.global_position, 15)
 			elif rank_id == "exosuit":
 				_spawn_weapon_pickup(8, target.global_position, 50)
@@ -1098,6 +1087,10 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 					_spawn_candy_pickup(target.global_position + Vector2(14, 14))
 			elif rng.randf() < get_candy_drop_chance(rank_tier):
 				_spawn_candy_pickup(target.global_position + Vector2(0, 14))
+		if target.get("kind") == "kid":
+			kids.erase(target)
+		else:
+			police.erase(target)
 		target.queue_free()
 
 func remove_projectile(projectile: Node2D) -> void:
@@ -1264,6 +1257,7 @@ func _reset_run() -> void:
 		player_flame.queue_free()
 		player_flame = null
 	player.position = CityWorld.MAP_SIZE / 2
+	player.has_moved = false
 	player.health = 5
 	player.armor = 0
 	player.heals = 0
@@ -1307,12 +1301,12 @@ func _reset_run() -> void:
 	flame_trigger_held = false
 	score = 0
 	kill_count = 0
+	next_reinforcement_score = REINFORCEMENT_SCORE_STEP
 	patrol_spawn_timer = 0.0
-	helicopter_spawned = false
-	exosuit_spawned = false
-	mech_spawned = false
-	ufo_spawned = false
-	specter_spawned = false
+	helicopter_spawn_count = 0
+	mech_spawn_count = 0
+	ufo_spawn_count = 0
+	specter_spawn_count = 0
 	ufo_respawn_timer = 0.0
 	alerted = false
 	over = false

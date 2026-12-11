@@ -165,12 +165,17 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 ### Hito 26: base de progresión y granadas de vehículos
 
 - Los enemigos con vehículo pueden dejar granadas con la probabilidad del prototipo, `min(50%, 18% + 4% × rango)`; el pickup desbloquea el arma y entrega 2 cargas.
-- Se agregaron funciones probadas para el límite de refuerzos y la selección ponderada de rangos, como base para portar los refuerzos dinámicos.
+- Se agregaron funciones para calcular el límite activo y sortear rangos ponderados.
+
+### Hito 27: refuerzos por puntaje
+
+- La alerta no genera una oleada; una baja que supera el umbral llama a un refuerzo y mueve el siguiente umbral 500 puntos desde el puntaje de esa llamada.
+- Los refuerzos respetan el límite activo, aparecen fuera de la vista con separación de actores y usan los rangos ponderados habilitados por puntaje.
+- Las primeras apariciones de helicóptero, robot, OVNI y espectro siguen sus requisitos de progresión; el OVNI reaparece después de 25 segundos cuando una llamada posterior encuentra disponible el cupo.
 
 ### Pendiente de portar
 
 - Destello de realidad.
-- Refuerzos dinámicos por puntaje y uso de la selección ponderada de rangos.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.

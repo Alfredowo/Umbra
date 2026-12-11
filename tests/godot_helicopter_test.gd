@@ -11,10 +11,12 @@ func _initialize() -> void:
 	scene._update_world_population(0.0)
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "helicopter").is_empty())
 	scene.score = 16000
-	scene._update_world_population(0.0)
+	scene.alerted = true
+	scene.next_reinforcement_score = 16000
+	assert(scene._try_call_reinforcement())
 	var helicopters: Array = scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "helicopter")
 	assert(helicopters.size() == 1)
-	assert(scene.helicopter_spawned)
+	assert(scene.helicopter_spawn_count == 1)
 	var helicopter = helicopters[0]
 	assert(helicopter.rank_label == "Helicóptero")
 	assert(helicopter.health == 16)
@@ -70,6 +72,7 @@ func _initialize() -> void:
 			break
 	assert(drop_seed >= 0)
 	scene.rng.seed = drop_seed
+	scene.next_reinforcement_score = 100000
 	helicopter.health = 1
 	scene._apply_attack_damage(helicopter, 1)
 	assert(scene.score == 23000)

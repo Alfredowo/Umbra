@@ -9,14 +9,23 @@ func _initialize() -> void:
 	root.add_child(scene)
 	await process_frame
 	scene._start_game()
-	scene.helicopter_spawned = true
-	scene.mech_spawned = true
+	scene.helicopter_spawn_count = 1
+	scene.mech_spawn_count = 1
+	scene.score = 49999
+	scene._update_world_population(0.0)
+	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "specter").is_empty())
+	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").is_empty())
+	scene.score = 50000
+	scene.alerted = true
+	scene.next_reinforcement_score = 50000
+	assert(scene._try_call_reinforcement())
+	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").size() == 1)
 	scene.score = 69999
 	scene._update_world_population(0.0)
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "specter").is_empty())
-	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").size() == 1)
 	scene.score = 70000
-	scene._update_world_population(0.0)
+	scene.next_reinforcement_score = 70000
+	assert(scene._try_call_reinforcement())
 	var specters: Array = scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "specter")
 	assert(specters.size() == 1)
 	var specter = specters[0]

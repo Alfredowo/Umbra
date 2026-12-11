@@ -10,8 +10,11 @@ func _initialize() -> void:
 	scene.score = 34999
 	scene._update_world_population(0.0)
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "mech").is_empty())
+	scene.helicopter_spawn_count = 1
 	scene.score = 35000
-	scene._update_world_population(0.0)
+	scene.alerted = true
+	scene.next_reinforcement_score = 35000
+	assert(scene._try_call_reinforcement())
 	var mechs: Array = scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "mech")
 	assert(mechs.size() == 1)
 	var mech = mechs[0]
@@ -58,6 +61,7 @@ func _initialize() -> void:
 	assert(scene.enemy_lasers.is_empty())
 	assert(is_equal_approx(mech.fire_cooldown, 2.1))
 	mech.health = 1
+	scene.next_reinforcement_score = 100000
 	scene._apply_attack_damage(mech, 1)
 	assert(scene.score == 49000)
 	assert(scene.pickups[0].weapon_index == 7 and scene.pickups[0].amount == 15)
