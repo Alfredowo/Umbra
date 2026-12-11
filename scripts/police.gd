@@ -63,6 +63,11 @@ var contact_timer := 0.0
 var animation_time := 0.0
 var moving := false
 
+static func actor_sprite_size(actor_kind: String, selected_rank: String) -> Vector2:
+	if selected_rank == "soldier":
+		return Vector2(26, 32)
+	return Vector2(42, 47) if actor_kind == "alien" else Vector2(36, 44)
+
 func configure_rank(selected_rank: String) -> void:
 	rank_id = selected_rank
 	if rank_id == "soldier":
@@ -463,7 +468,7 @@ func _draw() -> void:
 		elif vehicle_type == "ufo":
 			var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
 			var ufo_bob := sin(animation_time / 145.0) * 2.0
-			draw_texture_rect_region(VEHICLES, Rect2(-48.0, -36.0 + ufo_bob, 96.0, 72.0), Rect2(Vector2(1, 2) * vehicle_cell, vehicle_cell))
+			draw_texture_rect_region(VEHICLES, Rect2(-53.0, -36.0 + ufo_bob, 106.0, 72.0), Rect2(Vector2(1, 2) * vehicle_cell, vehicle_cell))
 		else:
 			var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
 			var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else (Vector2(0, 1) if vehicle_type == "tank" else Vector2.ZERO)
@@ -480,7 +485,7 @@ func _draw() -> void:
 			var actor_cell := ACTORS.get_size() / 4
 			var actor_row := 2 if kind == "alien" else 0
 			var actor_source := Rect2(Vector2(frame, actor_row) * actor_cell, actor_cell)
-			var actor_size := Vector2(42.0, 47.0) if kind == "alien" else Vector2(26.0, 32.0)
+			var actor_size := actor_sprite_size(kind, rank_id)
 			draw_texture_rect_region(ACTORS, Rect2(-actor_size.x / 2.0, -actor_size.y / 2.0, actor_size.x, actor_size.y), actor_source)
 	if health < max_health:
 		var bar_width := 100.0 if vehicle_type == "mech" else (106.0 if vehicle_type == "helicopter" else (79.0 if vehicle_type == "ufo" else (75.0 if vehicle_type in ["tank", "exosuit"] else (67.0 if vehicle_type != "" else (31.0 if rank_id == "alienTroop" else 26.0)))))

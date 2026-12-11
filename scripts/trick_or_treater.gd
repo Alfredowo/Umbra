@@ -34,6 +34,9 @@ static func building_exit(building: Dictionary) -> Vector2:
 static func should_drop_knife(roll: float) -> bool:
 	return roll < 0.14
 
+static func visual_sprite_size(revealed_child: bool) -> Vector2:
+	return Vector2(36, 44) if revealed_child else Vector2(43, 47)
+
 static func choose_home_building(buildings: Array[Dictionary], visit: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var measured: Array[Dictionary] = []
 	var visit_exit := building_exit(visit)
@@ -132,11 +135,12 @@ func _draw() -> void:
 	var shadow_cell := UI_ATLAS.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	draw_texture_rect_region(UI_ATLAS, Rect2(-15, 2, 30, 13), shadow_source, Color(1, 1, 1, alpha))
-	var sprite_rect := Rect2(-21.5, -25.5, 43, 47)
 	var reveal := clampf(reality_flash_reveal, 0.0, 1.0)
 	if reveal < 1.0:
-		draw_texture_rect_region(MONSTER_ATLAS, sprite_rect, monster_source, Color(1, 1, 1, alpha * (1.0 - reveal)))
+		var monster_size := visual_sprite_size(false)
+		draw_texture_rect_region(MONSTER_ATLAS, Rect2(-monster_size.x / 2.0, -monster_size.y / 2.0, monster_size.x, monster_size.y), monster_source, Color(1, 1, 1, alpha * (1.0 - reveal)))
 	if reveal > 0.0:
 		var child_cell := NPC_ATLAS.get_size() / 4
 		var child_source := Rect2(Vector2(frame, 1) * child_cell, child_cell)
-		draw_texture_rect_region(NPC_ATLAS, sprite_rect, child_source, Color(1, 1, 1, alpha * reveal))
+		var child_size := visual_sprite_size(true)
+		draw_texture_rect_region(NPC_ATLAS, Rect2(-child_size.x / 2.0, -child_size.y / 2.0, child_size.x, child_size.y), child_source, Color(1, 1, 1, alpha * reveal))

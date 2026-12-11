@@ -1,4 +1,4 @@
-# Migración de Umbral a Godot
+# Migración de Umbra a Godot
 
 ## Estado
 
@@ -27,9 +27,9 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ### Hito 4: niños y rutina de Halloween
 
-- Comienza con seis niños en casas a entre 90 y 420 píxeles del jugador, con variantes de monstruo.
+- Al iniciar, cada cuadra genera entre 1 y 3 grupos de niños (50%, 35% y 15%); cada grupo contiene 1, 2 o 3 niños (3%, 42% y 55%), con separación radial y variantes de monstruo. La población inicial conserva la distribución de la versión web.
 - Los niños visitan hasta 6 casas cercanas, esperan de 2 a 5 segundos y, con la alerta, vuelven a su casa asignada.
-- Conserva los sprites de monstruo y anima su aparición; las colisiones del mapa consultan solo las cuadras vecinas para sostener el volumen inicial de NPCs.
+- Conserva los sprites de monstruo y anima su aparición; las colisiones del mapa consultan solo las cuadras vecinas para sostener la población inicial.
 - Los puños pueden derrotar niños por 50 puntos y la agresión activa la alerta policial.
 
 ### Hito 5: navaja e inventario inicial
@@ -205,7 +205,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 ### Hito 33: compilación para Windows
 
 - Se agrega un preset x86_64 para Windows que incluye los recursos necesarios del juego en un ejecutable autocontenido.
-- `export-windows.bat` genera `builds/Umbral.exe`; la carpeta de compilaciones queda fuera de Git.
+- `export-windows.bat` genera `builds/Umbra.exe`; la carpeta de compilaciones queda fuera de Git.
 
 ### Hito 34: feedback de recursos completos
 
@@ -219,7 +219,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ### Hito 36: lanzamiento de escritorio como predeterminado
 
-- `start-game.bat` abre la compilación nativa `builds/Umbral.exe` y muestra cómo generarla si todavía no existe.
+- `start-game.bat` abre la compilación nativa `builds/Umbra.exe` y muestra cómo generarla si todavía no existe.
 - El prototipo web se conserva como referencia y se inicia con `start-web-prototype.bat`.
 
 ### Hito 37: medición opcional de FPS
@@ -227,13 +227,24 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - F3 muestra u oculta un contador de FPS para evaluar el rendimiento en equipos de prueba; permanece oculto durante el juego normal.
 - La lectura se actualiza cuatro veces por segundo y no cambia las reglas ni el renderizado del juego cuando está oculta.
 
+### Hito 38: ajustes de paridad visual y controles
+
+- La dirección visual del jugador sigue el movimiento de teclado; el mouse conserva su función independiente de apuntado y aparece una mira propia de 30 × 30 unidades.
+- Las esquinas de banqueta usan el mismo mosaico que los tramos rectos con máscara curva antialias y una línea de borde continua. Esto evita que el atlas de esquina parezca una textura distinta superpuesta.
+- Se muestran farolas con su sprite, se aclara el mundo sin cambiar luces individuales, se corrigen tamaños de sprites y se recupera el brillo animado del subidón.
+- El HUD muestra los iconos de consumibles debajo de la barra de energía; las barras de subidón y Ultra Instinto están centradas arriba, cerca de la barra de vida.
+- `P` y `Escape` alternan pausa. El menú de pausa permite reiniciar la partida y conserva si estaba activo el modo normal o la sala de pruebas.
+- El menú de inicio usa el nombre **Umbra**, omite subtítulo y textos de controles, y conserva el acceso a la sala de pruebas en el ejecutable de escritorio.
+
 ### Pendiente de portar
 
-- Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
+- Revisión final de paridad funcional y visual de escritorio. La medición en la laptop Ryzen Vega queda para una etapa posterior y no forma parte de esta migración.
 
-### Procedimiento para medir en Ryzen Vega
+### Medición de rendimiento posterior a la migración
 
-1. Ejecutar `builds/Umbral.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3.
+Este procedimiento no es un criterio de término de la migración.
+
+1. Ejecutar `builds/Umbra.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3.
 2. Tras 15 segundos de juego, anotar los FPS del HUD y el porcentaje de **3D** en Administrador de tareas → Rendimiento → GPU.
 3. Repetir la lectura durante un combate con más enemigos, después de unos minutos de partida.
 

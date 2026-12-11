@@ -3,7 +3,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $desktopLauncher = Get-Content (Join-Path $root "start-game.bat") -Raw
 $webLauncherPath = Join-Path $root "start-web-prototype.bat"
 
-if ($desktopLauncher -notmatch 'set "GAME_EXE=%~dp0builds\\Umbral\.exe"' -or $desktopLauncher -notmatch 'start "" "%GAME_EXE%"') {
+if ($desktopLauncher -notmatch 'set "GAME_EXE=%~dp0builds\\Umbra\.exe"' -or $desktopLauncher -notmatch 'start "" "%GAME_EXE%"') {
 	throw "El lanzador principal debe abrir el ejecutable de Godot."
 }
 if ($desktopLauncher -match 'http\.server|py -3') {

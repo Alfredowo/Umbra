@@ -1,9 +1,9 @@
-# Umbral — documento de diseño (GDD)
+# Umbra — documento de diseño (GDD)
 
 **Estado:** documento central de visión y decisiones de diseño.
 **Última revisión:** 7 de diciembre de 2026.
 
-Este GDD resume la intención de Umbral y enlaza los documentos especializados. Los valores y reglas detallados viven junto a su tema para que puedan actualizarse sin duplicar el diseño.
+Este GDD resume la intención de Umbra y enlaza los documentos especializados. Los valores y reglas detallados viven junto a su tema para que puedan actualizarse sin duplicar el diseño.
 
 ## Visión del juego
 

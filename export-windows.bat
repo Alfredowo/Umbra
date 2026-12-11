@@ -12,7 +12,7 @@ if errorlevel 1 (
 )
 
 if not exist builds mkdir builds
-godot --headless --path . --export-release "Windows Desktop" "builds/Umbral.exe"
+godot --headless --path . --export-release "Windows Desktop" "builds/Umbra.exe"
 if errorlevel 1 exit /b 1
 
-echo Ejecutable creado en builds\Umbral.exe
+echo Ejecutable creado en builds\Umbra.exe

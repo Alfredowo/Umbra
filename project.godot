@@ -1,8 +1,8 @@
-; Umbral desktop project
+; Umbra desktop project
 config_version=5
 
 [application]
-config/name="Umbral"
+config/name="Umbra"
 run/main_scene="res://scenes/main.tscn"
 
 [display]

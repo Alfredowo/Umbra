@@ -3,6 +3,7 @@ extends SceneTree
 const MainScene := preload("res://scenes/main.tscn")
 const MainScript := preload("res://scripts/main.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
+const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
 	assert(MainScript.get_kid_target(0) == 7)
@@ -22,11 +23,19 @@ func _initialize() -> void:
 	assert(scene.started == false)
 	assert(scene.player.active == false)
 	assert(scene.city.buildings.size() == 192)
+	assert(scene.lamp_posts.size() == scene.city.lamps.size())
+	assert(scene.lamp_posts.size() == 192)
+	assert(scene.world_brightness.color == Color(1.2, 1.2, 1.2, 1.0))
+	assert(PoliceScript.actor_sprite_size("officer", "officer") == Vector2(36, 44))
+	assert(PoliceScript.actor_sprite_size("alien", "alienTroop") == Vector2(42, 47))
+	assert(KidScript.visual_sprite_size(false) == Vector2(43, 47))
+	assert(KidScript.visual_sprite_size(true) == Vector2(36, 44))
 	assert(scene.player.position == Vector2(2560, 1920))
 	assert(scene.police.is_empty())
 	scene._start_game()
+	assert(scene.aim_cursor.visible)
 	assert(scene.police.size() == 6)
-	assert(scene.kids.size() == 6)
+	assert(scene.kids.size() >= 48)
 	for officer in scene.police:
 		assert(officer.is_patrol)
 	for kid in scene.kids:
@@ -35,11 +44,9 @@ func _initialize() -> void:
 		assert(kid.monster_variant >= 0 and kid.monster_variant < 4)
 		var building_rect: Rect2 = kid.visit_building["rect"]
 		var exit_position := KidScript.building_exit(kid.visit_building)
-		assert(exit_position.distance_to(scene.player.position) > 90.0)
-		assert(exit_position.distance_to(scene.player.position) < 420.0)
+		assert(kid.position.distance_to(exit_position) <= 14.1)
 		assert(kid.house_wait >= 2.0 and kid.house_wait <= 5.0)
 		assert(not kid.home_building["shop"])
-		kid.position = Vector2(100, 100)
 	var visiting_kid = scene.kids[0]
 	var previous_visit = visiting_kid.visit_building
 	visiting_kid.house_wait = 0.001
@@ -88,6 +95,6 @@ func _initialize() -> void:
 	assert(scene.player.health == 5)
 	assert(scene.score == 0)
 	assert(scene.police.size() == 6)
-	assert(scene.kids.size() == 6)
+	assert(scene.kids.size() >= 48)
 	print("Godot desktop scene tests passed")
 	quit()
