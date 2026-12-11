@@ -217,6 +217,11 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - La vida conserva cinco corazones con estados activo e inactivo; los contadores de curaciones, dulces y ondas se ocultan cuando están en cero.
 - El aviso de pickup queda separado de los indicadores permanentes y la guía de controles se distribuye en dos filas como en la versión web.
 
+### Hito 36: lanzamiento de escritorio como predeterminado
+
+- `start-game.bat` abre la compilación nativa `builds/Umbral.exe` y muestra cómo generarla si todavía no existe.
+- El prototipo web se conserva como referencia y se inicia con `start-web-prototype.bat`.
+
 ### Pendiente de portar
 
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
