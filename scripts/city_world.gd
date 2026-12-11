@@ -11,12 +11,11 @@ const PLAYER_COLLISION_RADIUS := 5.0
 const LAMP_COLLISION_HALF_SIZE := Vector2(11, 11)
 const LAMP_BASE_OFFSET := 21.0
 const LAMP_POST_SIZE := Vector2(40, 52)
-const SIDEWALK_TILE_SIZE := 64
 const SIDEWALK_CORNER_SIZE := 32
-const CURB_COLOR := Color(0.63, 0.57, 0.50, 0.44)
 
 const ASPHALT := preload("res://assets/sprites/autumn-asphalt-tile.webp")
 const SIDEWALK := preload("res://assets/sprites/autumn-sidewalk-tile.webp")
+const SIDEWALK_CORNERS := preload("res://assets/sprites/autumn-sidewalk-corner-atlas.webp")
 const GARDEN_GRASS := preload("res://assets/sprites/autumn-garden-grass-tile.webp")
 const HOUSES := preload("res://assets/sprites/autumn-house-facade-atlas.webp")
 const PROPS := preload("res://assets/sprites/city-props-atlas.webp")
@@ -28,7 +27,6 @@ var lamps: Array[Vector2] = []
 var lamps_by_block: Dictionary = {}
 var decorations: Array[Dictionary] = []
 var lamp_glow: GradientTexture2D
-var sidewalk_corner_textures: Dictionary = {}
 
 static func block_count() -> int:
 	return CITY_COLUMNS * CITY_ROWS
@@ -65,14 +63,11 @@ static func sidewalk_corner_tiles(column: int, row: int) -> Array[Dictionary]:
 		{"position": Vector2(road_x + STREET_WIDTH, road_y + STREET_WIDTH), "index": 3}
 	]
 
-static func sidewalk_corner_texture_phase(position: Vector2) -> Vector2i:
-	return Vector2i(int(posmod(roundi(position.x), SIDEWALK_TILE_SIZE)), int(posmod(roundi(position.y), SIDEWALK_TILE_SIZE)))
-
-static func sidewalk_corner_is_walkable(index: int, local_position: Vector2) -> bool:
-	if index < 0 or index > 3:
-		return false
-	var centers := [Vector2(32, 32), Vector2(0, 32), Vector2(32, 0), Vector2.ZERO]
-	return local_position.distance_squared_to(centers[index]) > SIDEWALK_CORNER_SIZE * SIDEWALK_CORNER_SIZE
+static func sidewalk_corner_atlas_region(index: int) -> Rect2:
+	if index < 0 or index >= 4:
+		return Rect2()
+	var cell_size: Vector2i = SIDEWALK_CORNERS.get_size() / 2
+	return Rect2(Vector2(index % 2, index / 2) * Vector2(cell_size), Vector2(cell_size))
 
 static func circle_intersects_rect(center: Vector2, radius: float, rect: Rect2) -> bool:
 	var nearest := Vector2(clampf(center.x, rect.position.x, rect.end.x), clampf(center.y, rect.position.y, rect.end.y))
@@ -80,7 +75,6 @@ static func circle_intersects_rect(center: Vector2, radius: float, rect: Rect2) 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_build_sidewalk_corner_textures()
 	_build_city()
 	_build_lamp_glow()
 	queue_redraw()
@@ -244,51 +238,8 @@ func _draw_sidewalks() -> void:
 		for row in range(CITY_ROWS + 1):
 			for corner in sidewalk_corner_tiles(column, row):
 				var position: Vector2 = corner["position"]
-				var texture := _get_sidewalk_corner_texture(int(corner["index"]), position)
-				if texture != null:
-					draw_texture(texture, position)
-
-func _build_sidewalk_corner_textures() -> void:
-	var source := SIDEWALK.get_image()
-	if source == null or source.get_width() < SIDEWALK_TILE_SIZE or source.get_height() < SIDEWALK_TILE_SIZE:
-		push_error("Sidewalk texture is too small to build rounded corners.")
-		return
-	if source.get_format() != Image.FORMAT_RGBA8:
-		source.convert(Image.FORMAT_RGBA8)
-	for index in 4:
-		for phase_x in [4, 32]:
-			for phase_y in [4, 32]:
-				var image := Image.create(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE, false, Image.FORMAT_RGBA8)
-				var center: Vector2 = [Vector2(32, 32), Vector2(0, 32), Vector2(32, 0), Vector2.ZERO][index]
-				for y in SIDEWALK_CORNER_SIZE:
-					for x in SIDEWALK_CORNER_SIZE:
-						var coverage := 0
-						var curb_coverage := 0
-						for sample_y in 4:
-							for sample_x in 4:
-								var sample := Vector2(x + (sample_x + 0.5) / 4.0, y + (sample_y + 0.5) / 4.0)
-								var distance := sample.distance_to(center)
-								if distance > SIDEWALK_CORNER_SIZE:
-									coverage += 1
-									if absf(distance - SIDEWALK_CORNER_SIZE) <= 1.5:
-										curb_coverage += 1
-						var color := source.get_pixel(phase_x + x, phase_y + y)
-						if coverage == 0:
-							color.a = 0.0
-							image.set_pixel(x, y, color)
-							continue
-						if curb_coverage > 0:
-							color = color.lerp(CURB_COLOR, float(curb_coverage) / 16.0 * CURB_COLOR.a)
-						color.a = float(coverage) / 16.0
-						image.set_pixel(x, y, color)
-				sidewalk_corner_textures[_sidewalk_corner_texture_key(index, phase_x, phase_y)] = ImageTexture.create_from_image(image)
-
-func _get_sidewalk_corner_texture(index: int, position: Vector2) -> Texture2D:
-	var phase := sidewalk_corner_texture_phase(position)
-	return sidewalk_corner_textures.get(_sidewalk_corner_texture_key(index, phase.x, phase.y))
-
-static func _sidewalk_corner_texture_key(index: int, phase_x: int, phase_y: int) -> String:
-	return "%d:%d:%d" % [index, phase_x, phase_y]
+				var index: int = int(corner["index"])
+				draw_texture_rect_region(SIDEWALK_CORNERS, Rect2(position, Vector2(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE)), sidewalk_corner_atlas_region(index))
 
 func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -> void:
 	var start_x := floori(area.position.x / tile_size.x) * int(tile_size.x)

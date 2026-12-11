@@ -17,7 +17,7 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 7. **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
 8. **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
 9. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
-10. **Rendimiento y migración a Godot:** migrar el juego a Godot y optimizar las etapas avanzadas con muchos enemigos. Investigar si el lag actual proviene de la lógica del juego o del entorno web/escritorio, y comprobar si la migración lo resuelve.
+10. **Rendimiento en etapas avanzadas:** optimizar el juego cuando aparecen muchos enemigos e investigar si las caídas de cuadros provienen de la lógica, el renderizado o el equipo de ejecución.
 
 ## Criterio para cerrar un pendiente
 

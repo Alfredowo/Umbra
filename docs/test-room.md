@@ -4,7 +4,7 @@ Herramienta de desarrollo para inspeccionar enemigos y personajes sin desbloquea
 
 ## Uso
 
-La sala de pruebas solo está disponible cuando ejecutas el juego en local desde `localhost`, `127.0.0.1` o `::1`. El botón no aparece en despliegues como Vercel.
+En la versión web, la sala solo está disponible desde `localhost`, `127.0.0.1` o `::1`; el botón no aparece en despliegues como Vercel. En Godot de escritorio, está disponible desde el menú principal, incluida la compilación de Windows.
 
 1. En el menú principal local, elige **Sala de pruebas**.
 2. Selecciona un personaje o enemigo y una cantidad de **1 a 8**.

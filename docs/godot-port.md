@@ -2,7 +2,7 @@
 
 ## Estado
 
-La migración a escritorio está en curso. `project.godot` es el proyecto nativo nuevo; la versión web se conserva como referencia de reglas, arte y comportamiento mientras se completa la paridad.
+La implementación de escritorio en Godot 4.7.2 incluye la jugabilidad, herramientas de prueba y exportación de Windows descritas aquí. El prototipo web se conserva como referencia de reglas, arte y comportamiento. La migración quedó validada con las suites automatizadas, la importación del editor, el lanzador, la exportación Windows y una revisión visual del menú y la sala de pruebas. La medición de rendimiento en hardware específico queda fuera de esta migración.
 
 ### Hito 1: base de escritorio
 
@@ -154,7 +154,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Al activar Ultra Instinto aparece un resplandor violeta pulsante en los bordes de la pantalla.
 - Al caminar o hacer dash aparecen siluetas completas cian, azules, violetas y magenta cada 0.07 s; permanecen hasta 1 s y se desvanecen.
 - Las estelas solo cambian el dibujo del personaje y no afectan movimiento, colisiones ni daño.
-- El destello de realidad y el autoapuntar aún no están portados.
+- El destello de realidad está portado en el Hito 28; el autoapuntar se detalla en el Hito 25.
 
 ### Hito 25: autoapuntar
 
@@ -182,7 +182,7 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ### Hito 29: sala de pruebas
 
-- En compilaciones de depuración, el menú abre una sala sin enemigos automáticos ni progresión.
+- El menú de escritorio abre una sala sin enemigos automáticos ni progresión, también en la compilación de Windows.
 - El jugador comienza con todas las armas, 99 unidades de munición, 3 cargas de chaleco, 99 consumibles y Ultra Instinto cargado.
 - Se pueden generar de 1 a 8 niños o enemigos de cualquier rango cerca del jugador, reiniciar la sala y volver al menú.
 - Los enemigos conservan su comportamiento y pueden derrotar al jugador; la pantalla de fin permite reintentar la sala.
@@ -229,16 +229,18 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ### Hito 38: ajustes de paridad visual y controles
 
-- La dirección visual del jugador sigue el movimiento de teclado; el mouse conserva su función independiente de apuntado y aparece una mira propia de 30 × 30 unidades.
-- Las esquinas de banqueta usan el mismo mosaico que los tramos rectos con máscara curva antialias y una línea de borde continua. Esto evita que el atlas de esquina parezca una textura distinta superpuesta.
+- La dirección visual del jugador sigue el movimiento de teclado; el mouse conserva su función independiente de apuntado y aparece una mira propia de 30 × 30 unidades. Al autoapuntar, la mira se mueve al enemigo seleccionado y vuelve al mouse al soltar clic derecho.
+- Las esquinas redondeadas usan las cuatro regiones del mismo atlas y las mismas coordenadas que el prototipo web; los tramos rectos se recortan solo para unir sus extremos con las curvas.
 - Se muestran farolas con su sprite, se aclara el mundo sin cambiar luces individuales, se corrigen tamaños de sprites y se recupera el brillo animado del subidón.
-- El HUD muestra los iconos de consumibles debajo de la barra de energía; las barras de subidón y Ultra Instinto están centradas arriba, cerca de la barra de vida.
+- El HUD muestra corazones y chalecos ampliados, la barra de energía inmediatamente debajo y los iconos de consumibles después de ella; las barras de subidón y Ultra Instinto están centradas arriba.
 - `P` y `Escape` alternan pausa. El menú de pausa permite reiniciar la partida y conserva si estaba activo el modo normal o la sala de pruebas.
 - El menú de inicio usa el nombre **Umbra**, omite subtítulo y textos de controles, y conserva el acceso a la sala de pruebas en el ejecutable de escritorio.
 
-### Pendiente de portar
+### Validación final
 
-- Revisión final de paridad funcional y visual de escritorio. La medición en la laptop Ryzen Vega queda para una etapa posterior y no forma parte de esta migración.
+- Las 33 pruebas de Godot y las 116 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio.
+- El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual con el renderer de Godot cubre el menú y la sala de pruebas a 1280 × 720, incluidos los bordes redondeados de banqueta.
+- La medición de rendimiento en equipos concretos no forma parte de este objetivo y se mantiene como procedimiento opcional posterior.
 
 ### Medición de rendimiento posterior a la migración
 
