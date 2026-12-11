@@ -1,12 +1,12 @@
-# Umbral — dirección visual
+# Umbra — dirección visual
 
 **Estado:** dirección visual aprobada; la renovación ilustrada del vecindario conserva la cámara cenital y requiere revisión de legibilidad en juego.
 
-![Escena conceptual cenital de combate para Umbral](umbral-combat-concept-draft.webp)
+![Escena conceptual cenital de combate para Umbra](umbral-combat-concept-draft.webp)
 
 ## Intención
 
-Dar a Umbral una identidad nocturna y melancólica con ilustración 2D texturizada, color y luz ambiental, sin llenar de decoración el espacio donde se esquivan proyectiles. La escena de combate es la prioridad visual.
+Dar a Umbra una identidad nocturna y melancólica con ilustración 2D texturizada, color y luz ambiental, sin llenar de decoración el espacio donde se esquivan proyectiles. La escena de combate es la prioridad visual.
 
 ## Cámara y composición
 

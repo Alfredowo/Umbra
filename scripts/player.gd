@@ -286,6 +286,16 @@ func current_melee_energy_cost() -> float:
 func current_dash_energy_cost() -> float:
 	return DASH_ENERGY_COST * BOOST_ENERGY_COST_MULTIPLIER if boost_timer > 0.0 else DASH_ENERGY_COST
 
+static func movement_facing_row(direction: Vector2) -> int:
+	var row := 0 if direction.y >= 0.0 else 3
+	if absf(direction.x) >= 0.1:
+		row = 1 if direction.x < 0.0 else 2
+	return row
+
+func visual_facing_row() -> int:
+	var direction: Vector2 = dash_direction if dash_timer > 0.0 else last_move
+	return movement_facing_row(direction)
+
 func _update_focus_afterimages(delta: float) -> void:
 	for index in range(afterimages.size() - 1, -1, -1):
 		var image: Dictionary = afterimages[index]
@@ -349,9 +359,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var row := 0 if facing.y >= 0 else 3
-	if absf(facing.x) >= 0.1:
-		row = 1 if facing.x < 0 else 2
+	var row := visual_facing_row()
 	var frame := int(animation_time / FRAME_DURATION) % 4 if moving else 0
 	var cell := HERO.get_size() / 4
 	var source := Rect2(Vector2(frame, row) * cell, cell)

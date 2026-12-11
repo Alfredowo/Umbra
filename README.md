@@ -1,10 +1,10 @@
-# Umbral
+# Umbra
 
 Juego de acción y supervivencia en Halloween con vista cenital, ahora como juego nativo de escritorio en Godot 4.7.2. El prototipo web se conserva como referencia de la migración.
 
 ## Iniciar el juego en Windows
 
-Ejecuta `start-game.bat` para abrir `builds/Umbral.exe`. Si aún no existe, genera el ejecutable con `export-windows.bat`.
+Ejecuta `start-game.bat` para abrir `builds/Umbra.exe`. Si aún no existe, genera el ejecutable con `export-windows.bat`.
 
 ## Desarrollo con Godot
 
@@ -12,7 +12,7 @@ Abre esta carpeta en Godot 4.7.2 o ejecuta `godot --path .`. Consulta [el estado
 
 ## Exportar para Windows
 
-Instala las plantillas de exportación de Godot 4.7.2 y ejecuta `export-windows.bat`. El ejecutable x86_64 se crea en `builds/Umbral.exe` con los datos del juego incluidos; esa carpeta no se sube a Git. También puedes ejecutar el preset `Windows Desktop` desde Godot o usar `godot --headless --path . --export-release "Windows Desktop" "builds/Umbral.exe"`.
+Instala las plantillas de exportación de Godot 4.7.2 y ejecuta `export-windows.bat`. El ejecutable x86_64 se crea en `builds/Umbra.exe` con los datos del juego incluidos; esa carpeta no se sube a Git. También puedes ejecutar el preset `Windows Desktop` desde Godot o usar `godot --headless --path . --export-release "Windows Desktop" "builds/Umbra.exe"`.
 
 ## Prototipo web de referencia
 

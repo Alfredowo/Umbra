@@ -23,4 +23,4 @@ WASD, mouse, espacio y las demás acciones funcionan igual que en la partida nor
 
 ## Godot de escritorio
 
-En una compilación de depuración, el menú muestra **Sala de pruebas**. La sala ofrece los mismos enemigos y personajes, cantidades de 1 a 8, reinicio y regreso al menú. Comienza con todas las armas, munición, consumibles, chaleco completo y Ultra Instinto al 100%; no genera enemigos ni progresión automáticamente.
+El menú de escritorio muestra **Sala de pruebas** en la compilación de Windows. La sala ofrece los mismos enemigos y personajes, cantidades de 1 a 8, reinicio y regreso al menú. Comienza con todas las armas, munición, consumibles, chaleco completo y Ultra Instinto al 100%; no genera enemigos ni progresión automáticamente.

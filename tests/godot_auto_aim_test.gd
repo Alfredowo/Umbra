@@ -43,6 +43,9 @@ func _initialize() -> void:
 	scene._update_auto_aim()
 	assert(scene.auto_aim_target == near)
 	assert(player.aim_direction.dot(Vector2.RIGHT) > 0.99)
+	scene._sync_aim_cursor()
+	var expected_cursor_position: Vector2 = scene.get_viewport().get_canvas_transform() * near.global_position - scene.aim_cursor.size / 2.0
+	assert(scene.aim_cursor.position.is_equal_approx(expected_cursor_position), "The aim cursor should follow the auto-aim target")
 	var near_health: int = near.health
 	var attack := InputEventMouseButton.new()
 	attack.button_index = MOUSE_BUTTON_LEFT

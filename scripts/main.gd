@@ -14,6 +14,9 @@ const EnemyLaserScript := preload("res://scripts/enemy_laser.gd")
 const UfoWaveScript := preload("res://scripts/ufo_wave.gd")
 const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
 const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
+const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
+const LampPostScript := preload("res://scripts/lamp_post.gd")
+const AimCursorScript := preload("res://scripts/aim_cursor.gd")
 const REALITY_FLASH_DURATION := 0.75
 const REALITY_FLASH_PRELUDE := 0.1165
 const REALITY_FLASH_TRANSITION_IN := 0.066
@@ -51,6 +54,9 @@ var specter_spawn_count := 0
 var ufo_respawn_timer := 0.0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
+var lamp_posts: Array[Node2D] = []
+var gameplay_hud: Array[CanvasItem] = []
+var world_brightness: CanvasModulate
 var pickups: Array[Node2D] = []
 var projectiles: Array[Node2D] = []
 var enemy_projectiles: Array[Node2D] = []
@@ -67,6 +73,7 @@ var title_label: Label
 var help_label: Label
 var final_score_label: Label
 var action_button: Button
+var pause_restart_button: Button
 var menu_button: Button
 var settings_button: Button
 var settings_screen: ColorRect
@@ -98,6 +105,9 @@ var focus_feedback_timer := 0.0
 var heals_label: Label
 var candies_label: Label
 var waves_label: Label
+var heals_item: HBoxContainer
+var candies_item: HBoxContainer
+var waves_item: HBoxContainer
 var boost_bar: ProgressBar
 var focus_bar: ProgressBar
 var focus_glow: ColorRect
@@ -109,6 +119,8 @@ var reality_flash_timer := 0.0
 var reality_flash_active := false
 var reality_flash_selected_kids: Array[Node2D] = []
 var reality_flash_effect: ColorRect
+var boost_glow: ColorRect
+var aim_cursor: Control
 var auto_aim_active := false
 var auto_aim_target: Node2D
 var attack_held := false
@@ -117,10 +129,31 @@ var flame_trigger_held := false
 
 func _ready() -> void:
 	player.city_world = city
+	city.z_index = -1
+	world_brightness = CanvasModulate.new()
+	world_brightness.color = Color(1.2, 1.2, 1.2, 1.0)
+	add_child(world_brightness)
+	_create_lamp_posts()
 	rng.randomize()
 	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
 	_create_interface()
+
+func _create_lamp_posts() -> void:
+	for lamp in city.lamps:
+		var post: Node2D = LampPostScript.new()
+		post.configure(lamp, lamp.y + CityWorld.LAMP_BASE_OFFSET)
+		add_child(post)
+		lamp_posts.append(post)
+
+func _sync_world_depths() -> void:
+	player.z_index = clampi(floori(player.global_position.y + 12.0), 0, 4095)
+	for actor in police:
+		if is_instance_valid(actor):
+			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
+	for actor in kids:
+		if is_instance_valid(actor):
+			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
@@ -131,7 +164,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		fps_refresh_timer = 0.0
 	elif event.keycode == KEY_ESCAPE and settings_screen.visible:
 		_close_settings()
-	elif event.keycode == KEY_ESCAPE and started:
+	elif event.keycode in [KEY_ESCAPE, KEY_P] and started and not settings_screen.visible:
 		_set_paused(not paused)
 	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible:
 		_start_game()
@@ -182,6 +215,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_weapon(1)
 
 func _process(delta: float) -> void:
+	_sync_world_depths()
 	if fps_overlay_visible:
 		fps_refresh_timer -= delta
 		if fps_refresh_timer <= 0.0:
@@ -214,16 +248,21 @@ func _process(delta: float) -> void:
 			weapon_ammo_labels[index].add_theme_color_override("font_color", color)
 		for index in health_icons.size():
 			health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
-		heals_label.text = "Q × %d" % player.heals
-		heals_label.visible = player.heals > 0
-		candies_label.text = "E × %d" % player.candies
-		candies_label.visible = player.candies > 0
-		waves_label.text = "R × %d" % player.ufo_waves
-		waves_label.visible = player.ufo_waves > 0
+		heals_label.text = "× %d" % player.heals
+		heals_item.visible = player.heals > 0
+		candies_label.text = "× %d" % player.candies
+		candies_item.visible = player.candies > 0
+		waves_label.text = "× %d" % player.ufo_waves
+		waves_item.visible = player.ufo_waves > 0
 		boost_bar.value = player.boost_timer
 		boost_bar.visible = player.boost_timer > 0.0
 		focus_bar.value = player.focus_charge
 		focus_bar.visible = player.focus_charge > 0.0
+		_sync_boost_visuals()
+		_sync_aim_cursor()
+	else:
+		_sync_aim_cursor()
+		_sync_boost_visuals()
 
 func _update_full_resource_feedback(delta: float) -> void:
 	armor_feedback_timer = maxf(0.0, armor_feedback_timer - delta)
@@ -265,6 +304,14 @@ func _create_interface() -> void:
 	glow_material.shader = preload("res://shaders/ultra_glow.gdshader")
 	focus_glow.material = glow_material
 	layer.add_child(focus_glow)
+	boost_glow = ColorRect.new()
+	boost_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	boost_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boost_glow.visible = false
+	var boost_material := ShaderMaterial.new()
+	boost_material.shader = preload("res://shaders/sugar_glow.gdshader")
+	boost_glow.material = boost_material
+	layer.add_child(boost_glow)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
@@ -273,16 +320,17 @@ func _create_interface() -> void:
 	layout.add_theme_constant_override("separation", 18)
 	center.add_child(layout)
 	title_label = Label.new()
-	title_label.text = "UMBRAL"
+	title_label.text = "UMBRA"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 56)
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar · IZQ atacar · DER autoapuntar · 1–9 cambiar arma · E dulce · Q botiquín · R onda OVNI · ESPACIO dash · ESC pausa"
+	help_label.text = ""
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
+	help_label.visible = false
 	layout.add_child(help_label)
 	final_score_label = Label.new()
 	final_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -296,6 +344,13 @@ func _create_interface() -> void:
 	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_button.pressed.connect(_on_action_pressed)
 	layout.add_child(action_button)
+	pause_restart_button = Button.new()
+	pause_restart_button.text = "REINICIAR PARTIDA"
+	pause_restart_button.custom_minimum_size = Vector2(220, 42)
+	pause_restart_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pause_restart_button.visible = false
+	pause_restart_button.pressed.connect(_restart_current_run)
+	layout.add_child(pause_restart_button)
 	menu_button = Button.new()
 	menu_button.text = "MENÚ PRINCIPAL"
 	menu_button.custom_minimum_size = Vector2(220, 42)
@@ -307,7 +362,7 @@ func _create_interface() -> void:
 	test_room_button.text = "SALA DE PRUEBAS"
 	test_room_button.custom_minimum_size = Vector2(220, 42)
 	test_room_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	test_room_button.visible = OS.has_feature("debug")
+	test_room_button.visible = true
 	test_room_button.pressed.connect(_start_test_room)
 	layout.add_child(test_room_button)
 	settings_button = Button.new()
@@ -317,12 +372,12 @@ func _create_interface() -> void:
 	settings_button.pressed.connect(_open_settings)
 	layout.add_child(settings_button)
 	hud_label = Label.new()
-	hud_label.position = Vector2(22, 18)
+	hud_label.position = Vector2(22, 50)
 	hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_label.anchor_left = 0.25
 	hud_label.anchor_right = 0.75
-	hud_label.offset_top = 18.0
-	hud_label.offset_bottom = 46.0
+	hud_label.offset_top = 50.0
+	hud_label.offset_bottom = 78.0
 	hud_label.add_theme_font_size_override("font_size", 16)
 	hud_label.add_theme_color_override("font_color", Color("f1d39d"))
 	hud_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.04, 0.07, 0.9))
@@ -330,17 +385,19 @@ func _create_interface() -> void:
 	hud_label.add_theme_constant_override("shadow_offset_y", 1)
 	hud_label.visible = false
 	layer.add_child(hud_label)
+	gameplay_hud.append(hud_label)
 	var vitals_row := HBoxContainer.new()
 	vitals_row.position = Vector2(22, 48)
 	vitals_row.add_theme_constant_override("separation", 3)
 	layer.add_child(vitals_row)
+	gameplay_hud.append(vitals_row)
 	for _index in 5:
 		var heart := Label.new()
 		heart.text = "♥"
-		heart.custom_minimum_size = Vector2(16, 23)
+		heart.custom_minimum_size = Vector2(23, 28)
 		heart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heart.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		heart.add_theme_font_size_override("font_size", 19)
+		heart.add_theme_font_size_override("font_size", 24)
 		heart.modulate = Color("a64b50")
 		vitals_row.add_child(heart)
 		health_icons.append(heart)
@@ -351,39 +408,31 @@ func _create_interface() -> void:
 		armor_texture.atlas = PICKUP_ATLAS
 		armor_texture.region = Rect2(Vector2(3, 0) * pickup_cell, pickup_cell)
 		armor_icon.texture = armor_texture
-		armor_icon.custom_minimum_size = Vector2(23, 23)
+		armor_icon.custom_minimum_size = Vector2(28, 28)
 		armor_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		armor_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		armor_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		armor_icon.tooltip_text = "El chaleco absorbe un impacto"
 		vitals_row.add_child(armor_icon)
 		armor_icons.append(armor_icon)
-	heals_label = Label.new()
-	heals_label.text = "Q × 0"
-	heals_label.visible = false
-	heals_label.custom_minimum_size = Vector2(72, 23)
-	heals_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heals_label.add_theme_font_size_override("font_size", 16)
-	heals_label.add_theme_color_override("font_color", Color("e8dfce"))
-	vitals_row.add_child(heals_label)
-	candies_label = Label.new()
-	candies_label.text = "E × 0"
-	candies_label.visible = false
-	candies_label.custom_minimum_size = Vector2(72, 23)
-	candies_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	candies_label.add_theme_font_size_override("font_size", 16)
-	candies_label.add_theme_color_override("font_color", Color("e8dfce"))
-	vitals_row.add_child(candies_label)
-	waves_label = Label.new()
-	waves_label.text = "R × 0"
-	waves_label.visible = false
-	waves_label.custom_minimum_size = Vector2(56, 23)
-	waves_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	waves_label.add_theme_font_size_override("font_size", 14)
-	waves_label.add_theme_color_override("font_color", Color("e8dfce"))
-	vitals_row.add_child(waves_label)
+	var resources_row := HBoxContainer.new()
+	resources_row.position = Vector2(22, 98)
+	resources_row.add_theme_constant_override("separation", 12)
+	layer.add_child(resources_row)
+	gameplay_hud.append(resources_row)
+	heals_item = _create_resource_item(resources_row, UI_ATLAS, 2, 0, "Curaciones")
+	heals_label = heals_item.get_child(1) as Label
+	candies_item = _create_resource_item(resources_row, PICKUP_ATLAS, 0, 0, "Dulces")
+	candies_label = candies_item.get_child(1) as Label
+	waves_item = _create_resource_item(resources_row, UI_ATLAS, 2, 2, "Ondas OVNI")
+	waves_label = waves_item.get_child(1) as Label
 	boost_bar = ProgressBar.new()
-	boost_bar.position = Vector2(22, 76)
+	boost_bar.anchor_left = 0.5
+	boost_bar.anchor_right = 0.5
+	boost_bar.offset_left = -90.0
+	boost_bar.offset_top = 8.0
+	boost_bar.offset_right = 90.0
+	boost_bar.offset_bottom = 23.0
 	boost_bar.custom_minimum_size = Vector2(180, 15)
 	boost_bar.max_value = 14.0
 	boost_bar.show_percentage = false
@@ -391,8 +440,14 @@ func _create_interface() -> void:
 	boost_bar.tooltip_text = "Duración del subidón"
 	_style_meter(boost_bar, Color("e9a95c"))
 	layer.add_child(boost_bar)
+	gameplay_hud.append(boost_bar)
 	focus_bar = ProgressBar.new()
-	focus_bar.position = Vector2(22, 96)
+	focus_bar.anchor_left = 0.5
+	focus_bar.anchor_right = 0.5
+	focus_bar.offset_left = -90.0
+	focus_bar.offset_top = 31.0
+	focus_bar.offset_right = 90.0
+	focus_bar.offset_bottom = 43.0
 	focus_bar.custom_minimum_size = Vector2(180, 12)
 	focus_bar.max_value = 100.0
 	focus_bar.show_percentage = false
@@ -400,17 +455,83 @@ func _create_interface() -> void:
 	focus_bar.tooltip_text = "Carga de Ultra Instinto"
 	_style_meter(focus_bar, Color("b994e8"))
 	layer.add_child(focus_bar)
+	gameplay_hud.append(focus_bar)
 	energy_bar = ProgressBar.new()
-	energy_bar.position = Vector2(22, 114)
+	energy_bar.position = Vector2(22, 80)
 	energy_bar.custom_minimum_size = Vector2(180, 10)
 	energy_bar.max_value = 100.0
 	energy_bar.show_percentage = false
 	energy_bar.tooltip_text = "Energía para ataques y dash"
 	_style_meter(energy_bar, Color("dfbd7f"))
 	layer.add_child(energy_bar)
+	gameplay_hud.append(energy_bar)
+	_create_aim_cursor(layer)
 	_create_inventory_hud(layer)
 	_create_test_room_panel(layer)
 	_create_settings_screen(layer)
+	_set_gameplay_hud_visible(false)
+	_sync_boost_visuals()
+	_sync_aim_cursor()
+
+func _create_resource_item(parent: HBoxContainer, atlas: Texture2D, column: int, row: int, description: String) -> HBoxContainer:
+	var item := HBoxContainer.new()
+	item.add_theme_constant_override("separation", 3)
+	item.tooltip_text = description
+	var cell := atlas.get_size() / 4
+	var texture := AtlasTexture.new()
+	texture.atlas = atlas
+	texture.region = Rect2(Vector2(column, row) * cell, cell)
+	var icon := TextureRect.new()
+	icon.texture = texture
+	icon.custom_minimum_size = Vector2(22, 22)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	item.add_child(icon)
+	var count := Label.new()
+	count.text = "× 0"
+	count.custom_minimum_size = Vector2(38, 22)
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count.add_theme_font_size_override("font_size", 15)
+	count.add_theme_color_override("font_color", Color("e8dfce"))
+	item.add_child(count)
+	item.visible = false
+	parent.add_child(item)
+	return item
+
+func _create_aim_cursor(layer: CanvasLayer) -> void:
+	aim_cursor = AimCursorScript.new()
+	aim_cursor.custom_minimum_size = Vector2(30, 30)
+	aim_cursor.size = Vector2(30, 30)
+	aim_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aim_cursor.visible = false
+	layer.add_child(aim_cursor)
+
+func _set_gameplay_hud_visible(value: bool) -> void:
+	for item in gameplay_hud:
+		item.visible = value
+
+func _sync_aim_cursor() -> void:
+	if aim_cursor == null:
+		return
+	var active: bool = started and not paused and not over and not settings_screen.visible
+	aim_cursor.visible = active
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if active else Input.MOUSE_MODE_VISIBLE
+	if active:
+		if auto_aim_active and is_instance_valid(auto_aim_target):
+			var target_screen_position: Vector2 = get_viewport().get_canvas_transform() * auto_aim_target.global_position
+			aim_cursor.position = target_screen_position - aim_cursor.size / 2.0
+		else:
+			aim_cursor.position = get_viewport().get_mouse_position() - aim_cursor.size / 2.0
+
+func _sync_boost_visuals() -> void:
+	if boost_glow == null or energy_bar == null:
+		return
+	var active: bool = started and not paused and not over and player.boost_timer > 0.0
+	boost_glow.visible = active
+	var fill := energy_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if fill != null:
+		fill.bg_color = Color("dfbd7f") * (1.45 if active else 1.0)
 
 func _create_inventory_hud(layer: CanvasLayer) -> void:
 	var panel_style := StyleBoxFlat.new()
@@ -422,10 +543,11 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	panel_style.content_margin_top = 8
 	panel_style.content_margin_bottom = 8
 	var weapon_panel := PanelContainer.new()
-	weapon_panel.position = Vector2(22, 136)
+	weapon_panel.position = Vector2(22, 160)
 	weapon_panel.custom_minimum_size = Vector2(220, 0)
 	weapon_panel.add_theme_stylebox_override("panel", panel_style)
 	layer.add_child(weapon_panel)
+	gameplay_hud.append(weapon_panel)
 	var weapon_content := VBoxContainer.new()
 	weapon_content.add_theme_constant_override("separation", 4)
 	weapon_panel.add_child(weapon_content)
@@ -466,6 +588,7 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	score_panel.offset_bottom = 96.0
 	score_panel.add_theme_stylebox_override("panel", panel_style)
 	layer.add_child(score_panel)
+	gameplay_hud.append(score_panel)
 	var score_stack := VBoxContainer.new()
 	score_stack.add_theme_constant_override("separation", 2)
 	score_panel.add_child(score_stack)
@@ -491,6 +614,7 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	clock_label.add_theme_font_size_override("font_size", 13)
 	clock_label.add_theme_color_override("font_color", Color("e8dfce"))
 	layer.add_child(clock_label)
+	gameplay_hud.append(clock_label)
 	fps_label = Label.new()
 	fps_label.anchor_left = 1.0
 	fps_label.anchor_right = 1.0
@@ -517,10 +641,12 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	controls_label.offset_top = -54.0
 	controls_label.offset_bottom = -8.0
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls_label.text = "WASD MOVER   ·   CLIC IZQ. ATACAR Y APUNTAR   ·   SHIFT ULTRA INSTINTO   ·   CLIC DER. AUTOAPUNTAR\nESPACIO DASH   ·   E USAR DULCE   ·   R USAR ONDA OVNI   ·   RUEDA / 1–9 CAMBIAR ARMA   ·   Q CURARSE   ·   ESC PAUSA"
+	controls_label.text = "WASD MOVER   ·   CLIC IZQ. ATACAR Y APUNTAR   ·   SHIFT ULTRA INSTINTO   ·   CLIC DER. AUTOAPUNTAR\nESPACIO DASH   ·   E USAR DULCE   ·   R USAR ONDA OVNI   ·   RUEDA / 1–9 CAMBIAR ARMA   ·   Q CURARSE   ·   P / ESC PAUSA"
+	controls_label.visible = false
 	controls_label.add_theme_font_size_override("font_size", 12)
 	controls_label.add_theme_color_override("font_color", Color("ded8cb"))
 	layer.add_child(controls_label)
+	gameplay_hud.append(controls_label)
 
 static func format_game_clock(elapsed: float) -> String:
 	var total_minutes := 47 + floori(maxf(0.0, elapsed))
@@ -609,7 +735,7 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_volume_slider(content, "EFECTOS", "effects")
 	_add_volume_slider(content, "VOLUMEN GENERAL", "master")
 	var keys := Label.new()
-	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · Esc pausa"
+	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · P / Esc pausa"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.add_theme_color_override("font_color", Color("ded8cb"))
@@ -760,6 +886,13 @@ func _on_action_pressed() -> void:
 	else:
 		_set_paused(false)
 
+func _restart_current_run() -> void:
+	if not started:
+		return
+	var restart_test_mode := test_mode
+	_reset_run()
+	_start_game(restart_test_mode)
+
 func _start_game(start_test_mode: bool = false) -> void:
 	started = true
 	paused = false
@@ -770,11 +903,17 @@ func _start_game(start_test_mode: bool = false) -> void:
 	audio_manager.start_music()
 	player.active = true
 	overlay.hide()
+	help_label.text = ""
+	help_label.hide()
+	controls_label.show()
 	final_score_label.hide()
 	menu_button.hide()
 	test_room_button.hide()
 	settings_button.hide()
+	pause_restart_button.hide()
 	test_panel.visible = test_mode
+	_set_gameplay_hud_visible(true)
+	_sync_aim_cursor()
 	if test_mode:
 		player.focus_charge = FOCUS_METER_MAX
 		player.heals = 99
@@ -922,14 +1061,20 @@ func _return_to_menu() -> void:
 	player.active = false
 	settings_screen.hide()
 	test_panel.hide()
-	title_label.text = "UMBRAL"
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar · IZQ atacar · DER autoapuntar · 1–9 cambiar arma · E dulce · Q botiquín · R onda OVNI · ESPACIO dash · ESC pausa"
+	pause_restart_button.hide()
+	title_label.text = "UMBRA"
+	help_label.text = ""
+	help_label.hide()
+	controls_label.hide()
+	_set_gameplay_hud_visible(false)
 	final_score_label.hide()
 	action_button.text = "INICIAR"
 	menu_button.hide()
-	test_room_button.visible = OS.has_feature("debug")
+	test_room_button.visible = true
 	settings_button.show()
 	overlay.show()
+	_sync_boost_visuals()
+	_sync_aim_cursor()
 
 static func get_kid_target(kills: int) -> int:
 	return maxi(2, 7 - floori(float(kills) / 3.0))
@@ -1125,21 +1270,36 @@ func _spawn_initial_police() -> void:
 		officer._choose_patrol_target()
 
 func _spawn_initial_kids() -> void:
-	var nearby_buildings: Array[Dictionary] = []
-	for building in city.buildings:
-		var exit_position: Vector2 = KidScript.building_exit(building)
-		var distance := exit_position.distance_to(player.position)
-		if distance > 90.0 and distance < 420.0 and not city.is_position_blocked(exit_position, 10.0, 0.0):
-			nearby_buildings.append(building)
-	if nearby_buildings.is_empty():
-		nearby_buildings = city.buildings
-	for _index in 6:
-		var visit_building: Dictionary = nearby_buildings[rng.randi_range(0, nearby_buildings.size() - 1)]
-		var home_building: Dictionary = KidScript.choose_home_building(city.buildings, visit_building, rng)
-		var kid = KidScript.new()
-		kid.configure(city, self, visit_building, home_building, Vector2.ZERO, rng.randi_range(0, 3), rng)
-		add_child(kid)
-		kids.append(kid)
+	for row in CityWorld.CITY_ROWS:
+		for column in CityWorld.CITY_COLUMNS:
+			var block_buildings: Array = city.buildings_by_block[Vector2i(column, row)]
+			var first_building := rng.randi_range(0, block_buildings.size() - 1)
+			var group_roll := rng.randf()
+			var group_count := 1 if group_roll < 0.5 else (2 if group_roll < 0.85 else 3)
+			for group_index in group_count:
+				var visit_building: Dictionary = block_buildings[(first_building + group_index) % block_buildings.size()]
+				var home_building: Dictionary = KidScript.choose_home_building(city.buildings, visit_building, rng)
+				var size_roll := rng.randf()
+				var group_size := 1 if size_roll < 0.03 else (2 if size_roll < 0.45 else 3)
+				var variants := _random_kid_variants(group_size)
+				var rotation := rng.randf_range(0.0, TAU)
+				for index in group_size:
+					var angle := rotation + float(index) * TAU / float(group_size)
+					var offset := Vector2(cos(angle), sin(angle)) * 14.0
+					var kid = KidScript.new()
+					kid.configure(city, self, visit_building, home_building, offset, variants[index], rng)
+					add_child(kid)
+					kids.append(kid)
+
+func _random_kid_variants(count: int) -> Array[int]:
+	var variants: Array[int] = [0, 1, 2, 3]
+	for index in range(variants.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var value := variants[index]
+		variants[index] = variants[swap_index]
+		variants[swap_index] = value
+	variants.resize(count)
+	return variants
 
 func _spawn_kid() -> void:
 	var candidates: Array[Dictionary] = []
@@ -1932,9 +2092,12 @@ func on_player_hit() -> void:
 		auto_aim_target = null
 		player.auto_aim_active = false
 		test_panel.hide()
+		pause_restart_button.hide()
 		_sync_focus_visuals()
+		_set_gameplay_hud_visible(false)
 		title_label.text = "TE ALCANZARON"
 		help_label.text = "Resististe %d segundos." % floori(game_elapsed)
+		help_label.show()
 		final_score_label.text = "PUNTAJE FINAL\n%s" % format_score(score)
 		final_score_label.show()
 		action_button.text = "VOLVER A INTENTAR"
@@ -1942,6 +2105,8 @@ func on_player_hit() -> void:
 		test_room_button.hide()
 		settings_button.hide()
 		overlay.show()
+		_sync_boost_visuals()
+		_sync_aim_cursor()
 	elif player.last_hit_absorbed:
 		pickup_toast = "EL CHALECO ABSORBIÓ EL IMPACTO"
 		pickup_toast_timer = 1.2
@@ -2057,6 +2222,7 @@ func _set_paused(value: bool) -> void:
 	player.active = not value
 	test_panel.visible = test_mode and started and not value and not over
 	settings_button.visible = value
+	pause_restart_button.visible = value and started and not over
 	auto_aim_active = false
 	auto_aim_target = null
 	player.auto_aim_active = false
@@ -2073,7 +2239,11 @@ func _set_paused(value: bool) -> void:
 			remove_player_flame(player_flame)
 		title_label.text = "PAUSA"
 		help_label.text = "La partida está en pausa."
+		help_label.show()
 		action_button.text = "REANUDAR"
 		overlay.show()
 	else:
 		overlay.hide()
+		help_label.hide()
+	_sync_boost_visuals()
+	_sync_aim_cursor()

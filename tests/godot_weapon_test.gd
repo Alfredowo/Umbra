@@ -25,12 +25,13 @@ func _initialize() -> void:
 	assert(drop_seed >= 0)
 	scene.rng.seed = drop_seed
 	var child = scene.kids[0]
+	var initial_kid_count: int = scene.kids.size()
 	child.position = scene.player.position + Vector2(0, 25)
 	child.health = 1
 	scene.player.attack_cooldown = 0.0
 	scene._attack_with_fists()
 	assert(scene.score == 50)
-	assert(scene.kids.size() == 5)
+	assert(scene.kids.size() == initial_kid_count - 1)
 	assert(scene.pickups.size() == 2)
 	var pickup = scene.pickups[0]
 	assert(pickup is PickupScript)

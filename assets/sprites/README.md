@@ -1,4 +1,4 @@
-# Arte de Umbral
+# Arte de Umbra
 
 Sprites y atlas creados para la dirección visual aprobada: cámara cenital 2D, noche azul pizarra, borgoña y oliva, luces ámbar localizadas y siluetas legibles durante el combate.
 

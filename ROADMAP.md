@@ -1,4 +1,4 @@
-# Pendientes de Umbral
+# Pendientes de Umbra
 
 Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas no cambian por sí solas las decisiones vigentes del GDD.
 
