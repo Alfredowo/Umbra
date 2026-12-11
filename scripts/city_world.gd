@@ -13,6 +13,7 @@ const LAMP_BASE_OFFSET := 21.0
 const LAMP_POST_SIZE := Vector2(40, 52)
 const SIDEWALK_CORNER_SIZE := 32
 const EXTERIOR_MARGIN := 640.0
+const EXTERIOR_FLOOR_TILE := 150.0
 const EXTERIOR_COLOR := Color("151622")
 const STREET_OVERLAY_COLOR := Color("1b1a2c82")
 const EXTERIOR_STREET_COLOR := STREET_OVERLAY_COLOR
@@ -283,7 +284,7 @@ static func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect
 func _draw() -> void:
 	var ground := exterior_ground_rect()
 	draw_rect(ground, EXTERIOR_COLOR)
-	_draw_repeating_tile(EXTERIOR_FLOOR, ground, Vector2(256, 256))
+	_draw_repeating_tile(EXTERIOR_FLOOR, ground, Vector2(EXTERIOR_FLOOR_TILE, EXTERIOR_FLOOR_TILE))
 	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("191827"))
 	_draw_repeating_tile(ASPHALT, asphalt_rect(), Vector2(256, 256))
 	for x in range(0, int(MAP_SIZE.x), int(BLOCK_SIZE)):
