@@ -71,6 +71,20 @@ func configure_rank(selected_rank: String) -> void:
 		vehicle_type = "patrol"
 		actor_radius = 28.0
 		collision_radius = 21.0
+	elif rank_id == "van":
+		rank_label = "Camioneta"
+		movement_speed = 108.0
+		max_health = 11
+		health = max_health
+		score_value = 2200
+		weapon_index = 6
+		fire_rate = 0.32
+		shot_speed = 370.0
+		shot_damage = 1
+		weapon_range = 420.0
+		vehicle_type = "van"
+		actor_radius = 28.0
+		collision_radius = 21.0
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -110,6 +124,8 @@ func _physics_process(delta: float) -> void:
 			for pellet_index in 5:
 				var spread_angle := -0.14 + 0.07 * pellet_index
 				game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true)
+		elif weapon_index == 6:
+			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true)
 		else:
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
 		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25)
@@ -150,8 +166,10 @@ func _draw() -> void:
 	if vehicle_type != "":
 		draw_texture_rect_region(UI, Rect2(-44, 5, 88, 24), shadow_source)
 		var vehicle_cell := VEHICLES.get_size() / Vector2(2.0, 3.0)
+		var vehicle_index := Vector2(1, 0) if vehicle_type == "van" else Vector2.ZERO
+		var vehicle_size := Vector2(100.0, 66.0) if vehicle_type == "van" else Vector2(85.0, 58.0)
 		draw_set_transform(Vector2.ZERO, vehicle_angle + PI / 2.0, Vector2.ONE)
-		draw_texture_rect_region(VEHICLES, Rect2(-42.5, -29.0, 85.0, 58.0), Rect2(Vector2.ZERO, vehicle_cell))
+		draw_texture_rect_region(VEHICLES, Rect2(-vehicle_size.x / 2.0, -vehicle_size.y / 2.0, vehicle_size.x, vehicle_size.y), Rect2(vehicle_index * vehicle_cell, vehicle_cell))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_texture_rect_region(UI, Rect2(-16, 1, 32, 16), shadow_source)

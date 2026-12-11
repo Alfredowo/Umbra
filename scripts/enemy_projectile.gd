@@ -8,14 +8,16 @@ var damage := 1
 var max_range := -1.0
 var distance_travelled := 0.0
 var pellet := false
+var machine := false
 
-func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1, projectile_range := -1.0, is_pellet := false) -> void:
+func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1, projectile_range := -1.0, is_pellet := false, is_machine := false) -> void:
 	game = owner_game
 	velocity = projectile_velocity
 	damage = projectile_damage
 	max_range = projectile_range
 	distance_travelled = 0.0
 	pellet = is_pellet
+	machine = is_machine
 
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
@@ -39,7 +41,8 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 3.0, 0.0, TAU, 16, Color("493239"), 1.0, true)
 		return
 	var cell := COMBAT_EFFECTS.get_size() / 4
-	var source := Rect2(Vector2.ZERO, cell)
+	var source := Rect2(Vector2(1, 1) * cell, cell) if machine else Rect2(Vector2.ZERO, cell)
 	draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
-	draw_texture_rect_region(COMBAT_EFFECTS, Rect2(-7.5, -4.5, 15, 9), source, Color("f18a72"))
+	var destination := Rect2(-10.0, -4.0, 20.0, 8.0) if machine else Rect2(-7.5, -4.5, 15.0, 9.0)
+	draw_texture_rect_region(COMBAT_EFFECTS, destination, source, Color("f18a72"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
