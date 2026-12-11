@@ -134,9 +134,16 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Si ya tiene las 3 cargas, el jugador deja el chaleco en el suelo; el pickup informa una vez al acercarse y vuelve a informar después de salir de su alcance. Su drop escala de 10% hasta un máximo de 30%.
 - El HUD muestra las cargas del chaleco con sus sprites y las curaciones disponibles junto a la tecla Q.
 
+### Hito 22: dulces y subidón
+
+- Los dulces se guardan al recogerlos y se usan con E. Activarlos restaura la energía a 100 y concede 14 s de subidón; no se consume otro mientras el efecto está activo y aún queda energía.
+- Durante el subidón, la regeneración sube de 15 a 40 unidades/s; caminar y hacer dash aceleran 25%, y los puños, la navaja y el dash cuestan 20% menos energía.
+- Los drops conservan las reglas del prototipo: los niños tienen 80% de dejar dulce; las unidades a pie escalan de 12% a 65% según rango; los vehículos dejan uno y pueden dejar un segundo, con probabilidad de 10% a 40% desde Patrulla.
+- El HUD muestra el inventario de dulces y la duración del subidón.
+
 ### Pendiente de portar
 
-- Dulces, Ultra Instinto y sus efectos, drops restantes y progresión de desbloqueos.
+- Dulces especiales, Ultra Instinto y sus efectos, drops restantes y progresión de desbloqueos.
 - Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.

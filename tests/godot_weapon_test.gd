@@ -19,7 +19,7 @@ func _initialize() -> void:
 	for seed in 1000:
 		var probe_rng := RandomNumberGenerator.new()
 		probe_rng.seed = seed
-		if KidScript.should_drop_knife(probe_rng.randf()):
+		if KidScript.should_drop_knife(probe_rng.randf()) and probe_rng.randf() < 0.8:
 			drop_seed = seed
 			break
 	assert(drop_seed >= 0)
@@ -31,12 +31,17 @@ func _initialize() -> void:
 	scene._attack_with_fists()
 	assert(scene.score == 50)
 	assert(scene.kids.size() == 5)
-	assert(scene.pickups.size() == 1)
+	assert(scene.pickups.size() == 2)
 	var pickup = scene.pickups[0]
 	assert(pickup is PickupScript)
+	assert(scene.pickups[1].pickup_type == "candy")
 	pickup.position = scene.player.position
 	pickup._process(0.01)
 	assert(scene.player.owns_weapons[1])
+	var candy_pickup = scene.pickups[0]
+	candy_pickup.position = scene.player.position
+	candy_pickup._process(0.01)
+	assert(scene.player.candies == 1)
 	assert(scene.pickups.is_empty())
 	var select_key := InputEventKey.new()
 	select_key.pressed = true

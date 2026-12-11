@@ -39,6 +39,10 @@ func configure_vest(owner_game) -> void:
 	configure(owner_game)
 	pickup_type = "vest"
 
+func configure_candy(owner_game) -> void:
+	configure(owner_game)
+	pickup_type = "candy"
+
 func _process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
@@ -56,6 +60,8 @@ func _process(delta: float) -> void:
 		elif pickup_type == "vest":
 			if game.collect_vest(self):
 				return
+		elif pickup_type == "candy":
+			game.collect_candy(self)
 		elif is_wave_charge:
 			game.collect_wave_charge(self)
 		else:
@@ -68,7 +74,7 @@ func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
 	var weapon_icons := {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10, 7: 12, 8: 11}
 	var ammo_icons := {3: 7, 4: 13, 5: 9, 6: 14}
-	var special_icons := {"medkit": 2, "vest": 3}
+	var special_icons := {"candy": 0, "medkit": 2, "vest": 3}
 	var icon_index: int = special_icons[pickup_type] if special_icons.has(pickup_type) else (ammo_icons.get(weapon_index, 15) if is_ammo else weapon_icons.get(weapon_index, 5))
 	var icon_row := floori(float(icon_index) / 4.0)
 	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)

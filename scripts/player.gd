@@ -10,6 +10,9 @@ const DASH_DURATION := 0.19
 const DASH_ENERGY_COST := 23.0
 const ENERGY_REGEN_RATE := 15.0
 const FIST_ENERGY_COST := 8.0
+const BOOST_DURATION := 14.0
+const BOOST_MULTIPLIER := 1.25
+const BOOST_ENERGY_COST_MULTIPLIER := 0.8
 const FIST_RANGE := 43.0
 const FIST_COOLDOWN := 0.34
 const FIST_ANIMATION_DURATION := 0.16
@@ -33,6 +36,8 @@ var moving := false
 var energy := 100.0
 var energy_regen_delay := 0.0
 var energy_spent_this_step := false
+var candies := 0
+var boost_timer := 0.0
 var dash_timer := 0.0
 var dash_direction := Vector2.DOWN
 var health := MAX_HEALTH
@@ -184,9 +189,10 @@ func start_melee_attack(targets: Array) -> Node2D:
 	var cooldown := KNIFE_COOLDOWN if use_knife else FIST_COOLDOWN
 	var damage := KNIFE_DAMAGE if use_knife else 1
 	var animation_duration := KNIFE_ANIMATION_DURATION if use_knife else FIST_ANIMATION_DURATION
-	if attack_cooldown > 0.0 or energy < FIST_ENERGY_COST:
+	var energy_cost := current_melee_energy_cost()
+	if attack_cooldown > 0.0 or energy < energy_cost:
 		return null
-	energy -= FIST_ENERGY_COST
+	energy -= energy_cost
 	energy_spent_this_step = true
 	energy_regen_delay = 0.2
 	attack_cooldown = cooldown
@@ -234,7 +240,7 @@ func heal(amount: int) -> int:
 func try_start_dash() -> bool:
 	if energy <= 0.0 or dash_timer > 0.0:
 		return false
-	energy = maxf(0.0, energy - DASH_ENERGY_COST)
+	energy = maxf(0.0, energy - current_dash_energy_cost())
 	energy_spent_this_step = true
 	energy_regen_delay = 0.8 if energy <= 0.0 else 0.2
 	dash_direction = last_move.normalized() if last_move.length_squared() > 0.0 else Vector2.DOWN
@@ -248,7 +254,22 @@ func regenerate_energy(delta: float) -> void:
 	if energy_regen_delay > 0.0:
 		energy_regen_delay = maxf(0.0, energy_regen_delay - delta)
 		return
-	energy = minf(100.0, energy + ENERGY_REGEN_RATE * delta)
+	energy = minf(100.0, energy + current_energy_regen_rate() * delta)
+
+func current_walk_speed() -> float:
+	return WALK_SPEED * BOOST_MULTIPLIER if boost_timer > 0.0 else WALK_SPEED
+
+func current_dash_speed() -> float:
+	return DASH_SPEED * BOOST_MULTIPLIER if boost_timer > 0.0 else DASH_SPEED
+
+func current_energy_regen_rate() -> float:
+	return 40.0 if boost_timer > 0.0 else ENERGY_REGEN_RATE
+
+func current_melee_energy_cost() -> float:
+	return FIST_ENERGY_COST * BOOST_ENERGY_COST_MULTIPLIER if boost_timer > 0.0 else FIST_ENERGY_COST
+
+func current_dash_energy_cost() -> float:
+	return DASH_ENERGY_COST * BOOST_ENERGY_COST_MULTIPLIER if boost_timer > 0.0 else DASH_ENERGY_COST
 
 func _ready() -> void:
 	if city_world == null:
@@ -257,6 +278,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
+	boost_timer = maxf(0.0, boost_timer - delta)
 	dash_timer = maxf(0.0, dash_timer - delta)
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)
@@ -271,7 +293,7 @@ func _physics_process(delta: float) -> void:
 		last_move = direction
 		animation_time += delta
 	if moving:
-		var step := (dash_direction * DASH_SPEED if dash_timer > 0.0 else direction * WALK_SPEED) * delta
+		var step := (dash_direction * current_dash_speed() if dash_timer > 0.0 else direction * current_walk_speed()) * delta
 		var candidate := position + Vector2(step.x, 0)
 		if not city_world.is_position_blocked(candidate, COLLISION_RADIUS, FOOT_OFFSET):
 			position = candidate
