@@ -9,6 +9,7 @@ const ExplosionEffectScript := preload("res://scripts/explosion_effect.gd")
 const PlayerLaserScript := preload("res://scripts/player_laser.gd")
 const PlayerFlameScript := preload("res://scripts/player_flame.gd")
 const EnemyFlameScript := preload("res://scripts/enemy_flame.gd")
+const EnemyLaserScript := preload("res://scripts/enemy_laser.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -24,12 +25,14 @@ var kill_count := 0
 var patrol_spawn_timer := 0.0
 var helicopter_spawned := false
 var exosuit_spawned := false
+var mech_spawned := false
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
 var projectiles: Array[Node2D] = []
 var enemy_projectiles: Array[Node2D] = []
 var enemy_flames: Array[Node2D] = []
+var enemy_lasers: Array[Node2D] = []
 var explosions: Array[Node2D] = []
 var player_laser: Node2D
 var player_flame: Node2D
@@ -262,6 +265,8 @@ func _update_world_population(delta: float) -> void:
 		_spawn_helicopter()
 	if score >= 24000 and not exosuit_spawned:
 		_spawn_exosuit()
+	if score >= 35000 and helicopter_spawned and not mech_spawned:
+		_spawn_mech()
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
@@ -315,6 +320,35 @@ func _spawn_exosuit() -> void:
 	add_child(exosuit)
 	police.append(exosuit)
 	exosuit_spawned = true
+
+func _spawn_mech() -> void:
+	var spawn_position := Vector2.ZERO
+	var found_position := false
+	for attempt in 48:
+		var direction := Vector2.from_angle(rng.randf_range(0.0, TAU))
+		var candidate: Vector2 = player.global_position + direction * rng.randf_range(240.0, 360.0)
+		candidate.x = clampf(candidate.x, 50.0, CityWorld.MAP_SIZE.x - 50.0)
+		candidate.y = clampf(candidate.y, 50.0, CityWorld.MAP_SIZE.y - 50.0)
+		if not city.is_actor_position_blocked(candidate, 0.0, 38.0, 38.0, 0.0, 0.0):
+			spawn_position = candidate
+			found_position = true
+			break
+	if not found_position:
+		return
+	var mech = PoliceScript.new()
+	mech.city_world = city
+	mech.player = player
+	mech.game = self
+	mech.configure_rank("mech")
+	mech.position = spawn_position
+	mech.block_origin = spawn_position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+	mech.vehicle_angle = spawn_position.direction_to(player.global_position).angle()
+	mech.alerted = true
+	mech.pursuing = true
+	mech.fire_cooldown = rng.randf_range(0.4, 1.4)
+	add_child(mech)
+	police.append(mech)
+	mech_spawned = true
 
 func _update_city_patrols(delta: float) -> void:
 	var current_score: int = score
@@ -453,6 +487,17 @@ func remove_enemy_flame(flame: Node2D) -> void:
 	enemy_flames.erase(flame)
 	flame.queue_free()
 
+func spawn_enemy_laser(source_actor: Node2D, direction: Vector2) -> void:
+	var laser = EnemyLaserScript.new()
+	laser.configure(self, source_actor, direction)
+	laser.global_position = source_actor.global_position
+	add_child(laser)
+	enemy_lasers.append(laser)
+
+func remove_enemy_laser(laser: Node2D) -> void:
+	enemy_lasers.erase(laser)
+	laser.queue_free()
+
 func collect_weapon(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
@@ -560,9 +605,11 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var rank_tier := 6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)))))
+			var rank_tier := 7 if rank_id == "mech" else (6 if rank_id == "exosuit" else (5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))))))
 			score += target.score_value
-			if rank_id == "exosuit":
+			if rank_id == "mech":
+				_spawn_weapon_pickup(7, target.global_position, 15)
+			elif rank_id == "exosuit":
 				_spawn_weapon_pickup(8, target.global_position, 50)
 			elif rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
@@ -713,6 +760,9 @@ func _reset_run() -> void:
 	for flame in enemy_flames:
 		flame.queue_free()
 	enemy_flames.clear()
+	for laser in enemy_lasers:
+		laser.queue_free()
+	enemy_lasers.clear()
 	for effect in explosions:
 		effect.queue_free()
 	explosions.clear()
@@ -753,6 +803,7 @@ func _reset_run() -> void:
 	patrol_spawn_timer = 0.0
 	helicopter_spawned = false
 	exosuit_spawned = false
+	mech_spawned = false
 	alerted = false
 	over = false
 
