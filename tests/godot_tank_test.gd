@@ -61,6 +61,7 @@ func _initialize() -> void:
 			break
 	assert(drop_seed >= 0)
 	scene.rng.seed = drop_seed
+	scene.next_reinforcement_score = 100000
 	tank.health = 1
 	scene._apply_attack_damage(tank, 1)
 	assert(scene.score == 15200)

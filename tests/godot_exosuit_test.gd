@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
+const MainScript := preload("res://scripts/main.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -11,7 +12,19 @@ func _initialize() -> void:
 	scene._update_world_population(0.0)
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "exosuit").is_empty())
 	scene.score = 24000
-	scene._update_world_population(0.0)
+	scene.alerted = true
+	scene.helicopter_spawn_count = 1
+	scene.next_reinforcement_score = 24000
+	var exosuit_seed := -1
+	for seed in 1000:
+		var probe := RandomNumberGenerator.new()
+		probe.seed = seed
+		if MainScript.choose_reinforcement_rank(24000, probe.randf()) == "exosuit":
+			exosuit_seed = seed
+			break
+	assert(exosuit_seed >= 0)
+	scene.rng.seed = exosuit_seed
+	assert(scene._try_call_reinforcement())
 	var exosuits: Array = scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "exosuit")
 	assert(exosuits.size() == 1)
 	var exosuit = exosuits[0]
@@ -56,6 +69,7 @@ func _initialize() -> void:
 	exosuit._physics_process(0.01)
 	assert(scene.player.health == 2)
 	exosuit.health = 1
+	scene.next_reinforcement_score = 100000
 	scene._apply_attack_damage(exosuit, 1)
 	assert(scene.score == 33000)
 	assert(scene.pickups.size() >= 1)

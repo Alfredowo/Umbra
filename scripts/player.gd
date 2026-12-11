@@ -33,6 +33,7 @@ const FRAME_DURATION := 0.11
 
 var city_world
 var active := false
+var has_moved := false
 var facing := Vector2.DOWN
 var last_move := Vector2.DOWN
 var animation_time := 0.0
@@ -330,6 +331,7 @@ func _physics_process(delta: float) -> void:
 	var has_input := direction.length_squared() > 0.0
 	moving = has_input or dash_timer > 0.0
 	if has_input:
+		has_moved = true
 		last_move = direction
 		animation_time += delta
 	if moving:

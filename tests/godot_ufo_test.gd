@@ -8,13 +8,15 @@ func _initialize() -> void:
 	root.add_child(scene)
 	await process_frame
 	scene._start_game()
-	scene.helicopter_spawned = true
+	scene.helicopter_spawn_count = 1
 	scene.score = 49999
 	scene._update_world_population(0.0)
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").is_empty())
-	scene.mech_spawned = true
+	scene.mech_spawn_count = 1
 	scene.score = 50000
-	scene._update_world_population(0.0)
+	scene.alerted = true
+	scene.next_reinforcement_score = 50000
+	assert(scene._try_call_reinforcement())
 	var ufos: Array = scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo")
 	assert(ufos.size() == 1)
 	var ufo = ufos[0]
@@ -69,6 +71,7 @@ func _initialize() -> void:
 	scene._apply_attack_damage(ufo, 1)
 	assert(scene.score == 70000)
 	assert(is_equal_approx(scene.ufo_respawn_timer, 25.0))
+	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").is_empty())
 	var wave_pickups: Array = scene.pickups.filter(func(pickup: Node2D) -> bool: return pickup.is_wave_charge)
 	assert(wave_pickups.size() == 1)
 	var wave_pickup = wave_pickups[0]
@@ -95,6 +98,10 @@ func _initialize() -> void:
 	assert(scene.ufo_respawn_timer > 0.0)
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").is_empty())
 	scene._update_world_population(0.11)
+	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").is_empty())
+	scene.score = 70500
+	scene.next_reinforcement_score = 70500
+	assert(scene._try_call_reinforcement())
 	assert(scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "ufo").size() == 1)
 	scene.free()
 	print("Godot UFO tests passed")

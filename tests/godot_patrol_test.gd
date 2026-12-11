@@ -54,6 +54,7 @@ func _initialize() -> void:
 			break
 	assert(drop_seed >= 0)
 	scene.rng.seed = drop_seed
+	scene.next_reinforcement_score = 100000
 	patrol.health = 1
 	scene._apply_attack_damage(patrol, 1)
 	assert(scene.score == 5300)
@@ -69,6 +70,7 @@ func _initialize() -> void:
 			pickup.queue_free()
 		scene.pickups.clear()
 		scene.rng.seed = seed
+		scene.next_reinforcement_score = 100000
 		var vehicle = PoliceScript.new()
 		vehicle.city_world = scene.city
 		vehicle.player = scene.player

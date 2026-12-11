@@ -18,6 +18,7 @@ func _initialize() -> void:
 	scene.add_child(ufo)
 	scene.police.append(ufo)
 	ufo.health = 1
+	scene.next_reinforcement_score = 100000
 	scene._apply_attack_damage(ufo, 1)
 	var troops: Array = scene.police.filter(func(actor: Node2D) -> bool: return actor.rank_id == "alienTroop")
 	assert(troops.size() == 3)
@@ -58,6 +59,7 @@ func _initialize() -> void:
 	assert(troop.health == 6)
 	troop._physics_process(1.0)
 	assert(is_zero_approx(troop.spawn_protection))
+	scene.next_reinforcement_score = 100000
 	scene._apply_attack_damage(troop, 6)
 	assert(not scene.police.has(troop))
 	assert(scene.score == 20500)
