@@ -50,6 +50,11 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Las patrullas eliminadas se reponen; los sectores menos cubiertos se rellenan primero, según los umbrales de 1/2/3 policías por cuadra a 2,500/5,000/20,000 puntos.
 - Mantiene el objetivo base de seis patrullas y sube a 24 desde 1,500 puntos antes de habilitar la cobertura por cuadra.
 
+### Hito 8: disparos de la policía
+
+- El oficial dispara a 255 unidades/s, con 1 de daño y enfriamiento de 1.45–1.70 s, cuando el jugador está a 52–340 unidades.
+- Los proyectiles alcanzan al jugador a menos de 22 unidades, respetan la invulnerabilidad y desaparecen al chocar con edificios o salir del mapa.
+
 ### Pendiente de portar
 
 - Escopeta, bazuca, granadas, ametralladora, rayo láser y lanzallamas con sus proyectiles.
@@ -74,4 +79,4 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd` y `godot --headless --path . --script res://tests/godot_projectile_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd` y `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
