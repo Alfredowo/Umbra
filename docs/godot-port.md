@@ -44,11 +44,17 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - La bala se detiene contra edificios, enemigos o los bordes del mapa. Las colisiones de edificios usan una consulta por cuadras y detectan impactos entre cuadros.
 - Los policías tienen las probabilidades originales de soltar una pistola (28%) y munición (32%); se selecciona con `3` y el inventario muestra las balas restantes.
 
+### Hito 7: población dinámica y cobertura policial
+
+- Los niños derrotados o que vuelven a casa se reponen gradualmente hasta la meta original de `max(2, 7 - floor(bajas / 3))`, apareciendo en edificios cercanos al jugador.
+- Las patrullas eliminadas se reponen; los sectores menos cubiertos se rellenan primero, según los umbrales de 1/2/3 policías por cuadra a 2,500/5,000/20,000 puntos.
+- Mantiene el objetivo base de seis patrullas y sube a 24 desde 1,500 puntos antes de habilitar la cobertura por cuadra.
+
 ### Pendiente de portar
 
 - Escopeta, bazuca, granadas, ametralladora, rayo láser y lanzallamas con sus proyectiles.
 - Curación, consumibles, drops y la progresión de desbloqueos.
-- Reposición dinámica de niños, variantes de policía, enemigos especiales, refuerzos y progresión.
+- Variantes de policía, enemigos especiales, refuerzos y progresión.
 - HUD completo, efectos de realidad, música y efectos de sonido.
 - Sala de pruebas, pantallas de victoria/derrota y configuración.
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.

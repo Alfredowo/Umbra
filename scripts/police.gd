@@ -17,6 +17,9 @@ var city_world: CityWorld
 var player: Node2D
 var game
 var block_origin := Vector2.ZERO
+var is_patrol := false
+var patrol_column := 0
+var patrol_row := 0
 var patrol_target := Vector2.ZERO
 var health := 3
 var alerted := false

@@ -1,9 +1,21 @@
 extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
+const MainScript := preload("res://scripts/main.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
 
 func _initialize() -> void:
+	assert(MainScript.get_kid_target(0) == 7)
+	assert(MainScript.get_kid_target(3) == 6)
+	assert(MainScript.get_kid_target(15) == 2)
+	assert(MainScript.get_patrol_quota(2499) == 0)
+	assert(MainScript.get_patrol_quota(2500) == 1)
+	assert(MainScript.get_patrol_quota(5000) == 2)
+	assert(MainScript.get_patrol_quota(20000) == 3)
+	assert(MainScript.get_patrol_target(1499) == 6)
+	assert(MainScript.get_patrol_target(1500) == 24)
+	assert(MainScript.get_patrol_target(2500) == 48)
+	assert(MainScript.get_patrol_target(20000) == 144)
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -15,6 +27,8 @@ func _initialize() -> void:
 	scene._start_game()
 	assert(scene.police.size() == 6)
 	assert(scene.kids.size() == 6)
+	for officer in scene.police:
+		assert(officer.is_patrol)
 	for kid in scene.kids:
 		assert(kid.kind == "kid")
 		assert(kid.health == 1)
@@ -51,12 +65,18 @@ func _initialize() -> void:
 	scene._attack_with_fists()
 	assert(scene.score == 250)
 	assert(scene.police.size() == 5)
+	scene._update_city_patrols(2.0)
+	assert(scene.police.size() == 6)
+	assert(scene.police.back().is_patrol)
 	var child_target = scene.kids[0]
 	child_target.position = scene.player.position + Vector2(0, 25)
 	scene.player.attack_cooldown = 0.0
 	scene._attack_with_fists()
 	assert(scene.score == 300)
 	assert(not scene.kids.has(child_target))
+	var kids_before_replenishment: int = scene.kids.size()
+	scene._spawn_kid()
+	assert(scene.kids.size() == kids_before_replenishment + 1)
 	scene.player.health = 1
 	assert(scene.player.take_hit(1))
 	scene.on_player_hit()
