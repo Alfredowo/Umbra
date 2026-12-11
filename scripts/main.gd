@@ -21,6 +21,7 @@ var alerted := false
 var score := 0
 var kill_count := 0
 var patrol_spawn_timer := 0.0
+var helicopter_spawned := false
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
@@ -254,9 +255,32 @@ func _spawn_kid() -> void:
 	kids.append(kid)
 
 func _update_world_population(delta: float) -> void:
+	if score >= 16000 and not helicopter_spawned:
+		_spawn_helicopter()
 	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
+
+func _spawn_helicopter() -> void:
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var direction := Vector2(side, 0.0).rotated(rng.randf_range(-0.225, 0.225))
+	var spawn_distance := rng.randf_range(250.0, 320.0)
+	var position: Vector2 = player.position + direction * spawn_distance
+	position.x = clampf(position.x, 50.0, CityWorld.MAP_SIZE.x - 50.0)
+	position.y = clampf(position.y, 50.0, CityWorld.MAP_SIZE.y - 50.0)
+	var helicopter = PoliceScript.new()
+	helicopter.city_world = city
+	helicopter.player = player
+	helicopter.game = self
+	helicopter.configure_rank("helicopter")
+	helicopter.position = position
+	helicopter.block_origin = position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
+	helicopter.alerted = true
+	helicopter.pursuing = true
+	helicopter.fire_cooldown = rng.randf_range(0.4, 1.4)
+	add_child(helicopter)
+	police.append(helicopter)
+	helicopter_spawned = true
 
 func _update_city_patrols(delta: float) -> void:
 	var current_score: int = score
@@ -492,7 +516,7 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var rank_tier := 4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)))
+			var rank_tier := 5 if rank_id == "helicopter" else (4 if rank_id == "tank" else (3 if rank_id == "van" else (2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0))))
 			score += target.score_value
 			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
 				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
@@ -678,6 +702,7 @@ func _reset_run() -> void:
 	score = 0
 	kill_count = 0
 	patrol_spawn_timer = 0.0
+	helicopter_spawned = false
 	alerted = false
 	over = false
 
