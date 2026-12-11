@@ -13,6 +13,9 @@ const FIST_ENERGY_COST := 8.0
 const BOOST_DURATION := 14.0
 const BOOST_MULTIPLIER := 1.25
 const BOOST_ENERGY_COST_MULTIPLIER := 0.8
+const FOCUS_AFTERIMAGE_LIFETIME := 1.0
+const FOCUS_AFTERIMAGE_INTERVAL := 0.07
+const FOCUS_TRAIL_COLORS := [Color(0.34, 0.92, 1.0), Color(0.34, 0.52, 1.0), Color(0.66, 0.4, 1.0), Color(1.0, 0.34, 0.76)]
 const FIST_RANGE := 43.0
 const FIST_COOLDOWN := 0.34
 const FIST_ANIMATION_DURATION := 0.16
@@ -39,6 +42,10 @@ var energy_spent_this_step := false
 var candies := 0
 var boost_timer := 0.0
 var focus_charge := 0.0
+var focus_active := false
+var afterimage_capture_timer := 0.0
+var afterimage_next_color := 0
+var afterimages: Array[Dictionary] = []
 var dash_timer := 0.0
 var dash_direction := Vector2.DOWN
 var health := MAX_HEALTH
@@ -272,6 +279,33 @@ func current_melee_energy_cost() -> float:
 func current_dash_energy_cost() -> float:
 	return DASH_ENERGY_COST * BOOST_ENERGY_COST_MULTIPLIER if boost_timer > 0.0 else DASH_ENERGY_COST
 
+func _update_focus_afterimages(delta: float) -> void:
+	for index in range(afterimages.size() - 1, -1, -1):
+		var image: Dictionary = afterimages[index]
+		image["remaining"] = float(image["remaining"]) - delta
+		if image["remaining"] <= 0.0:
+			afterimages.remove_at(index)
+		else:
+			afterimages[index] = image
+	if not focus_active or not moving:
+		return
+	afterimage_capture_timer -= delta
+	if afterimage_capture_timer > 0.0:
+		return
+	var direction: Vector2 = dash_direction if dash_timer > 0.0 else last_move
+	var row := 0 if direction.y >= 0.0 else 3
+	if absf(direction.x) >= 0.1:
+		row = 1 if direction.x < 0.0 else 2
+	afterimages.append({
+		"position": global_position,
+		"row": row,
+		"frame": int(animation_time / FRAME_DURATION) % 4,
+		"color": FOCUS_TRAIL_COLORS[afterimage_next_color % FOCUS_TRAIL_COLORS.size()],
+		"remaining": FOCUS_AFTERIMAGE_LIFETIME
+	})
+	afterimage_next_color += 1
+	afterimage_capture_timer = FOCUS_AFTERIMAGE_INTERVAL
+
 func _ready() -> void:
 	if city_world == null:
 		city_world = get_node("../City")
@@ -302,6 +336,7 @@ func _physics_process(delta: float) -> void:
 			position = candidate
 	else:
 		animation_time = 0.0
+	_update_focus_afterimages(delta)
 	regenerate_energy(delta)
 	queue_redraw()
 
@@ -313,7 +348,13 @@ func _draw() -> void:
 	var cell := HERO.get_size() / 4
 	var source := Rect2(Vector2(frame, row) * cell, cell)
 	var flashing := invulnerability_timer > 0.0 and wrapi(int(Time.get_ticks_msec() / 100), 0, 8) >= 5
-	if dash_timer > 0.0:
+	for image in afterimages:
+		var image_source := Rect2(Vector2(int(image["frame"]), int(image["row"])) * cell, cell)
+		var image_offset: Vector2 = image["position"] - global_position
+		var image_color: Color = image["color"]
+		image_color.a = 0.28 * float(image["remaining"]) / FOCUS_AFTERIMAGE_LIFETIME
+		draw_texture_rect_region(HERO, Rect2(image_offset.x - 24.0, image_offset.y - 26.0, 48.0, 48.0), image_source, image_color)
+	if dash_timer > 0.0 and not focus_active:
 		draw_texture_rect_region(HERO, Rect2(-24 - dash_direction.x * 23, -26 - dash_direction.y * 23, 48, 48), source, Color(1, 1, 1, 0.24))
 	if not flashing:
 		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else Color.WHITE)

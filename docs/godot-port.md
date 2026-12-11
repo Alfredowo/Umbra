@@ -147,11 +147,18 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Mantener Shift consume 8 puntos/s. La carga obtenida mientras no está activo exige soltar Shift antes de poder activarlo.
 - Con Ultra Instinto, enemigos, niños, proyectiles enemigos, llamas, rayos, ondas enemigas, pickups y temporizadores de progresión avanzan al 35%; el jugador conserva el control y su velocidad normal. La duración del subidón también usa tiempo de mundo.
 - Los drops especiales conservan las probabilidades del prototipo: 15% entre los dulces de niños; para vehículos, `min(30%, 15% + 2.5% × rango)`.
-- El HUD muestra la carga disponible. El resplandor, las siluetas, el destello de realidad y el tratamiento de pantalla quedan pendientes de la fase visual.
+- El HUD muestra la carga disponible.
+
+### Hito 24: brillo y estelas de Ultra Instinto
+
+- Al activar Ultra Instinto aparece un resplandor violeta pulsante en los bordes de la pantalla.
+- Al caminar o hacer dash aparecen siluetas completas cian, azules, violetas y magenta cada 0.07 s; permanecen hasta 1 s y se desvanecen.
+- Las estelas solo cambian el dibujo del personaje y no afectan movimiento, colisiones ni daño.
+- El destello de realidad y el autoapuntar aún no están portados.
 
 ### Pendiente de portar
 
-- Resplandor, siluetas, destello de realidad y autoapuntar.
+- Destello de realidad y autoapuntar.
 - Drops restantes y progresión completa de desbloqueos.
 - Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
 - HUD completo, efectos de realidad, música y efectos de sonido.

@@ -4,7 +4,7 @@ Juego de acción y supervivencia en Halloween con vista cenital. La migración d
 
 ## Ejecutar el proyecto Godot
 
-Abre esta carpeta en Godot 4.7.2 o ejecuta `godot --path .`. El hito actual incluye la ciudad, niños y patrullas dinámicas; combate cuerpo a cuerpo; navaja, pistola, escopeta, bazuca, granadas, ametralladora, láser y lanzallamas; policías, soldados, patrullas, camionetas, tanques, helicópteros, soldados exotraje, robots, OVNI con ondas, tropas alienígenas y espectros; botiquines, chalecos, dulces, el subidón y la carga base de Ultra Instinto. Aún faltan sus efectos visuales, otros drops y sistemas de progresión.
+Abre esta carpeta en Godot 4.7.2 o ejecuta `godot --path .`. El hito actual incluye la ciudad, niños y patrullas dinámicas; combate cuerpo a cuerpo; navaja, pistola, escopeta, bazuca, granadas, ametralladora, láser y lanzallamas; policías, soldados, patrullas, camionetas, tanques, helicópteros, soldados exotraje, robots, OVNI con ondas, tropas alienígenas y espectros; botiquines, chalecos, dulces, el subidón y Ultra Instinto con brillo y estelas. Aún faltan el destello de realidad, el autoapuntar, otros drops y sistemas de progresión.
 
 ## Documentación
 
