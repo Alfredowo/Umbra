@@ -12,6 +12,7 @@ const EnemyFlameScript := preload("res://scripts/enemy_flame.gd")
 const EnemyLaserScript := preload("res://scripts/enemy_laser.gd")
 const UfoWaveScript := preload("res://scripts/ufo_wave.gd")
 const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
+const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -51,6 +52,8 @@ var action_button: Button
 var hud_label: Label
 var pickup_toast := ""
 var pickup_toast_timer := 0.0
+var armor_icons: Array[TextureRect] = []
+var heals_label: Label
 var attack_held := false
 var laser_trigger_held := false
 var flame_trigger_held := false
@@ -71,6 +74,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		player.try_start_dash()
 	elif event.keycode == KEY_R and started and not paused:
 		_activate_ufo_wave()
+	elif event.keycode == KEY_Q and started and not paused:
+		_use_medkit()
 	elif started and not paused and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_select_weapon(event.keycode - KEY_1)
 
@@ -109,6 +114,9 @@ func _process(delta: float) -> void:
 		var hearts := "♥".repeat(player.health)
 		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
 		hud_label.text = "%s     ENERGÍA %d/100     %d PUNTOS     R:%d     %s [1–9]     MOUSE/ATACAR · ESPACIO DASH · ESC PAUSA%s" % [hearts, roundi(player.energy), score, player.ufo_waves, player.current_weapon_name(), toast]
+		for index in armor_icons.size():
+			armor_icons[index].modulate = Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
+		heals_label.text = "Q × %d" % player.heals
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -131,7 +139,7 @@ func _create_interface() -> void:
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
-	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · R usar onda OVNI · ESPACIO dash · ESC pausa"
+	help_label.text = "Supervivencia en Halloween\nWASD moverte · MOUSE apuntar/atacar · 1–9 cambiar arma · Q botiquín · R usar onda OVNI · ESPACIO dash · ESC pausa"
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -147,6 +155,31 @@ func _create_interface() -> void:
 	hud_label.add_theme_font_size_override("font_size", 18)
 	hud_label.add_theme_color_override("font_color", Color("e8dfce"))
 	layer.add_child(hud_label)
+	var vitals_row := HBoxContainer.new()
+	vitals_row.position = Vector2(22, 48)
+	vitals_row.add_theme_constant_override("separation", 3)
+	layer.add_child(vitals_row)
+	var pickup_cell := PICKUP_ATLAS.get_size() / 4
+	for _index in 3:
+		var armor_icon := TextureRect.new()
+		var armor_texture := AtlasTexture.new()
+		armor_texture.atlas = PICKUP_ATLAS
+		armor_texture.region = Rect2(Vector2(3, 0) * pickup_cell, pickup_cell)
+		armor_icon.texture = armor_texture
+		armor_icon.custom_minimum_size = Vector2(23, 23)
+		armor_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		armor_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		armor_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		armor_icon.tooltip_text = "El chaleco absorbe un impacto"
+		vitals_row.add_child(armor_icon)
+		armor_icons.append(armor_icon)
+	heals_label = Label.new()
+	heals_label.text = "Q × 0"
+	heals_label.custom_minimum_size = Vector2(72, 23)
+	heals_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heals_label.add_theme_font_size_override("font_size", 16)
+	heals_label.add_theme_color_override("font_color", Color("e8dfce"))
+	vitals_row.add_child(heals_label)
 
 func _on_action_pressed() -> void:
 	if over:
@@ -184,6 +217,12 @@ static func get_patrol_target(current_score: int) -> int:
 	if quota > 0:
 		return CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS * quota
 	return 24 if current_score >= 1500 else INITIAL_CITY_PATROL_COUNT
+
+static func get_medkit_drop_chance(rank_tier: int) -> float:
+	return minf(0.48, 0.18 + maxi(0, rank_tier) * 0.04)
+
+static func get_vest_drop_chance(rank_tier: int) -> float:
+	return minf(0.30, 0.10 + maxi(0, rank_tier) * 0.025)
 
 static func choose_patrol_rank(current_score: int, roll: float) -> String:
 	var available := [{"id": "officer", "weight": 2.4}]
@@ -531,6 +570,20 @@ func _select_weapon(index: int) -> void:
 		pickup_toast = player.current_weapon_name()
 		pickup_toast_timer = 1.2
 
+func _use_medkit() -> void:
+	if player.heals <= 0:
+		pickup_toast = "NO TIENES CURACIONES"
+		pickup_toast_timer = 1.2
+		return
+	if player.health >= 5:
+		pickup_toast = "YA TIENES TODA LA VIDA"
+		pickup_toast_timer = 1.2
+		return
+	player.heals -= 1
+	var restored: int = player.heal(2)
+	pickup_toast = "BOTIQUÍN · +%d VIDA" % restored
+	pickup_toast_timer = 1.2
+
 func _cycle_weapon(direction: int) -> void:
 	if direction == 0:
 		return
@@ -559,6 +612,20 @@ func _spawn_weapon_pickup(weapon_index: int, at_position: Vector2, ammo_amount :
 func _spawn_ammo_pickup(weapon_index: int, at_position: Vector2, ammo_amount: int) -> void:
 	var pickup = WeaponPickupScript.new()
 	pickup.configure(self, weapon_index, true, ammo_amount)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
+func _spawn_medkit_pickup(at_position: Vector2) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure_medkit(self)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
+func _spawn_vest_pickup(at_position: Vector2) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure_vest(self)
 	pickup.position = at_position
 	add_child(pickup)
 	pickups.append(pickup)
@@ -650,6 +717,29 @@ func collect_weapon(pickup: Node2D) -> void:
 	player.ammo[pickup.weapon_index] += pickup.amount
 	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
+
+func collect_medkit(pickup: Node2D) -> void:
+	if not pickups.has(pickup):
+		return
+	player.heals += 1
+	pickup_toast = "CURACIÓN GUARDADA · +2 CORAZONES"
+	pickup_toast_timer = 2.0
+	remove_pickup(pickup)
+
+func collect_vest(pickup: Node2D) -> bool:
+	if not pickups.has(pickup):
+		return false
+	if player.armor >= 3:
+		if not pickup.full_armor_feedback_sent:
+			pickup.full_armor_feedback_sent = true
+			pickup_toast = "CHALECO COMPLETO"
+			pickup_toast_timer = 1.2
+		return false
+	player.armor = 3
+	pickup_toast = "CHALECO RECOGIDO · 3 IMPACTOS PROTEGIDOS"
+	pickup_toast_timer = 2.0
+	remove_pickup(pickup)
+	return true
 
 func remove_pickup(pickup: Node2D) -> void:
 	pickups.erase(pickup)
@@ -772,6 +862,10 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 				var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
 				var ammo_drop_amount: int = ammo_drop_amounts[ammo_weapon_index]
 				_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amount)
+			if rng.randf() < get_medkit_drop_chance(rank_tier):
+				_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
+			if rng.randf() < get_vest_drop_chance(rank_tier):
+				_spawn_vest_pickup(target.global_position + Vector2(-10, -12))
 		target.queue_free()
 
 func remove_projectile(projectile: Node2D) -> void:
@@ -888,6 +982,13 @@ func on_player_hit() -> void:
 		help_label.text = "La policía te alcanzó. Puntaje: %d" % score
 		action_button.text = "REINTENTAR"
 		overlay.show()
+	elif player.last_hit_absorbed:
+		pickup_toast = "EL CHALECO ABSORBIÓ EL IMPACTO"
+		pickup_toast_timer = 1.2
+		player.last_hit_absorbed = false
+	else:
+		pickup_toast = "¡TE HAN LOCALIZADO!"
+		pickup_toast_timer = 1.2
 
 func _reset_run() -> void:
 	for officer in police:
@@ -928,6 +1029,9 @@ func _reset_run() -> void:
 		player_flame = null
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
+	player.armor = 0
+	player.heals = 0
+	player.last_hit_absorbed = false
 	player.energy = 100.0
 	player.energy_regen_delay = 0.0
 	player.attack_cooldown = 0.0

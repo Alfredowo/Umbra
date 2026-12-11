@@ -12,6 +12,8 @@ var amount := 0
 var life := LIFETIME
 var bob := 0.0
 var is_wave_charge := false
+var pickup_type := "weapon"
+var full_armor_feedback_sent := false
 
 func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_count := 0) -> void:
 	game = owner_game
@@ -21,10 +23,21 @@ func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_
 	life = LIFETIME
 	bob = 0.0
 	is_wave_charge = false
+	pickup_type = "ammo" if ammo_only else "weapon"
+	full_armor_feedback_sent = false
 
 func configure_wave_charge(owner_game) -> void:
 	configure(owner_game)
 	is_wave_charge = true
+	pickup_type = "waveCharge"
+
+func configure_medkit(owner_game) -> void:
+	configure(owner_game)
+	pickup_type = "medkit"
+
+func configure_vest(owner_game) -> void:
+	configure(owner_game)
+	pickup_type = "vest"
 
 func _process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
@@ -34,19 +47,29 @@ func _process(delta: float) -> void:
 	if life <= 0.0:
 		game.remove_pickup(self)
 		return
-	if global_position.distance_to(game.player.global_position) < PICKUP_RANGE:
-		if is_wave_charge:
+	var distance_to_player := global_position.distance_to(game.player.global_position)
+	if pickup_type == "vest" and distance_to_player >= PICKUP_RANGE:
+		full_armor_feedback_sent = false
+	if distance_to_player < PICKUP_RANGE:
+		if pickup_type == "medkit":
+			game.collect_medkit(self)
+		elif pickup_type == "vest":
+			if game.collect_vest(self):
+				return
+		elif is_wave_charge:
 			game.collect_wave_charge(self)
 		else:
 			game.collect_weapon(self)
-		return
+		if not game.pickups.has(self):
+			return
 	queue_redraw()
 
 func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
 	var weapon_icons := {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10, 7: 12, 8: 11}
 	var ammo_icons := {3: 7, 4: 13, 5: 9, 6: 14}
-	var icon_index: int = ammo_icons.get(weapon_index, 15) if is_ammo else weapon_icons.get(weapon_index, 5)
+	var special_icons := {"medkit": 2, "vest": 3}
+	var icon_index: int = special_icons[pickup_type] if special_icons.has(pickup_type) else (ammo_icons.get(weapon_index, 15) if is_ammo else weapon_icons.get(weapon_index, 5))
 	var icon_row := floori(float(icon_index) / 4.0)
 	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)
 	var shadow_cell := UI_ATLAS.get_size() / 4
