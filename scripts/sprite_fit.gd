@@ -2,6 +2,16 @@ extends RefCounted
 
 static var _opaque_bounds_cache: Dictionary = {}
 
+# [left, top, right, bottom] inclusive, in a 320 x 320 cell; same table as COMBAT_CROPS in js/renderer.js.
+const COMBAT_EDGES := [[131, 162, 190, 192], [127, 162, 185, 192], [124, 128, 181, 224], [125, 120, 174, 229], [109, 156, 228, 178], [101, 156, 217, 178], [53, 123, 232, 206], [52, 123, 216, 205], [109, 80, 224, 209], [37, 108, 287, 181], [61, 135, 246, 155], [42, 40, 256, 252], [126, 79, 224, 205], [52, 103, 256, 189], [142, 132, 164, 154], [55, 56, 236, 215]]
+
+static func combat_crop(texture: Texture2D, index: int) -> Rect2i:
+	if index < 0 or index >= COMBAT_EDGES.size():
+		return Rect2i()
+	var edges: Array = COMBAT_EDGES[index]
+	var reference := Rect2i(edges[0], edges[1], edges[2] - edges[0] + 1, edges[3] - edges[1] + 1)
+	return atlas_scaled_crop(texture, 4, 4, index, Vector2i(320, 320), reference)
+
 static func atlas_region(texture: Texture2D, columns: int, rows: int, index: int) -> Rect2i:
 	if columns <= 0 or rows <= 0 or index < 0 or index >= columns * rows:
 		return Rect2i()
@@ -53,3 +63,14 @@ static func fitted_rect(source_bounds: Rect2i, destination: Rect2) -> Rect2:
 	var scale := minf(destination.size.x / float(source_bounds.size.x), destination.size.y / float(source_bounds.size.y))
 	var fitted_size := Vector2(source_bounds.size) * scale
 	return Rect2(destination.get_center() - fitted_size / 2.0, fitted_size)
+
+static func clipped_fit(source_bounds: Rect2i, destination: Rect2, clip: Rect2) -> Dictionary:
+	var fitted := fitted_rect(source_bounds, destination)
+	if fitted.size.x <= 0.0 or fitted.size.y <= 0.0:
+		return {}
+	var visible := fitted.intersection(clip)
+	if visible.size.x <= 0.0 or visible.size.y <= 0.0:
+		return {}
+	var ratio := Vector2(source_bounds.size) / fitted.size
+	var source := Rect2(Vector2(source_bounds.position) + (visible.position - fitted.position) * ratio, visible.size * ratio)
+	return {"destination": visible, "source": source}

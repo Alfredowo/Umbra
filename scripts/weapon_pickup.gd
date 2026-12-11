@@ -2,6 +2,11 @@ extends Node2D
 
 const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
 const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
+const ActorVisuals := preload("res://scripts/actor_visuals.gd")
+const WEAPON_ICONS := {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10, 7: 12, 8: 11}
+const AMMO_ICONS := {0: 15, 1: 15, 2: 15, 3: 7, 4: 13, 5: 9, 6: 14, 7: 12, 8: 11}
+const SPECIAL_ICONS := {"candy": 0, "focusCandy": 1, "medkit": 2, "vest": 3}
+const GRENADE_WEAPON := 5
 const PICKUP_RANGE := 27.0
 const LIFETIME := 30.0
 
@@ -15,6 +20,18 @@ var is_wave_charge := false
 var pickup_type := "weapon"
 var full_armor_feedback_sent := false
 var full_focus_feedback_sent := false
+
+static func is_wide_pickup(type: String, weapon: int, ammo: bool) -> bool:
+	if ammo or type == "ammo":
+		return true
+	return type == "weapon" and weapon != GRENADE_WEAPON
+
+static func pickup_icon_index(type: String, weapon: int, ammo: bool) -> int:
+	if SPECIAL_ICONS.has(type):
+		return SPECIAL_ICONS[type]
+	if ammo or type == "ammo":
+		return AMMO_ICONS.get(weapon, 15)
+	return WEAPON_ICONS.get(weapon, 5)
 
 func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_count := 0) -> void:
 	game = owner_game
@@ -84,10 +101,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var cell := PICKUP_ATLAS.get_size() / 4
-	var weapon_icons := {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10, 7: 12, 8: 11}
-	var ammo_icons := {3: 7, 4: 13, 5: 9, 6: 14}
-	var special_icons := {"candy": 0, "focusCandy": 1, "medkit": 2, "vest": 3}
-	var icon_index: int = special_icons[pickup_type] if special_icons.has(pickup_type) else (ammo_icons.get(weapon_index, 15) if is_ammo else weapon_icons.get(weapon_index, 5))
+	var icon_index := pickup_icon_index(pickup_type, weapon_index, is_ammo)
 	var icon_row := floori(float(icon_index) / 4.0)
 	var source := Rect2(Vector2(icon_index % 4, icon_row) * cell, cell)
 	var shadow_cell := UI_ATLAS.get_size() / 4
@@ -96,11 +110,15 @@ func _draw() -> void:
 	if life < 5.0:
 		alpha = 1.0 if cos(2.0 * PI * (2.0 * (5.0 - life) + 0.3 * pow(5.0 - life, 2.0))) >= 0.0 else 0.2
 	var offset_y := sin(bob) * 4.0
-	draw_texture_rect_region(UI_ATLAS, Rect2(0, 8 + offset_y, 35, 14), shadow_source, Color(1, 1, 1, alpha))
+	var shadow_rect := ActorVisuals.pickup_shadow_rect()
+	shadow_rect.position.y += offset_y
+	draw_texture_rect_region(UI_ATLAS, shadow_rect, shadow_source, Color(1, 1, 1, alpha))
 	if is_wave_charge:
 		var pulse := 0.75 + 0.25 * sin(bob * 2.0)
-		draw_arc(Vector2(21, 17 + offset_y), 10.0, -PI * 0.78, PI * 0.78, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.5, true)
-		draw_arc(Vector2(21, 17 + offset_y), 6.0, -PI * 0.68, PI * 0.68, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.0, true)
-		draw_circle(Vector2(21, 17 + offset_y), 2.5, Color("fff1bd", alpha))
+		draw_arc(Vector2(0, offset_y), 10.0, -PI * 0.78, PI * 0.78, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.5, true)
+		draw_arc(Vector2(0, offset_y), 6.0, -PI * 0.68, PI * 0.68, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.0, true)
+		draw_circle(Vector2(0, offset_y), 2.5, Color("fff1bd", alpha))
 		return
-	draw_texture_rect_region(PICKUP_ATLAS, Rect2(0, offset_y, 42, 34), source, Color(1, 1, 1, alpha))
+	var icon_rect := ActorVisuals.pickup_icon_rect(is_wide_pickup(pickup_type, weapon_index, is_ammo))
+	icon_rect.position.y += offset_y
+	draw_texture_rect_region(PICKUP_ATLAS, icon_rect, source, Color(1, 1, 1, alpha))

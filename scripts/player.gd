@@ -1,6 +1,14 @@
 extends Node2D
 
 const CityWorld = preload("res://scripts/city_world.gd")
+class AfterimageLayer extends Node2D:
+	var player
+
+	func _draw() -> void:
+		if player != null:
+			player.draw_afterimages(self)
+
+const SpriteFit := preload("res://scripts/sprite_fit.gd")
 const HERO := preload("res://assets/sprites/hero-walk-sheet.webp")
 const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp")
 
@@ -16,6 +24,9 @@ const BOOST_ENERGY_COST_MULTIPLIER := 0.8
 const AUTO_AIM_SPEED_MULTIPLIER := 0.85
 const FOCUS_AFTERIMAGE_LIFETIME := 1.0
 const FOCUS_AFTERIMAGE_INTERVAL := 0.07
+const FOCUS_AFTERIMAGE_ALPHA := 0.62
+const AFTERIMAGE_SHADER := preload("res://shaders/afterimage_tint.gdshader")
+const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const FOCUS_TRAIL_COLORS := [Color(0.34, 0.92, 1.0), Color(0.34, 0.52, 1.0), Color(0.66, 0.4, 1.0), Color(1.0, 0.34, 0.76)]
 const FIST_RANGE := 43.0
 const FIST_COOLDOWN := 0.34
@@ -49,6 +60,7 @@ var auto_aim_active := false
 var afterimage_capture_timer := 0.0
 var afterimage_next_color := 0
 var afterimages: Array[Dictionary] = []
+var afterimage_layer: Node2D
 var dash_timer := 0.0
 var dash_direction := Vector2.DOWN
 var health := MAX_HEALTH
@@ -326,6 +338,29 @@ func _update_focus_afterimages(delta: float) -> void:
 func _ready() -> void:
 	if city_world == null:
 		city_world = get_node("../City")
+	afterimage_layer = AfterimageLayer.new()
+	afterimage_layer.player = self
+	afterimage_layer.show_behind_parent = true
+	afterimage_layer.material = ShaderMaterial.new()
+	afterimage_layer.material.shader = AFTERIMAGE_SHADER
+	add_child(afterimage_layer)
+
+static func punch_arc_point(t: float) -> Vector2:
+	var p0 := Vector2(11, -12)
+	var p1 := Vector2(23, -8)
+	var p2 := Vector2(23, 8)
+	var p3 := Vector2(11, 12)
+	var u := 1.0 - t
+	return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
+
+func draw_afterimages(canvas: CanvasItem) -> void:
+	var cell := HERO.get_size() / 4
+	for image in afterimages:
+		var image_source := Rect2(Vector2(int(image["frame"]), int(image["row"])) * cell, cell)
+		var image_offset: Vector2 = image["position"] - global_position
+		var image_color: Color = image["color"]
+		image_color.a = FOCUS_AFTERIMAGE_ALPHA * float(image["remaining"]) / FOCUS_AFTERIMAGE_LIFETIME
+		canvas.draw_texture_rect_region(HERO, Rect2(image_offset.x - 24.0, image_offset.y - 26.0, 48.0, 48.0), image_source, image_color)
 
 func _physics_process(delta: float) -> void:
 	if not active:
@@ -357,6 +392,7 @@ func _physics_process(delta: float) -> void:
 	_update_focus_afterimages(delta)
 	regenerate_energy(delta)
 	queue_redraw()
+	afterimage_layer.queue_redraw()
 
 func _draw() -> void:
 	var row := visual_facing_row()
@@ -364,12 +400,8 @@ func _draw() -> void:
 	var cell := HERO.get_size() / 4
 	var source := Rect2(Vector2(frame, row) * cell, cell)
 	var flashing := invulnerability_timer > 0.0 and wrapi(int(Time.get_ticks_msec() / 100), 0, 8) >= 5
-	for image in afterimages:
-		var image_source := Rect2(Vector2(int(image["frame"]), int(image["row"])) * cell, cell)
-		var image_offset: Vector2 = image["position"] - global_position
-		var image_color: Color = image["color"]
-		image_color.a = 0.28 * float(image["remaining"]) / FOCUS_AFTERIMAGE_LIFETIME
-		draw_texture_rect_region(HERO, Rect2(image_offset.x - 24.0, image_offset.y - 26.0, 48.0, 48.0), image_source, image_color)
+	var shadow_cell := UI_ATLAS.get_size() / 4
+	draw_texture_rect_region(UI_ATLAS, Rect2(-15, 1.5, 30, 13), Rect2(Vector2(2, 2) * shadow_cell, shadow_cell))
 	if dash_timer > 0.0 and not focus_active:
 		draw_texture_rect_region(HERO, Rect2(-24 - dash_direction.x * 23, -26 - dash_direction.y * 23, 48, 48), source, Color(1, 1, 1, 0.24))
 	if not flashing:
