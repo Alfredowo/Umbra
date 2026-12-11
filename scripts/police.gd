@@ -21,6 +21,7 @@ var is_patrol := false
 var patrol_column := 0
 var patrol_row := 0
 var patrol_target := Vector2.ZERO
+var fire_cooldown := 0.0
 var health := 3
 var alerted := false
 var pursuing := false
@@ -37,6 +38,7 @@ func _physics_process(delta: float) -> void:
 		return
 	animation_time += delta * 1000.0
 	contact_timer = maxf(0.0, contact_timer - delta)
+	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	var to_player: Vector2 = player.global_position - global_position
 	var distance_to_player := to_player.length()
 	if alerted:
@@ -59,6 +61,9 @@ func _physics_process(delta: float) -> void:
 		if player.take_hit(1):
 			game.on_player_hit()
 		contact_timer = CONTACT_COOLDOWN
+	if distance_to_player >= CONTACT_DISTANCE and distance_to_player < 340.0 and fire_cooldown <= 0.0:
+		game.spawn_enemy_projectile(global_position, to_player.normalized())
+		fire_cooldown = 1.45 + game.rng.randf_range(0.0, 0.25)
 	queue_redraw()
 
 func _move_actor(step: Vector2) -> void:

@@ -4,6 +4,7 @@ const PoliceScript := preload("res://scripts/police.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
 const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
+const EnemyProjectileScript := preload("res://scripts/enemy_projectile.gd")
 
 const INITIAL_CITY_PATROL_COUNT := 6
 
@@ -21,6 +22,7 @@ var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
 var pickups: Array[Node2D] = []
 var projectiles: Array[Node2D] = []
+var enemy_projectiles: Array[Node2D] = []
 var rng := RandomNumberGenerator.new()
 var overlay: ColorRect
 var title_label: Label
@@ -167,6 +169,7 @@ func _spawn_initial_police() -> void:
 		officer.player = player
 		officer.game = self
 		officer.block_origin = block_origin
+		officer.fire_cooldown = rng.randf_range(0.0, 1.45)
 		officer.is_patrol = true
 		officer.patrol_column = column
 		officer.patrol_row = row
@@ -276,6 +279,7 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 	officer.player = player
 	officer.game = self
 	officer.block_origin = block_origin
+	officer.fire_cooldown = rng.randf_range(0.0, 1.45)
 	officer.position = best_position
 	officer.is_patrol = true
 	officer.patrol_column = column
@@ -325,6 +329,13 @@ func _spawn_ammo_pickup(weapon_index: int, at_position: Vector2, ammo_amount: in
 	pickup.position = at_position
 	add_child(pickup)
 	pickups.append(pickup)
+
+func spawn_enemy_projectile(at_position: Vector2, direction: Vector2) -> void:
+	var projectile = EnemyProjectileScript.new()
+	projectile.configure(self, direction.normalized() * 255.0, 1)
+	projectile.position = at_position
+	add_child(projectile)
+	enemy_projectiles.append(projectile)
 
 func collect_weapon(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
@@ -393,6 +404,26 @@ func remove_projectile(projectile: Node2D) -> void:
 	projectiles.erase(projectile)
 	projectile.queue_free()
 
+func remove_enemy_projectile(projectile: Node2D) -> void:
+	enemy_projectiles.erase(projectile)
+	projectile.queue_free()
+
+func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
+	if city.segment_intersects_building(start, finish, 2.0):
+		remove_enemy_projectile(projectile)
+		return
+	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
+		remove_enemy_projectile(projectile)
+		return
+	var closest_point := Geometry2D.get_closest_point_to_segment(player.global_position, start, finish)
+	if player.global_position.distance_to(closest_point) < 22.0:
+		if player.take_hit(projectile.damage):
+			on_player_hit()
+		remove_enemy_projectile(projectile)
+		return
+	projectile.global_position = finish
+	projectile.queue_redraw()
+
 func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
 	if city.segment_intersects_building(start, finish, 2.0):
 		remove_projectile(projectile)
@@ -435,6 +466,9 @@ func _reset_run() -> void:
 	for projectile in projectiles:
 		projectile.queue_free()
 	projectiles.clear()
+	for projectile in enemy_projectiles:
+		projectile.queue_free()
+	enemy_projectiles.clear()
 	player.position = CityWorld.MAP_SIZE / 2
 	player.health = 5
 	player.energy = 100.0
