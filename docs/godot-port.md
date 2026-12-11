@@ -91,6 +91,12 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - El tanque ataca con cohetes a 370 unidades/s, daño 2, alcance 520 y explosión de radio 58; atraviesan edificios como en el prototipo.
 - El tanque puede soltar bazuca y cohetes; su contacto causa 2 puntos de daño.
 
+### Hito 15: helicóptero
+
+- Aparece automáticamente al llegar a 16,000 puntos; vuela hacia el jugador, se detiene a 210 unidades y evita colisiones con edificios.
+- Conserva el fuselaje y rotor animado originales; dispara dos trazadoras de ametralladora y, cada tercer ciclo, fija la posición durante 1.2 s antes de lanzar un cohete explosivo.
+- Las trazadoras viajan a 410 unidades/s y los cohetes a 330, con daño 2 y radio de explosión 58. El helicóptero puede dejar ametralladora y munición.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
@@ -112,9 +118,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Armas explosivas y efectos de `js/game.js` | `scripts/player_projectile.gd`, `scripts/explosion_effect.gd`, `scripts/main.gd` |
 | Láser y lanzallamas sostenidos | `scripts/player_laser.gd`, `scripts/player_flame.gd`, `scripts/main.gd` |
 | Tanque y cohetes policiales | `scripts/police.gd`, `scripts/enemy_projectile.gd`, `scripts/main.gd` |
+| Llegada y vuelo del helicóptero | `scripts/police.gd`, `scripts/main.gd`, `assets/sprites/helicopter-body-sheet.webp` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd`, `godot --headless --path . --script res://tests/godot_explosives_test.gd`, `godot --headless --path . --script res://tests/godot_sustained_weapons_test.gd` y `godot --headless --path . --script res://tests/godot_tank_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd`, `godot --headless --path . --script res://tests/godot_explosives_test.gd`, `godot --headless --path . --script res://tests/godot_sustained_weapons_test.gd`, `godot --headless --path . --script res://tests/godot_tank_test.gd` y `godot --headless --path . --script res://tests/godot_helicopter_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
