@@ -1,6 +1,7 @@
 extends Node2D
 
 const MONSTER_ATLAS := preload("res://assets/sprites/monster-walk-atlas.webp")
+const NPC_ATLAS := preload("res://assets/sprites/npc-walk-atlas.webp")
 const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 
 const WALK_SPEED := 34.0
@@ -24,6 +25,7 @@ var monster_variant := 0
 var health := 1
 var animation_time := 0.0
 var moving := false
+var reality_flash_reveal := 0.0
 
 static func building_exit(building: Dictionary) -> Vector2:
 	var rect: Rect2 = building["rect"]
@@ -130,4 +132,11 @@ func _draw() -> void:
 	var shadow_cell := UI_ATLAS.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	draw_texture_rect_region(UI_ATLAS, Rect2(-15, 2, 30, 13), shadow_source, Color(1, 1, 1, alpha))
-	draw_texture_rect_region(MONSTER_ATLAS, Rect2(-21.5, -25.5, 43, 47), monster_source, Color(1, 1, 1, alpha))
+	var sprite_rect := Rect2(-21.5, -25.5, 43, 47)
+	var reveal := clampf(reality_flash_reveal, 0.0, 1.0)
+	if reveal < 1.0:
+		draw_texture_rect_region(MONSTER_ATLAS, sprite_rect, monster_source, Color(1, 1, 1, alpha * (1.0 - reveal)))
+	if reveal > 0.0:
+		var child_cell := NPC_ATLAS.get_size() / 4
+		var child_source := Rect2(Vector2(frame, 1) * child_cell, child_cell)
+		draw_texture_rect_region(NPC_ATLAS, sprite_rect, child_source, Color(1, 1, 1, alpha * reveal))

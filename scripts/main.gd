@@ -13,6 +13,11 @@ const EnemyLaserScript := preload("res://scripts/enemy_laser.gd")
 const UfoWaveScript := preload("res://scripts/ufo_wave.gd")
 const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
 const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
+const REALITY_FLASH_DURATION := 0.75
+const REALITY_FLASH_PRELUDE := 0.1165
+const REALITY_FLASH_TRANSITION_IN := 0.066
+const REALITY_FLASH_CHILD_DURATION := 0.38
+const REALITY_FLASH_TRANSITION_OUT := 0.1875
 
 const INITIAL_CITY_PATROL_COUNT := 6
 const REINFORCEMENT_SCORE_STEP := 500
@@ -66,6 +71,12 @@ var focus_bar: ProgressBar
 var focus_glow: ColorRect
 var focus_active := false
 var focus_requires_release := false
+var reality_flash_spent := 0.0
+var reality_flash_trigger: Variant = null
+var reality_flash_timer := 0.0
+var reality_flash_active := false
+var reality_flash_selected_kids: Array[Node2D] = []
+var reality_flash_effect: ColorRect
 var auto_aim_active := false
 var auto_aim_target: Node2D
 var attack_held := false
@@ -156,6 +167,14 @@ func _process(delta: float) -> void:
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	reality_flash_effect = ColorRect.new()
+	reality_flash_effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	reality_flash_effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reality_flash_effect.visible = false
+	var reality_material := ShaderMaterial.new()
+	reality_material.shader = preload("res://shaders/reality_flash.gdshader")
+	reality_flash_effect.material = reality_material
+	layer.add_child(reality_flash_effect)
 	overlay = ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.color = Color(0.035, 0.04, 0.075, 0.9)
@@ -264,6 +283,96 @@ func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 func _sync_focus_visuals() -> void:
 	player.focus_active = started and not paused and not over and focus_active and player.focus_charge > 0.0
 	focus_glow.visible = player.focus_active
+	reality_flash_effect.visible = reality_flash_active and started and not over
+	if not reality_flash_effect.visible:
+		_clear_reality_flash_kids()
+		return
+	if reality_flash_selected_kids.is_empty():
+		_select_reality_flash_kids()
+	var progress := clampf(1.0 - reality_flash_timer / REALITY_FLASH_DURATION, 0.0, 1.0)
+	var visual := reality_flash_visual_state(progress)
+	var material := reality_flash_effect.material as ShaderMaterial
+	material.set_shader_parameter("distortion", visual["distortion"])
+	material.set_shader_parameter("monster_perception", visual["monster_perception"])
+	material.set_shader_parameter("time_seconds", Time.get_ticks_msec() / 1000.0)
+	for kid in reality_flash_selected_kids:
+		if is_instance_valid(kid):
+			kid.reality_flash_reveal = visual["child_reveal"]
+			kid.queue_redraw()
+
+func _clear_reality_flash_kids() -> void:
+	for kid in reality_flash_selected_kids:
+		if is_instance_valid(kid):
+			kid.reality_flash_reveal = 0.0
+			kid.queue_redraw()
+	reality_flash_selected_kids.clear()
+
+static func reality_flash_child_limit(visible_child_count: int, roll: float) -> int:
+	var count := maxi(0, visible_child_count)
+	if count <= 1:
+		return count
+	var minimum_reveal_count := ceili(float(count) / 2.0)
+	var weights: Array[int] = []
+	var total_weight := 0
+	for reveal_count in range(minimum_reveal_count, count):
+		var distance := absf(float(reveal_count) - float(count) / 2.0)
+		var weight := maxi(1, floori(float(count + 1) / 2.0) - ceili(distance))
+		weights.append(weight)
+		total_weight += weight
+	var weighted_roll := clampf(roll, 0.0, 0.999999) * total_weight
+	for index in weights.size():
+		weighted_roll -= weights[index]
+		if weighted_roll < 0.0:
+			return minimum_reveal_count + index
+	return count - 1
+
+static func reality_flash_has_enough_visible_actors(visible_actor_count: int, visible_kid_count: int) -> bool:
+	return visible_actor_count > 0 and visible_kid_count * 2 >= visible_actor_count
+
+static func reality_flash_visual_state(progress: float) -> Dictionary:
+	var t := clampf(progress, 0.0, 1.0)
+	var reveal_start := REALITY_FLASH_PRELUDE / REALITY_FLASH_DURATION
+	var reveal_end := (REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN) / REALITY_FLASH_DURATION
+	var return_start := (REALITY_FLASH_PRELUDE + REALITY_FLASH_TRANSITION_IN + REALITY_FLASH_CHILD_DURATION) / REALITY_FLASH_DURATION
+	var monster_perception := 1.0 - _smooth_reality_flash(reveal_start, reveal_end, t) + _smooth_reality_flash(return_start, 1.0, t)
+	var distortion := clampf(_reality_flash_pulse((reveal_start + reveal_end) * 0.5, (reveal_end - reveal_start) * 0.32, t) + 0.55 * _reality_flash_pulse((return_start + 1.0) * 0.5, (1.0 - return_start) * 0.32, t), 0.0, 1.0)
+	return {"child_reveal": 1.0 - clampf(monster_perception, 0.0, 1.0), "distortion": distortion, "monster_perception": clampf(monster_perception, 0.0, 1.0)}
+
+static func _smooth_reality_flash(start: float, finish: float, value: float) -> float:
+	var t := clampf((value - start) / (finish - start), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+static func _reality_flash_pulse(center: float, width: float, value: float) -> float:
+	return exp(-pow((value - center) / width, 2.0))
+
+func _select_reality_flash_kids() -> void:
+	var visible_kids: Array[Node2D] = []
+	var visible_actor_count := 0
+	var center: Vector2 = player.global_position
+	var viewport_size := get_viewport().get_visible_rect().size
+	var camera := get_viewport().get_camera_2d()
+	if camera != null:
+		center = camera.get_screen_center_position()
+		viewport_size /= camera.zoom
+	for actor in police + kids:
+		if not is_instance_valid(actor) or _is_reality_flash_actor_emerging(actor):
+			continue
+		var offset: Vector2 = actor.global_position - center
+		if absf(offset.x) > viewport_size.x * 0.3 or absf(offset.y) > viewport_size.y * 0.3:
+			continue
+		visible_actor_count += 1
+		if kids.has(actor):
+			visible_kids.append(actor)
+	if not reality_flash_has_enough_visible_actors(visible_actor_count, visible_kids.size()):
+		return
+	for index in range(visible_kids.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var swap := visible_kids[index]
+		visible_kids[index] = visible_kids[swap_index]
+		visible_kids[swap_index] = swap
+	var chosen_count := reality_flash_child_limit(visible_kids.size(), rng.randf())
+	for index in chosen_count:
+		reality_flash_selected_kids.append(visible_kids[index])
 
 func _on_action_pressed() -> void:
 	if over:
@@ -330,12 +439,52 @@ func get_world_delta(real_delta: float) -> float:
 	return real_delta * FOCUS_TIME_SCALE if focus_active else real_delta
 
 func _update_focus(real_delta: float, focus_pressed: bool) -> void:
+	reality_flash_timer = maxf(0.0, reality_flash_timer - real_delta)
 	if focus_requires_release and not focus_pressed:
 		focus_requires_release = false
+	var focus_before: float = player.focus_charge
 	var can_activate: bool = focus_pressed and not focus_requires_release and player.focus_charge > 0.0
 	if can_activate:
 		player.focus_charge = maxf(0.0, player.focus_charge - real_delta * FOCUS_DRAIN_RATE)
 	focus_active = can_activate and player.focus_charge > 0.0
+	if focus_active and reality_flash_trigger == null:
+		reality_flash_trigger = 0.01 + rng.randf() * (FOCUS_METER_MAX - 0.01) if rng.randf() < 0.5 else -1.0
+	var spent_before := reality_flash_spent
+	var spent_now: float = focus_before - player.focus_charge if can_activate else 0.0
+	var spent_total: float = spent_before + spent_now
+	var flash_focus_required := REALITY_FLASH_DURATION * FOCUS_DRAIN_RATE
+	if focus_active and player.focus_charge >= flash_focus_required and float(reality_flash_trigger if reality_flash_trigger != null else -1.0) >= 0.0 and spent_before < float(reality_flash_trigger) and spent_total >= float(reality_flash_trigger) and _has_enough_visible_reality_flash_actors():
+		reality_flash_timer = REALITY_FLASH_DURATION
+	reality_flash_spent = spent_total
+	if reality_flash_spent >= FOCUS_METER_MAX - 0.000001:
+		reality_flash_spent = maxf(0.0, reality_flash_spent - FOCUS_METER_MAX)
+		reality_flash_trigger = null
+	reality_flash_active = focus_active and reality_flash_timer > 0.0
+
+func _has_enough_visible_reality_flash_actors() -> bool:
+	var visible_actor_count := 0
+	var visible_kid_count := 0
+	var center: Vector2 = player.global_position
+	var viewport_size := get_viewport().get_visible_rect().size
+	var camera := get_viewport().get_camera_2d()
+	if camera != null:
+		center = camera.get_screen_center_position()
+		viewport_size /= camera.zoom
+	for actor in police + kids:
+		if not is_instance_valid(actor) or _is_reality_flash_actor_emerging(actor):
+			continue
+		var offset: Vector2 = actor.global_position - center
+		if absf(offset.x) > viewport_size.x * 0.3 or absf(offset.y) > viewport_size.y * 0.3:
+			continue
+		visible_actor_count += 1
+		if kids.has(actor):
+			visible_kid_count += 1
+	return reality_flash_has_enough_visible_actors(visible_actor_count, visible_kid_count)
+
+func _is_reality_flash_actor_emerging(actor: Node2D) -> bool:
+	if actor is KidScript:
+		return (actor as KidScript).emerging_timer > 0.0
+	return (actor as PoliceScript).emerging > 0.0
 
 func _update_auto_aim() -> void:
 	player.auto_aim_active = auto_aim_active and started and not paused and not over
@@ -1271,6 +1420,11 @@ func _reset_run() -> void:
 	player.afterimage_next_color = 0
 	focus_active = false
 	focus_requires_release = false
+	reality_flash_spent = 0.0
+	reality_flash_trigger = null
+	reality_flash_timer = 0.0
+	reality_flash_active = false
+	_clear_reality_flash_kids()
 	auto_aim_active = false
 	auto_aim_target = null
 	player.last_hit_absorbed = false
