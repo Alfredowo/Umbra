@@ -9,7 +9,10 @@ func _initialize() -> void:
 	# The roof hides actors whose feet are north of the collision body and inside the roof strip.
 	assert(CityWorld.building_occludes_actor(240.0, 300.0, 12.0, house))
 	assert(CityWorld.building_occludes_actor(262.0, 300.0, 12.0, house))
-	assert(not CityWorld.building_occludes_actor(239.0, 300.0, 12.0, house))
+	# The sprite reaches 10 units below the feet, so the roof must hide anyone whose sprite overlaps it.
+	assert(CityWorld.building_occludes_actor(220.0, 300.0, 12.0, house))
+	assert(CityWorld.building_occludes_actor(225.0, 300.0, 12.0, house))
+	assert(not CityWorld.building_occludes_actor(219.0, 300.0, 12.0, house))
 	assert(not CityWorld.building_occludes_actor(263.0, 300.0, 12.0, house))
 	assert(not CityWorld.building_occludes_actor(250.0, 207.0, 12.0, house))
 	assert(CityWorld.building_occludes_actor(250.0, 191.0, 32.0, house))

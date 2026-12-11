@@ -35,6 +35,8 @@ const KNIFE_RANGE := 65.0
 const KNIFE_DAMAGE := 2
 const KNIFE_COOLDOWN := 0.38
 const KNIFE_ANIMATION_DURATION := 0.28
+const KNIFE_SLASH_SCALE := 1.8
+const KNIFE_SLASH_OFFSET := 26.0
 const HIT_INVULNERABILITY := 1.1
 const MAX_HEALTH := 5
 const VEST_DURABILITY := 3
@@ -345,6 +347,10 @@ func _ready() -> void:
 	afterimage_layer.material.shader = AFTERIMAGE_SHADER
 	add_child(afterimage_layer)
 
+static func knife_slash_rect() -> Rect2:
+	var size := Vector2(74.0, 88.0) / 1.7 * KNIFE_SLASH_SCALE
+	return Rect2(-size / 2.0, size)
+
 static func punch_arc_point(t: float) -> Vector2:
 	var p0 := Vector2(11, -12)
 	var p1 := Vector2(23, -8)
@@ -413,8 +419,8 @@ func _draw() -> void:
 			var blade_angle := facing.angle() - 0.22 + sweep * 0.44
 			var knife_cell := COMBAT_EFFECTS.get_size() / 4
 			var knife_source := Rect2(Vector2(0, 3) * knife_cell, knife_cell)
-			draw_set_transform(Vector2(cos(blade_angle), sin(blade_angle)) * 8.0, blade_angle, Vector2.ONE)
-			draw_texture_rect_region(COMBAT_EFFECTS, Rect2(-37.0 / 1.7, -44.0 / 1.7, 74.0 / 1.7, 88.0 / 1.7), knife_source, Color(1, 1, 1, sin(PI * progress) * 0.9))
+			draw_set_transform(Vector2(cos(blade_angle), sin(blade_angle)) * KNIFE_SLASH_OFFSET, blade_angle, Vector2.ONE)
+			draw_texture_rect_region(COMBAT_EFFECTS, knife_slash_rect(), knife_source, Color(1, 1, 1, sin(PI * progress) * 0.9))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		elif attack_weapon == 0:
 			var alpha := sin(progress * PI) * 0.85
