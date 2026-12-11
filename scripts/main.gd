@@ -80,9 +80,11 @@ var hud_label: Label
 var energy_bar: ProgressBar
 var score_value_label: Label
 var clock_label: Label
+var controls_label: Label
 var weapon_rows: Array[HBoxContainer] = []
 var weapon_name_labels: Array[Label] = []
 var weapon_ammo_labels: Array[Label] = []
+var health_icons: Array[Label] = []
 var game_elapsed := 0.0
 var audio_manager: Node
 var pickup_toast := ""
@@ -186,9 +188,8 @@ func _process(delta: float) -> void:
 			_attack_with_fists()
 		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		_update_full_resource_feedback(delta)
-		var hearts := "♥".repeat(player.health)
-		var toast := "     · %s" % pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.text = "%s     ENERGÍA %d%%     R:%d     %s%s" % [hearts, roundi(player.energy), player.ufo_waves, player.current_weapon_name(), toast]
+		hud_label.text = pickup_toast if pickup_toast_timer > 0.0 else ""
+		hud_label.visible = pickup_toast_timer > 0.0
 		energy_bar.value = player.energy
 		score_value_label.text = format_score(score)
 		clock_label.text = format_game_clock(game_elapsed)
@@ -199,9 +200,14 @@ func _process(delta: float) -> void:
 			var color := Color("f0ca83") if index == player.weapon_index else Color("e7e4dc")
 			weapon_name_labels[index].add_theme_color_override("font_color", color)
 			weapon_ammo_labels[index].add_theme_color_override("font_color", color)
+		for index in health_icons.size():
+			health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
 		heals_label.text = "Q × %d" % player.heals
+		heals_label.visible = player.heals > 0
 		candies_label.text = "E × %d" % player.candies
+		candies_label.visible = player.candies > 0
 		waves_label.text = "R × %d" % player.ufo_waves
+		waves_label.visible = player.ufo_waves > 0
 		boost_bar.value = player.boost_timer
 		boost_bar.visible = player.boost_timer > 0.0
 		focus_bar.value = player.focus_charge
@@ -300,13 +306,32 @@ func _create_interface() -> void:
 	layout.add_child(settings_button)
 	hud_label = Label.new()
 	hud_label.position = Vector2(22, 18)
-	hud_label.add_theme_font_size_override("font_size", 18)
-	hud_label.add_theme_color_override("font_color", Color("e8dfce"))
+	hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_label.anchor_left = 0.25
+	hud_label.anchor_right = 0.75
+	hud_label.offset_top = 18.0
+	hud_label.offset_bottom = 46.0
+	hud_label.add_theme_font_size_override("font_size", 16)
+	hud_label.add_theme_color_override("font_color", Color("f1d39d"))
+	hud_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.04, 0.07, 0.9))
+	hud_label.add_theme_constant_override("shadow_offset_x", 1)
+	hud_label.add_theme_constant_override("shadow_offset_y", 1)
+	hud_label.visible = false
 	layer.add_child(hud_label)
 	var vitals_row := HBoxContainer.new()
 	vitals_row.position = Vector2(22, 48)
 	vitals_row.add_theme_constant_override("separation", 3)
 	layer.add_child(vitals_row)
+	for _index in 5:
+		var heart := Label.new()
+		heart.text = "♥"
+		heart.custom_minimum_size = Vector2(16, 23)
+		heart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heart.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		heart.add_theme_font_size_override("font_size", 19)
+		heart.modulate = Color("a64b50")
+		vitals_row.add_child(heart)
+		health_icons.append(heart)
 	var pickup_cell := PICKUP_ATLAS.get_size() / 4
 	for _index in 3:
 		var armor_icon := TextureRect.new()
@@ -323,6 +348,7 @@ func _create_interface() -> void:
 		armor_icons.append(armor_icon)
 	heals_label = Label.new()
 	heals_label.text = "Q × 0"
+	heals_label.visible = false
 	heals_label.custom_minimum_size = Vector2(72, 23)
 	heals_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heals_label.add_theme_font_size_override("font_size", 16)
@@ -330,6 +356,7 @@ func _create_interface() -> void:
 	vitals_row.add_child(heals_label)
 	candies_label = Label.new()
 	candies_label.text = "E × 0"
+	candies_label.visible = false
 	candies_label.custom_minimum_size = Vector2(72, 23)
 	candies_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	candies_label.add_theme_font_size_override("font_size", 16)
@@ -337,6 +364,7 @@ func _create_interface() -> void:
 	vitals_row.add_child(candies_label)
 	waves_label = Label.new()
 	waves_label.text = "R × 0"
+	waves_label.visible = false
 	waves_label.custom_minimum_size = Vector2(56, 23)
 	waves_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	waves_label.add_theme_font_size_override("font_size", 14)
@@ -451,20 +479,20 @@ func _create_inventory_hud(layer: CanvasLayer) -> void:
 	clock_label.add_theme_font_size_override("font_size", 13)
 	clock_label.add_theme_color_override("font_color", Color("e8dfce"))
 	layer.add_child(clock_label)
-	var controls := Label.new()
-	controls.anchor_left = 0.0
-	controls.anchor_right = 1.0
-	controls.anchor_top = 1.0
-	controls.anchor_bottom = 1.0
-	controls.offset_left = 20.0
-	controls.offset_right = -20.0
-	controls.offset_top = -32.0
-	controls.offset_bottom = -10.0
-	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls.text = "WASD MOVER   ·   CLIC IZQ. ATACAR   ·   CLIC DER. AUTOAPUNTAR   ·   SHIFT ULTRA INSTINTO   ·   ESPACIO DASH   ·   E DULCE   ·   Q CURARSE   ·   R ONDA   ·   RUEDA / 1–9 ARMAS   ·   ESC PAUSA"
-	controls.add_theme_font_size_override("font_size", 11)
-	controls.add_theme_color_override("font_color", Color("ded8cb"))
-	layer.add_child(controls)
+	controls_label = Label.new()
+	controls_label.anchor_left = 0.0
+	controls_label.anchor_right = 1.0
+	controls_label.anchor_top = 1.0
+	controls_label.anchor_bottom = 1.0
+	controls_label.offset_left = 20.0
+	controls_label.offset_right = -20.0
+	controls_label.offset_top = -54.0
+	controls_label.offset_bottom = -8.0
+	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_label.text = "WASD MOVER   ·   CLIC IZQ. ATACAR Y APUNTAR   ·   SHIFT ULTRA INSTINTO   ·   CLIC DER. AUTOAPUNTAR\nESPACIO DASH   ·   E USAR DULCE   ·   R USAR ONDA OVNI   ·   RUEDA / 1–9 CAMBIAR ARMA   ·   Q CURARSE   ·   ESC PAUSA"
+	controls_label.add_theme_font_size_override("font_size", 12)
+	controls_label.add_theme_color_override("font_color", Color("ded8cb"))
+	layer.add_child(controls_label)
 
 static func format_game_clock(elapsed: float) -> String:
 	var total_minutes := 47 + floori(maxf(0.0, elapsed))

@@ -212,6 +212,11 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Cuando se acerca a un chaleco o dulce especial con el recurso al máximo, el icono del chaleco o la barra de Ultra Instinto emiten dos pulsos suaves junto con el aviso textual.
 - El feedback solo cambia el color, no el espacio del HUD ni las reglas del recurso.
 
+### Hito 35: jerarquía visual del HUD
+
+- La vida conserva cinco corazones con estados activo e inactivo; los contadores de curaciones, dulces y ondas se ocultan cuando están en cero.
+- El aviso de pickup queda separado de los indicadores permanentes y la guía de controles se distribuye en dos filas como en la versión web.
+
 ### Pendiente de portar
 
 - Validación de paridad visual y de rendimiento en la laptop Ryzen Vega.
