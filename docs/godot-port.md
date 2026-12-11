@@ -156,9 +156,15 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - Las estelas solo cambian el dibujo del personaje y no afectan movimiento, colisiones ni daño.
 - El destello de realidad y el autoapuntar aún no están portados.
 
+### Hito 25: autoapuntar
+
+- Mantener clic derecho selecciona el enemigo válido más cercano dentro de la vista; cambia al siguiente al derrotarlo y sigue funcionando sin carga de Ultra Instinto.
+- El autoapuntar orienta los ataques manuales con clic izquierdo y reduce 15% la velocidad de caminar y del dash. El jugador puede seguir moviéndose y atacando.
+- Soltar clic derecho devuelve el apuntado al mouse; al pausar o terminar la partida se libera el objetivo.
+
 ### Pendiente de portar
 
-- Destello de realidad y autoapuntar.
+- Destello de realidad.
 - Drops restantes y progresión completa de desbloqueos.
 - Refuerzos por puntaje, selección ponderada de rangos posteriores y progresión completa.
 - HUD completo, efectos de realidad, música y efectos de sonido.

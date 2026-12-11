@@ -220,6 +220,9 @@ func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
 	return health == 0
 
+func can_be_auto_aimed() -> bool:
+	return health > 0 and not intangible and emerging <= 0.0
+
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
