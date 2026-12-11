@@ -153,9 +153,20 @@ static func get_patrol_target(current_score: int) -> int:
 	return 24 if current_score >= 1500 else INITIAL_CITY_PATROL_COUNT
 
 static func choose_patrol_rank(current_score: int, roll: float) -> String:
-	if current_score < 1500 or roll < 2.4 / 4.1:
-		return "officer"
-	return "soldier"
+	var available := [{"id": "officer", "weight": 2.4}]
+	if current_score >= 1500:
+		available.append({"id": "soldier", "weight": 1.7})
+	if current_score >= 4000:
+		available.append({"id": "patrol", "weight": 1.4})
+	var weight_total := 0.0
+	for rank in available:
+		weight_total += rank["weight"]
+	var weighted_roll := clampf(roll, 0.0, 1.0) * weight_total
+	for rank in available:
+		weighted_roll -= rank["weight"]
+		if weighted_roll < 0.0:
+			return rank["id"]
+	return available.back()["id"]
 
 func _spawn_initial_police() -> void:
 	var sectors := range(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
@@ -265,17 +276,19 @@ func _update_city_patrols(delta: float) -> void:
 
 func _spawn_city_patrol(column: int, row: int) -> bool:
 	var rank_id := choose_patrol_rank(score, rng.randf())
+	var actor_radius := 28.0 if rank_id == "patrol" else 15.0
 	var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
 	var best_position := Vector2.ZERO
 	var best_clearance := -INF
 	for attempt in 80:
 		var candidate := block_origin + Vector2(rng.randf_range(40.0, 600.0), rng.randf_range(40.0, 600.0))
-		if city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0):
+		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, 21.0, 21.0, 0.0, 0.0) if rank_id == "patrol" else city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+		if blocked:
 			continue
 		var clearance := candidate.distance_to(player.position) - 520.0
 		for other in police:
 			if is_instance_valid(other) and other.is_patrol:
-				clearance = minf(clearance, candidate.distance_to(other.position) - 289.0)
+				clearance = minf(clearance, candidate.distance_to(other.position) - actor_radius - other.actor_radius - 260.0)
 		if clearance > best_clearance:
 			best_position = candidate
 			best_clearance = clearance
@@ -291,6 +304,8 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 	officer.block_origin = block_origin
 	officer.fire_cooldown = rng.randf_range(0.0, 1.45)
 	officer.position = best_position
+	if officer.vehicle_type != "":
+		officer.vehicle_angle = best_position.direction_to(player.position).angle()
 	officer.is_patrol = true
 	officer.patrol_column = column
 	officer.patrol_row = row
@@ -412,17 +427,18 @@ func _apply_attack_damage(target: Node2D, damage: int) -> void:
 			police.erase(target)
 			var rank_id: String = target.rank_id
 			var weapon_index: int = target.weapon_index
-			var ammo_amount := 5 if weapon_index == 3 else 8
-			var rank_tier := 1 if rank_id == "soldier" else 0
+			var rank_tier := 2 if rank_id == "patrol" else (1 if rank_id == "soldier" else 0)
 			score += target.score_value
 			if rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
-				_spawn_weapon_pickup(weapon_index, target.global_position, ammo_amount)
+				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
+				var weapon_drop_amount := 5 if weapon_drop_index == 3 else 8
+				_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
 			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
 				var owned_ammo_weapons: Array[int] = []
 				for ammo_weapon in [2, 3]:
 					if player.owns_weapons[ammo_weapon]:
 						owned_ammo_weapons.append(ammo_weapon)
-				var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)] if not owned_ammo_weapons.is_empty() else weapon_index
+				var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)] if not owned_ammo_weapons.is_empty() else (rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index)
 				var ammo_drop_amount := 5 if ammo_weapon_index == 3 else 8
 				_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amount)
 		target.queue_free()
