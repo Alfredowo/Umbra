@@ -1,0 +1,72 @@
+extends SceneTree
+
+const MainScene := preload("res://scenes/main.tscn")
+const MainScript := preload("res://scripts/main.gd")
+
+func _initialize() -> void:
+	assert(MainScript.choose_patrol_rank(10999, 0.99) == "van")
+	assert(MainScript.choose_patrol_rank(11000, 0.99) == "tank")
+	var scene := MainScene.instantiate()
+	root.add_child(scene)
+	await process_frame
+	scene._start_game()
+	scene.score = 11000
+	var tank_seed := -1
+	for seed in 1000:
+		var probe := RandomNumberGenerator.new()
+		probe.seed = seed
+		if MainScript.choose_patrol_rank(11000, probe.randf()) == "tank":
+			tank_seed = seed
+			break
+	assert(tank_seed >= 0)
+	scene.rng.seed = tank_seed
+	assert(scene._spawn_city_patrol(0, 0))
+	var tank = scene.police.back()
+	assert(tank.rank_id == "tank")
+	assert(tank.rank_label == "Tanque")
+	assert(tank.health == 18)
+	assert(tank.movement_speed == 82.0)
+	assert(tank.score_value == 4200)
+	assert(tank.weapon_index == 4)
+	assert(tank.vehicle_type == "tank")
+	assert(tank.actor_radius == 32.0)
+	assert(tank.collision_radius == 27.0)
+	assert(tank.contact_damage == 2)
+	tank.position = Vector2(600, 200)
+	tank.alerted = true
+	tank.pursuing = true
+	tank.fire_cooldown = 0.0
+	scene.player.position = Vector2(800, 200)
+	tank._physics_process(0.01)
+	assert(scene.enemy_projectiles.size() == 1)
+	var rocket = scene.enemy_projectiles[0]
+	assert(rocket.rocket)
+	assert(not rocket.collides_with_buildings)
+	assert(is_equal_approx(rocket.velocity.length(), 370.0))
+	assert(rocket.damage == 2)
+	assert(rocket.explosion_radius == 58.0)
+	assert(rocket.max_range == 520.0)
+	assert(tank.fire_cooldown >= 1.65 and tank.fire_cooldown <= 1.90)
+	rocket._physics_process(0.5)
+	assert(scene.enemy_projectiles.is_empty())
+	assert(scene.player.health == 3)
+	assert(scene.explosions.size() == 1)
+	scene.player.owns_weapons[4] = true
+	var drop_seed := -1
+	for seed in 1000:
+		var probe := RandomNumberGenerator.new()
+		probe.seed = seed
+		if probe.randf() < 0.42 and probe.randf() < 0.54:
+			drop_seed = seed
+			break
+	assert(drop_seed >= 0)
+	scene.rng.seed = drop_seed
+	tank.health = 1
+	scene._apply_attack_damage(tank, 1)
+	assert(scene.score == 15200)
+	assert(scene.pickups.size() == 2)
+	assert(scene.pickups[0].weapon_index == 4 and scene.pickups[0].amount == 3)
+	assert(scene.pickups[1].weapon_index == 4 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 3)
+	scene.free()
+	print("Godot tank tests passed")
+	quit()

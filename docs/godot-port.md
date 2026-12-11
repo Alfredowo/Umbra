@@ -85,6 +85,12 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 - El lanzallamas conserva la llamarada animada; crece hasta 130 unidades en 0.12 s, consume combustible y daña cada 0.1 s mientras se mantiene el clic.
 - Al soltar el botón o pausar, ambos ataques se detienen. Sin munición, el ataque vuelve a los puños.
 
+### Hito 14: tanque y cohete policial
+
+- Desde 11,000 puntos, las patrullas nuevas pueden incluir al tanque según la ponderación original; conserva 18 de vida, velocidad de 82, 4,200 puntos y su colisión y sprite.
+- El tanque ataca con cohetes a 370 unidades/s, daño 2, alcance 520 y explosión de radio 58; atraviesan edificios como en el prototipo.
+- El tanque puede soltar bazuca y cohetes; su contacto causa 2 puntos de daño.
+
 ### Pendiente de portar
 
 - Curación, consumibles, drops y la progresión de desbloqueos.
@@ -105,9 +111,10 @@ La migración a escritorio está en curso. `project.godot` es el proyecto nativo
 | Navaja, pistola y pickups de `js/game.js` | `scripts/player.gd`, `scripts/weapon_pickup.gd`, `scripts/player_projectile.gd`, `scripts/main.gd` |
 | Armas explosivas y efectos de `js/game.js` | `scripts/player_projectile.gd`, `scripts/explosion_effect.gd`, `scripts/main.gd` |
 | Láser y lanzallamas sostenidos | `scripts/player_laser.gd`, `scripts/player_flame.gd`, `scripts/main.gd` |
+| Tanque y cohetes policiales | `scripts/police.gd`, `scripts/enemy_projectile.gd`, `scripts/main.gd` |
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
 ## Validación
 
-Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd`, `godot --headless --path . --script res://tests/godot_explosives_test.gd` y `godot --headless --path . --script res://tests/godot_sustained_weapons_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
+Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr las pruebas `godot --headless --path . --script res://tests/godot_world_test.gd`, `godot --headless --path . --script res://tests/godot_city_collision_test.gd`, `godot --headless --path . --script res://tests/godot_scene_test.gd`, `godot --headless --path . --script res://tests/godot_player_test.gd`, `godot --headless --path . --script res://tests/godot_combat_test.gd`, `godot --headless --path . --script res://tests/godot_kid_test.gd`, `godot --headless --path . --script res://tests/godot_weapon_test.gd`, `godot --headless --path . --script res://tests/godot_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_enemy_projectile_test.gd`, `godot --headless --path . --script res://tests/godot_shotgun_test.gd`, `godot --headless --path . --script res://tests/godot_patrol_test.gd`, `godot --headless --path . --script res://tests/godot_machinegun_test.gd`, `godot --headless --path . --script res://tests/godot_explosives_test.gd`, `godot --headless --path . --script res://tests/godot_sustained_weapons_test.gd` y `godot --headless --path . --script res://tests/godot_tank_test.gd`. Abrir el proyecto de escritorio con `godot --path .`.
