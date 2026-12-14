@@ -23,7 +23,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - Seis policías repartidos por la ciudad, con patrulla dentro de su cuadra.
 - Puños con selección del blanco frontal más cercano, 1 de daño, 43 unidades de alcance, costo de 8 y enfriamiento de 0.34 s.
 - El primer golpe activa la alerta; la policía cercana persigue al jugador.
-- Contacto policial, 5 puntos de vida, invulnerabilidad de 1.1 s, puntuación por bajas y pantalla de derrota con reinicio.
+- Los oficiales no dañan por contacto; sus disparos sí dañan. Se conservan los 5 puntos de vida, la invulnerabilidad de 1.1 s, la puntuación por bajas y la pantalla de derrota con reinicio.
 
 ### Hito 4: niños y rutina de Halloween
 
@@ -95,7 +95,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - Aparece automáticamente al llegar a 16,000 puntos; vuela hacia el jugador, se detiene a 210 unidades y evita colisiones con edificios.
 - Conserva el fuselaje y rotor animado originales; dispara dos trazadoras de ametralladora y, cada tercer ciclo, fija la posición durante 1.2 s antes de lanzar un cohete explosivo.
-- Las trazadoras viajan a 410 unidades/s y los cohetes a 330, con daño 2 y radio de explosión 58. El helicóptero puede dejar ametralladora y munición.
+- Las trazadoras viajan a 410 unidades/s y los cohetes a 330, con daño 2 y radio de explosión 58; el helicóptero no daña por contacto. Puede dejar ametralladora y munición.
 
 ### Hito 16: soldado exotraje
 

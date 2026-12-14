@@ -65,7 +65,7 @@ func _initialize() -> void:
 	assert(scene.enemy_flames.is_empty())
 	scene.player.invulnerability_timer = 0.0
 	exosuit.position = scene.player.position + Vector2.RIGHT * 40.0
-	exosuit.contact_timer = 0.0
+	exosuit.fire_cooldown = 0.0
 	exosuit._physics_process(0.01)
 	assert(scene.player.health == 2)
 	exosuit.health = 1

@@ -46,7 +46,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - La partida termina al llegar a **0** de vida. La ficción y la pantalla final lo presentan como que la policía alcanzó al protagonista.
 - Un botiquín guardado restaura hasta **2 unidades**. La curación real es `min(2, vida máxima - vida actual)`, así que no puede superar cinco corazones.
 - Los botiquines se acumulan y solo se consumen al pulsar Q cuando falta vida.
-- Policía y proyectiles hacen normalmente **1** de daño; camioneta hace **1** por proyectil y tanque **2** por contacto y por proyectil. El contacto de policías y vehículos comunes se comprueba a menos de **52 unidades**, con enfriamiento de **0.85 s**; el espectro daña a menos de **35 unidades** cada **1.1 s**. El OVNI ataca con su onda, que hace **2** de daño.
+- Los oficiales normales no dañan al jugador por contacto; sus balas hacen **1** de daño. Los soldados, los vehículos comunes y las unidades pesadas conservan el daño de contacto indicado por su rango. La policía a pie y los vehículos comunes dejan de disparar a menos de **52 unidades**; el espectro daña a menos de **35 unidades** cada **1.1 s**. El OVNI ataca con su onda, que hace **2** de daño.
 
 ### Energía
 

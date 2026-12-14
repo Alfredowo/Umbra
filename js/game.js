@@ -13,7 +13,7 @@ const WEAPONS = [
 ];
 export const KID_POINTS = 50;
 const POLICE_RANKS = [
-  { id: 'officer', label: 'Policía', minScore: 0, hp: 3, speed: 58, points: 250, weaponIndex: 2, uniform: '#384c5d', fireRate: 1.45, shotSpeed: 255, shotDamage: 1, contactDamage: 1, weight: 2.4 },
+  { id: 'officer', label: 'Policía', minScore: 0, hp: 3, speed: 58, points: 250, weaponIndex: 2, uniform: '#384c5d', fireRate: 1.45, shotSpeed: 255, shotDamage: 1, contactDamage: 0, weight: 2.4 },
   { id: 'soldier', label: 'Soldado', minScore: 1500, hp: 6, speed: 74, points: 600, weaponIndex: 3, uniform: '#4c5140', fireRate: 1.05, shotSpeed: 300, shotDamage: 1, contactDamage: 1, weight: 1.7 },
   { id: 'patrol', label: 'Patrulla', minScore: 4000, hp: 8, speed: 92, points: 1300, weaponIndex: 2, vehicleType: 'patrol', fireRate: 1.2, shotSpeed: 300, shotDamage: 1, contactDamage: 1, weight: 1.4 },
   { id: 'van', label: 'Camioneta', minScore: 7000, hp: 11, speed: 108, points: 2200, weaponIndex: 6, vehicleType: 'van', fireRate: .32, shotSpeed: 370, shotDamage: 1, contactDamage: 1, weight: 1.2 },
