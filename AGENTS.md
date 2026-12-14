@@ -13,6 +13,7 @@
 - Ejecuta las pruebas afectadas y la suite completa pertinente; corrige los fallos introducidos antes de dar el trabajo por terminado.
 - No cambies expectativas solo para silenciar una prueba: comprueba que reflejen el comportamiento acordado. Si el comportamiento actual es correcto, actualiza las pruebas para describirlo.
 - En cambios estrictamente documentales, explica por qué no requieren cambios en las pruebas.
+- Después de cada cambio, vuelve a generar el build de Windows con `export-windows.bat` para que `builds/Umbra.exe` corresponda al estado actual del proyecto. Si la exportación falla, informa el error y no des por actualizado el build.
 
 ## Mapa del proyecto
 
