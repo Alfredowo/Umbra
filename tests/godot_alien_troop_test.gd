@@ -41,6 +41,12 @@ func _initialize() -> void:
 	troop._physics_process(0.02)
 	assert(troop.position.distance_to(scene.player.position) < 220.0)
 	assert(scene.alien_projectiles.size() == 1)
+	troop.position = scene.player.position + Vector2.RIGHT * 40.0
+	troop.fire_cooldown = 0.01
+	troop._physics_process(0.02)
+	assert(scene.alien_projectiles.size() == 2)
+	assert(scene.player.health == 5)
+	troop.position = scene.player.position + Vector2.RIGHT * 220.0
 	var bolt = scene.alien_projectiles[0]
 	assert(bolt.damage == 1)
 	assert(bolt.turn_rate == 2.4)
@@ -54,6 +60,9 @@ func _initialize() -> void:
 	assert(absf(bolt.velocity.length() - bolt.speed) < 0.001)
 	bolt.remaining_time = 0.01
 	bolt._physics_process(0.02)
+	for remaining_bolt in scene.alien_projectiles.duplicate():
+		remaining_bolt.remaining_time = 0.01
+		remaining_bolt._physics_process(0.02)
 	assert(scene.alien_projectiles.is_empty())
 	assert(not troop.take_damage(6))
 	assert(troop.health == 6)

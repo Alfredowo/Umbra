@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioSfx } from '../js/audio.js';
-import { createGame, startGame, stepGame, WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
+import { createGame, startGame, stepGame, WEAPONS, ENEMY_RANKS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
 import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, blocked, createWorld } from '../js/world.js';
 
 function newTestGame() {
@@ -19,6 +19,21 @@ function defeatEnemyWithRandomValues(state, enemy, values = [0]) {
   state.shots.push({ x: enemy.x - 10, y: enemy.y, vx: 1000, vy: 0, owner: 'player', damage: 100, projectileType: 'bullet' });
   try { stepGame(state, {}, .01) } finally { Math.random = originalRandom }
 }
+
+test('regular police do not hurt the player by touching them', () => {
+  const state = newTestGame(), p = state.player;
+  const officerRank = ENEMY_RANKS.find(rank => rank.id === 'officer');
+  assert.equal(officerRank.contactDamage, 0);
+  state.alerted = true;
+  state.enemies = [{
+    kind: 'cop', rankId: 'officer', x: p.x + 25, y: p.y, hp: 3, maxHp: 3, speed: 58,
+    points: 250, weaponIndex: 2, fireRate: 1.45, shotSpeed: 255, shotDamage: 1,
+    contactDamage: officerRank.contactDamage, vehicleType: null, airborne: false,
+    intangible: false, isPatrol: false, pursuing: true, cool: 0.01, windup: 0
+  }];
+  stepGame(state, {}, .01);
+  assert.equal(p.hp, 5);
+});
 
 test('the documented weapon table keeps its costs, damage, range and cadence', () => {
   assert.deepEqual(WEAPONS.map(({ name, cost, damage, range, rate }) => ({ name, cost, damage, range, rate })), [
