@@ -44,15 +44,25 @@ func _initialize() -> void:
 		assert(kid.monster_variant >= 0 and kid.monster_variant < 4)
 		var building_rect: Rect2 = kid.visit_building["rect"]
 		var exit_position := KidScript.building_exit(kid.visit_building)
-		assert(kid.position.distance_to(exit_position) <= 14.1)
+		assert(kid.position == kid.visit_position)
+		assert(absf(kid.position.y - exit_position.y) == 0.0)
 		assert(kid.house_wait >= 2.0 and kid.house_wait <= 5.0)
 		assert(not kid.home_building["shop"])
 	var visiting_kid = scene.kids[0]
-	var previous_visit = visiting_kid.visit_building
-	visiting_kid.house_wait = 0.001
-	visiting_kid._physics_process(0.01)
-	assert(not visiting_kid.waiting_at_house)
-	assert(visiting_kid.visit_building != previous_visit)
+	var group_members: Array = visiting_kid.group_state["members"]
+	var previous_visit: Dictionary = visiting_kid.group_state["visit_building"]
+	for member in group_members:
+		member.global_position = member.visit_position
+	for member in group_members:
+		member._advance_group_routine(0.01)
+	assert(visiting_kid.group_state["phase"] == "waiting")
+	visiting_kid.group_state["wait_remaining"] = 0.0
+	group_members[0]._advance_group_routine(0.01)
+	assert(visiting_kid.group_state["visit_building"] != previous_visit)
+	for member in group_members:
+		assert(member.visit_building == visiting_kid.group_state["visit_building"])
+	visiting_kid.group_state = {}
+	visiting_kid.waiting_at_house = false
 	visiting_kid.position = Vector2(640, 100)
 	visiting_kid.visit_position = Vector2(640, 180)
 	visiting_kid._physics_process(0.1)
@@ -61,12 +71,13 @@ func _initialize() -> void:
 	for index in scene.police.size():
 		scene.police[index].position = Vector2(120 + index * 50, 120)
 	target.position = scene.player.position + Vector2(0, 30)
+	visiting_kid.position = scene.player.position + Vector2(60, 0)
 	scene._attack_with_fists()
 	assert(scene.alerted)
 	assert(target.health == 2)
 	assert(scene.score == 0)
 	visiting_kid._physics_process(0.01)
-	assert(visiting_kid.going_home)
+	assert(not visiting_kid.going_home)
 	scene.player.attack_cooldown = 0.0
 	target.health = 1
 	scene._attack_with_fists()
@@ -79,6 +90,7 @@ func _initialize() -> void:
 	child_target.position = scene.player.position + Vector2(0, 25)
 	scene.player.attack_cooldown = 0.0
 	scene._attack_with_fists()
+	assert(child_target.fleeing_home)
 	assert(scene.score == 300)
 	assert(not scene.kids.has(child_target))
 	var kids_before_replenishment: int = scene.kids.size()

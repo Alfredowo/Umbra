@@ -17,6 +17,10 @@ const CROWD_SIDESTEP_SPEED := WALK_SPEED * 1.5
 const NAV_CELL_SIZE := 16.0
 const PATH_SAMPLE_STEP := 8.0
 const MAP_EDGE_RADIUS := 0.0
+const HOME_ARRIVAL_RADIUS := 4.0
+const HOME_FADE_DURATION := 0.48
+const PLAYER_AVOID_RADIUS := 54.0
+const GROUP_DOOR_SPACING := 34.0
 const FOOT := Vector2(0, FOOT_OFFSET)
 var navigation: AStarGrid2D
 var route := PackedVector2Array()
@@ -25,6 +29,11 @@ var path_blocked_sample := 0
 var crowd_area: Area2D
 var crowd_sidestep_direction := Vector2.ZERO
 var crowd_sidestep_remaining := 0.0
+var group_state: Dictionary = {}
+var group_offset_x := 0.0
+var group_leader := false
+var fleeing_home := false
+var home_fade_timer := 0.0
 
 func _ready() -> void:
 	add_to_group("walking_kids")
@@ -58,6 +67,8 @@ func _on_crowd_area_entered(area: Area2D) -> void:
 
 func _handle_crowd_collision(other: Node2D) -> void:
 	if other == null or crowd_sidestep_remaining > 0.0:
+		return
+	if (waiting_at_house and not going_home) or (other.get("waiting_at_house") == true and other.get("going_home") != true):
 		return
 	var self_goes_first := get_instance_id() < other.get_instance_id()
 	var first_position := global_position if self_goes_first else other.global_position
@@ -107,6 +118,13 @@ static func should_drop_knife(roll: float) -> bool:
 static func visual_sprite_size(revealed_child: bool) -> Vector2:
 	return Vector2(36, 44) if revealed_child else Vector2(43, 47)
 
+static func is_inside_view(position: Vector2, center: Vector2, view_size: Vector2) -> bool:
+	var offset := position - center
+	return absf(offset.x) <= view_size.x * 0.5 and absf(offset.y) <= view_size.y * 0.5
+
+static func can_enter_home(distance_to_door: float) -> bool:
+	return distance_to_door <= HOME_ARRIVAL_RADIUS
+
 static func choose_home_building(buildings: Array[Dictionary], visit: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var measured: Array[Dictionary] = []
 	var visit_exit := building_exit(visit)
@@ -137,14 +155,22 @@ static func choose_next_building(buildings: Array[Dictionary], current: Dictiona
 		measured.resize(6)
 	return measured[rng.randi_range(0, measured.size() - 1)]["building"] if not measured.is_empty() else current
 
-func configure(world: CityWorld, owner, visit: Dictionary, home: Dictionary, offset: Vector2, variant: int, rng: RandomNumberGenerator) -> void:
+func configure(world: CityWorld, owner, visit: Dictionary, home: Dictionary, offset: Vector2, variant: int, rng: RandomNumberGenerator, shared_group: Dictionary = {}, member_index := 0, member_count := 1, is_group_leader := false) -> void:
 	city_world = world
 	game = owner
 	visit_building = visit
 	home_building = home
 	position = building_exit(visit) + offset
-	visit_position = building_exit(visit)
-	home_position = building_exit(home) - Vector2(0, 12)
+	group_state = shared_group
+	group_leader = is_group_leader
+	if not group_state.is_empty():
+		var members: Array = group_state.get("members", [])
+		members.append(self)
+		group_state["members"] = members
+	group_offset_x = (float(member_index) - float(member_count - 1) * 0.5) * GROUP_DOOR_SPACING
+	visit_position = _door_position(visit)
+	home_position = building_exit(home) + Vector2(group_offset_x, 0.0)
+	position = visit_position
 	house_wait = rng.randf_range(2.0, 5.0)
 	monster_variant = variant
 
@@ -164,26 +190,46 @@ func _physics_process(delta: float) -> void:
 	var was_emerging := emerging_timer > 0.0
 	animation_time += delta * 1000.0
 	emerging_timer = maxf(0.0, emerging_timer - delta)
-	if game.alerted:
+	if fleeing_home:
 		going_home = true
-	if _advance_crowd_sidestep(delta):
+	if not (waiting_at_house and not going_home) and _advance_crowd_sidestep(delta):
 		moving = true
 	elif going_home:
-		if global_position.distance_to(home_position) < 16.0:
-			game.remove_kid(self)
+		if can_enter_home(global_position.distance_to(home_position)):
+			home_fade_timer += delta
+			moving = false
+			queue_redraw()
+			if home_fade_timer >= HOME_FADE_DURATION:
+				game.remove_kid(self)
 			return
+		home_fade_timer = 0.0
 		moving = true
-		_move_toward(home_position, WALK_SPEED * 1.35 * delta)
+		_move_toward_while_avoiding_player(home_position, delta)
+	elif not group_state.is_empty():
+		_advance_group_routine(delta)
 	elif waiting_at_house:
 		house_wait -= delta
 		moving = false
 		if house_wait <= 0.0:
-			previous_building = visit_building
-			visit_building = choose_next_building(city_world.buildings, visit_building, previous_building, game.rng)
-			visit_position = building_exit(visit_building)
+			if group_state.is_empty() or group_leader:
+				var from_building: Dictionary = group_state.get("visit_building", visit_building)
+				var old_building: Dictionary = group_state.get("previous_building", previous_building)
+				var next_building := choose_next_building(city_world.buildings, from_building, old_building, game.rng)
+				if not group_state.is_empty():
+					group_state["previous_building"] = from_building
+					group_state["visit_building"] = next_building
+				previous_building = from_building
+				visit_building = next_building
+			else:
+				visit_building = group_state.get("visit_building", visit_building)
+				previous_building = group_state.get("previous_building", previous_building)
+			visit_position = _door_position(visit_building)
 			waiting_at_house = false
 	else:
-		if global_position.distance_to(visit_position) < 16.0:
+		if global_position.distance_to(visit_position) <= HOME_ARRIVAL_RADIUS:
+			global_position = visit_position
+			crowd_sidestep_remaining = 0.0
+			crowd_sidestep_direction = Vector2.ZERO
 			waiting_at_house = true
 			house_wait = game.rng.randf_range(2.0, 5.0)
 			moving = false
@@ -329,12 +375,81 @@ func _move_toward(target: Vector2, max_step: float) -> void:
 	if not _blocked(candidate):
 		global_position = candidate
 
+func _door_position(building: Dictionary) -> Vector2:
+	return building_exit(building) + Vector2(group_offset_x, 0.0)
+
+func _advance_group_routine(delta: float) -> void:
+	var members: Array = group_state.get("members", [])
+	members = members.filter(func(member: Variant) -> bool: return is_instance_valid(member) and not member.fleeing_home)
+	group_state["members"] = members
+	if members.is_empty():
+		group_state = {}
+		return
+	group_leader = members[0] == self
+	var phase: String = group_state.get("phase", "walking")
+	if phase == "walking":
+		if global_position.distance_to(visit_position) <= HOME_ARRIVAL_RADIUS:
+			global_position = visit_position
+			crowd_sidestep_remaining = 0.0
+			crowd_sidestep_direction = Vector2.ZERO
+			moving = false
+			waiting_at_house = true
+			for member in members:
+				if member.global_position.distance_to(member.visit_position) > HOME_ARRIVAL_RADIUS:
+					return
+			if group_leader:
+				group_state["phase"] = "waiting"
+				group_state["wait_remaining"] = game.rng.randf_range(2.0, 5.0)
+			return
+		moving = true
+		waiting_at_house = false
+		_move_toward(visit_position, WALK_SPEED * delta)
+		return
+	moving = false
+	waiting_at_house = true
+	if not group_leader:
+		return
+	var wait_remaining: float = group_state.get("wait_remaining", 0.0) - delta
+	group_state["wait_remaining"] = wait_remaining
+	if wait_remaining > 0.0:
+		return
+	var current_building: Dictionary = group_state["visit_building"]
+	var previous: Dictionary = group_state.get("previous_building", {})
+	var next_building := choose_next_building(city_world.buildings, current_building, previous, game.rng)
+	group_state["previous_building"] = current_building
+	group_state["visit_building"] = next_building
+	group_state["phase"] = "walking"
+	for member in members:
+		member.previous_building = current_building
+		member.visit_building = next_building
+		member.visit_position = member._door_position(next_building)
+		member.waiting_at_house = false
+
+func _move_toward_while_avoiding_player(target: Vector2, delta: float) -> void:
+	var player_node: Node2D = game.player if game != null else null
+	if player_node != null:
+		var player_position := player_node.global_position
+		# If the player occupies the route near the child, use a temporary point beside them.
+		var to_target := target - global_position
+		var to_player := player_position - global_position
+		if to_target.length() > 0.0 and to_player.length() < PLAYER_AVOID_RADIUS and absf(to_target.normalized().cross(to_player.normalized())) < 0.48 and to_target.normalized().dot(to_player.normalized()) > 0.0:
+			var side := to_target.normalized().orthogonal()
+			var candidate_a := player_position + side * PLAYER_AVOID_RADIUS
+			var candidate_b := player_position - side * PLAYER_AVOID_RADIUS
+			var detour := candidate_a if global_position.distance_to(candidate_a) + candidate_a.distance_to(target) <= global_position.distance_to(candidate_b) + candidate_b.distance_to(target) else candidate_b
+			if not _blocked(detour):
+				_move_toward(detour, WALK_SPEED * 1.35 * delta)
+				return
+	_move_toward(target, WALK_SPEED * 1.35 * delta)
+
 func _animation_frame() -> int:
 	return int(animation_time / 125.0) % 4 if moving else 0
 
 func _draw() -> void:
 	var frame := _animation_frame()
 	var alpha := 0.62 + 0.38 * (1.0 - emerging_timer / 0.55) if emerging_timer > 0.0 else 1.0
+	if home_fade_timer > 0.0:
+		alpha *= 1.0 - clampf(home_fade_timer / HOME_FADE_DURATION, 0.0, 1.0)
 	var monster_cell := MONSTER_ATLAS.get_size() / 4
 	var monster_source := Rect2(Vector2(frame, monster_variant) * monster_cell, monster_cell)
 	var shadow_cell := UI_ATLAS.get_size() / 4
