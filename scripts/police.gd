@@ -262,9 +262,13 @@ func _physics_process(delta: float) -> void:
 	var distance_to_player := to_player.length()
 	if rank_id == "specter":
 		emerging = maxf(0.0, emerging - delta)
-		moving = emerging <= 0.0 and distance_to_player > 24.0
+		var specter_crowded: bool = game.enemy_actors_are_crowded(self)
+		moving = emerging <= 0.0 and (distance_to_player > 24.0 or specter_crowded)
 		if moving:
-			global_position += to_player.normalized() * movement_speed * delta
+			var specter_direction := to_player.normalized()
+			if specter_direction == Vector2.ZERO and specter_crowded:
+				specter_direction = game.enemy_separation_vector(self).normalized()
+			_move_actor(specter_direction * movement_speed * delta)
 		if emerging <= 0.0 and distance_to_player < 35.0 and contact_timer <= 0.0:
 			if player.take_hit(contact_damage):
 				game.on_player_hit()
@@ -282,26 +286,32 @@ func _physics_process(delta: float) -> void:
 		if vehicle_type == "ufo":
 			_process_ufo_movement(delta)
 		elif airborne:
-			moving = distance_to_player > 210.0
+			moving = distance_to_player > 210.0 or game.enemy_actors_are_crowded(self)
 			if moving:
-				global_position += direction * movement_speed * delta
+				var air_direction := direction
+				if air_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
+					air_direction = game.enemy_separation_vector(self).normalized()
+				game.move_enemy_with_collision(self, air_direction * movement_speed * delta)
 			vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
 		elif vehicle_type == "mech":
-			moving = distance_to_player > 38.0
+			moving = distance_to_player > 38.0 or game.enemy_actors_are_crowded(self)
 			if moving:
 				_move_actor(direction * movement_speed * delta)
 		elif rank_id == "alienTroop":
-			moving = distance_to_player > 145.0
+			moving = distance_to_player > 145.0 or game.enemy_actors_are_crowded(self)
 			if moving:
 				_move_actor(direction * movement_speed * delta)
 		else:
-			moving = distance_to_player > CONTACT_DISTANCE
+			moving = distance_to_player > CONTACT_DISTANCE or game.enemy_actors_are_crowded(self)
 			if moving:
 				_move_actor(direction * movement_speed * delta)
 	else:
-		moving = patrol_target.distance_to(global_position) > 18.0
+		moving = patrol_target.distance_to(global_position) > 18.0 or game.enemy_actors_are_crowded(self)
 		if moving:
-			_move_actor(global_position.direction_to(patrol_target) * movement_speed * delta)
+			var patrol_direction := global_position.direction_to(patrol_target)
+			if patrol_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
+				patrol_direction = game.enemy_separation_vector(self).normalized()
+			_move_actor(patrol_direction * movement_speed * delta)
 		else:
 			_choose_patrol_target()
 	var contact_distance := 35.0 if airborne else CONTACT_DISTANCE
@@ -372,13 +382,20 @@ func _process_ufo_movement(delta: float) -> void:
 		else:
 			dash_timer = game.rng.randf_range(0.28, 0.70)
 	if not dashing:
+		_move_away_from_enemy_peers(delta)
 		return
 	var to_target := dash_target_position - global_position
 	if to_target.length() < 18.0:
 		dashing = false
 		dash_timer = game.rng.randf_range(0.28, 0.70)
+		_move_away_from_enemy_peers(delta)
 		return
-	global_position += to_target.normalized() * movement_speed * 1.7 * delta
+	game.move_enemy_with_collision(self, to_target.normalized() * movement_speed * 1.7 * delta)
+
+func _move_away_from_enemy_peers(delta: float) -> void:
+	if game.enemy_actors_are_crowded(self):
+		var escape_direction: Vector2 = game.enemy_separation_vector(self).normalized()
+		game.move_enemy_with_collision(self, escape_direction * movement_speed * 1.7 * delta)
 
 func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 	if ufo_windup > 0.0:
@@ -415,16 +432,20 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25) + 0.72
 
 func _move_actor(step: Vector2) -> void:
-	if vehicle_type != "":
-		var angle_delta := wrapf(step.angle() - vehicle_angle, -PI, PI)
-		var max_turn := 5.2 * step.length() / movement_speed
+	var start_position: Vector2 = global_position
+	var applied_step: Vector2 = game.move_enemy_with_collision(self, step) if game != null else step
+	if game == null:
+		var next_x := global_position + Vector2(step.x, 0)
+		if not _is_position_blocked(next_x):
+			global_position = next_x
+		var next_y := global_position + Vector2(0, step.y)
+		if not _is_position_blocked(next_y):
+			global_position = next_y
+		applied_step = global_position - start_position
+	if vehicle_type != "" and applied_step.length_squared() > 0.0001:
+		var angle_delta := wrapf(applied_step.angle() - vehicle_angle, -PI, PI)
+		var max_turn := 5.2 * applied_step.length() / movement_speed
 		vehicle_angle += clampf(angle_delta, -max_turn, max_turn)
-	var next_x := global_position + Vector2(step.x, 0)
-	if not _is_position_blocked(next_x):
-		global_position = next_x
-	var next_y := global_position + Vector2(0, step.y)
-	if not _is_position_blocked(next_y):
-		global_position = next_y
 
 func _is_position_blocked(candidate: Vector2) -> bool:
 	if airborne or intangible:

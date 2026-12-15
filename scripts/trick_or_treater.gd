@@ -218,6 +218,10 @@ func _physics_process(delta: float) -> void:
 		going_home = true
 	if _advance_crowd_sidestep(delta):
 		moving = true
+	elif game.enemy_actors_are_crowded(self):
+		var separation: Vector2 = game.enemy_separation_vector(self).normalized()
+		var separation_step: Vector2 = game.move_enemy_with_collision(self, separation * WALK_SPEED * 1.35 * delta)
+		moving = separation_step.length_squared() > 0.0001
 	elif going_home:
 		var player_position: Vector2 = game.player.global_position
 		if _player_blocks_home_route(player_position):
@@ -293,8 +297,16 @@ func _advance_crowd_sidestep(delta: float) -> bool:
 		crowd_sidestep_remaining = 0.0
 		crowd_sidestep_direction = Vector2.ZERO
 		return false
-	global_position = candidate
-	crowd_sidestep_remaining = maxf(0.0, crowd_sidestep_remaining - step_distance)
+	var applied_step := candidate - global_position
+	if game != null:
+		applied_step = game.move_enemy_with_collision(self, applied_step)
+	else:
+		global_position = candidate
+	if applied_step.length_squared() <= 0.0001:
+		crowd_sidestep_remaining = 0.0
+		crowd_sidestep_direction = Vector2.ZERO
+		return false
+	crowd_sidestep_remaining = maxf(0.0, crowd_sidestep_remaining - applied_step.length())
 	if crowd_sidestep_remaining == 0.0:
 		crowd_sidestep_direction = Vector2.ZERO
 	return true
@@ -428,8 +440,9 @@ func _move_toward(target: Vector2, max_step: float) -> void:
 	var direction := offset.normalized()
 	var candidate := global_position + direction * minf(max_step, offset.length())
 	var previous_position := global_position
+	var movement_target := previous_position
 	if not _blocked(candidate):
-		global_position = candidate
+		movement_target = candidate
 	else:
 		# Grid paths can graze an obstacle between cell centers. Step around the
 		# obstruction and rebuild the route from the new cell on the next frame.
@@ -444,9 +457,14 @@ func _move_toward(target: Vector2, max_step: float) -> void:
 				best_candidate = alternate
 				best_distance = distance_to_waypoint
 		if best_candidate != global_position:
-			global_position = best_candidate
+			movement_target = best_candidate
 			route_target = Vector2.INF
 			route.clear()
+	if movement_target != previous_position:
+		if game != null:
+			game.move_enemy_with_collision(self, movement_target - previous_position)
+		else:
+			global_position = movement_target
 	moving = global_position.distance_squared_to(previous_position) > 0.0001
 	if moving and _animation_frame() == 0:
 		queue_redraw()
