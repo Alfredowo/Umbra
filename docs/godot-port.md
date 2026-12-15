@@ -224,7 +224,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 37: medición opcional de FPS
 
-- F3 muestra u oculta un contador de FPS para evaluar el rendimiento en equipos de prueba; permanece oculto durante el juego normal.
+- F3 u O muestra y oculta un contador de FPS para evaluar el rendimiento en equipos de prueba; permanece oculto durante el juego normal.
 - La lectura se actualiza cuatro veces por segundo y no cambia las reglas ni el renderizado del juego cuando está oculta.
 
 ### Hito 38: ajustes de paridad visual y controles
@@ -279,7 +279,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 Este procedimiento no es un criterio de término de la migración.
 
-1. Ejecutar `builds/Umbra.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3.
+1. Ejecutar `builds/Umbra.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3 u O.
 2. Tras 15 segundos de juego, anotar los FPS del HUD y el porcentaje de **3D** en Administrador de tareas → Rendimiento → GPU.
 3. Repetir la lectura durante un combate con más enemigos, después de unos minutos de partida.
 

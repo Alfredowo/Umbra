@@ -63,6 +63,13 @@ func _initialize() -> void:
 	assert(scene.fps_label.text.begins_with("FPS "))
 	scene._unhandled_key_input(fps_toggle)
 	assert(not scene.fps_label.visible)
+	var fps_toggle_alternative := InputEventKey.new()
+	fps_toggle_alternative.pressed = true
+	fps_toggle_alternative.keycode = KEY_O
+	scene._unhandled_key_input(fps_toggle_alternative)
+	assert(scene.fps_label.visible)
+	scene._unhandled_key_input(fps_toggle_alternative)
+	assert(not scene.fps_label.visible)
 	scene._start_game()
 	assert(scene.controls_label.visible)
 	assert(scene.aim_cursor.visible)
