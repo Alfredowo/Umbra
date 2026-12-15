@@ -446,7 +446,7 @@ test('enemy ammo drops choose only ammunition for weapons already owned', () => 
   assert.equal(p.owned[3], false);
 });
 
-test('enemy ammo drops give 50 flamethrower fuel', () => {
+test('only exosuits can drop flamethrower fuel as enemy ammunition', () => {
   const state = newTestGame(), p = state.player;
   p.x = 1500; p.y = 1500; p.owned = Array(WEAPONS.length).fill(false); p.owned[0] = true; p.owned[8] = true;
   p.ammo = Array(WEAPONS.length).fill(0); state.alerted = true;
@@ -456,7 +456,8 @@ test('enemy ammo drops give 50 flamethrower fuel', () => {
     cool: 100, fireRate: 1.45, shotSpeed: 255, shotDamage: 1, contactDamage: 1, windup: 0, angle: 0
   });
 
-  assert.equal(p.ammo[8], 50);
+  assert.equal(p.ammo[8], 0);
+  assert.equal(state.drops.some(drop => drop.type === 'ammo' && drop.weaponIndex === 8), false);
 });
 
 test('shotgun fires five pellets for one ammunition unit', () => {

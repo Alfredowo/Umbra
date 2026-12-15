@@ -17,11 +17,14 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 3. **Selector e indicador de armas:** excluir del selector rápido del HUD las armas sin munición y mostrar una señal visual clara al recoger un arma.
 4. **Aprendizaje y claridad de interfaz:** introducir indicaciones breves y contextuales a medida que aparecen mecánicas, sin detener el ritmo; quitar del HUD las indicaciones de teclas que sobren y mejorar los nombres de objetos y efectos.
 5. **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
-6. **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate.
+6. **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate y agregar efecto visual al jugador.
 7. **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
 8. **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
 9. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
-10. **Rendimiento en etapas avanzadas:** optimizar el juego cuando aparecen muchos enemigos e investigar si las caídas de cuadros provienen de la lógica, el renderizado o el equipo de ejecución.
+10. **Configuración de teclas:** habilitar la configuración de teclas.
+11. **Zoom del fondo:** permitir bajar el zoom del fondo más allá del límite del mapa.
+12. **Zoom de banquetas y esquinas:** corregir el zoom de banquetas y esquinas.
+13. **Intersecciones de calles:** corregir el cuadro diferente que aparece en las intersecciones.
 
 ## Criterio para cerrar un pendiente
 

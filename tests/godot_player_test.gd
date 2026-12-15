@@ -13,7 +13,11 @@ func _initialize() -> void:
 	assert(player.visual_facing_row() == 1)
 	player.dash_timer = 0.1
 	player.dash_direction = Vector2.UP
-	assert(player.visual_facing_row() == 3)
+	player.update_dash_direction(Vector2.LEFT)
+	assert(player.dash_direction == Vector2.LEFT)
+	player.update_dash_direction(Vector2.ZERO)
+	assert(player.dash_direction == Vector2.LEFT)
+	assert(player.visual_facing_row() == 1)
 	player.dash_timer = 0.0
 	assert(is_equal_approx(player.energy, 100.0))
 	assert(player.try_start_dash())

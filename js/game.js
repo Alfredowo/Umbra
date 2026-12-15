@@ -395,7 +395,8 @@ export function spawnTestEnemies(s, enemyId, count = 1) {
 }
 function drop(s, type, x, y, extra = {}) { s.drops.push({ type, x, y, ...extra, bob: Math.random() * 6, life: 30 }) }
 function dropAmmo(s, x, y, rankId) {
-  const owned = [2, 3, 4, 5, 6, 8].filter(index => s.player.owned[index]);
+  const eligible = rankId === 'exosuit' ? [2, 3, 4, 5, 6, 8] : [2, 3, 4, 5, 6];
+  const owned = eligible.filter(index => s.player.owned[index]);
   if (!owned.length) {
     const fallbackIndex = rankId === 'officer' ? 2 : rankId === 'soldier' ? 3 : null;
     const weaponIndex = fallbackIndex ?? (Math.random() < .5 ? 2 : 3);
