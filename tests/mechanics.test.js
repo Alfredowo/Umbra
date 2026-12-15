@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioSfx } from '../js/audio.js';
-import { createGame, startGame, stepGame, WEAPONS, ENEMY_RANKS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
+import { createGame, startGame, stepGame, returnToMenu, WEAPONS, ENEMY_RANKS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
 import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, blocked, createWorld } from '../js/world.js';
 
 function newTestGame() {
@@ -74,6 +74,25 @@ test('the test room and normal game start with their expected player resources',
   assert.deepEqual([testRoom.player.fx, testRoom.player.fy, testRoom.player.lastMoveX, testRoom.player.lastMoveY], [0, 1, 0, 1]);
   assert.ok(testRoom.player.owned.every(Boolean));
   assert.equal(testRoom.enemies.length, 0);
+});
+
+test('returning to the main menu resets the run and restores the six menu pedestrians', () => {
+  const state = createGame(createWorld());
+  startGame(state);
+  state.player.score = 1250;
+  state.shots.push({ owner: 'player' });
+  returnToMenu(state);
+  assert.equal(state.active, false);
+  assert.equal(state.paused, false);
+  assert.equal(state.over, false);
+  assert.equal(state.testMode, false);
+  assert.equal(state.player.score, 0);
+  assert.deepEqual([state.player.hp, state.player.maxHp, state.player.energy, state.player.candy, state.player.focus, state.player.ufoWaves, state.player.armor, state.player.heals], [5, 5, 100, 0, 0, 0, 0, 0]);
+  assert.deepEqual(state.player.owned, [true, false, false, false, false, false, false, false, false]);
+  assert.deepEqual(state.player.ammo, Array(WEAPONS.length).fill(0));
+  assert.equal(state.enemies.length, 6);
+  assert.ok(state.enemies.every(enemy => enemy.kind === 'kid'));
+  assert.equal(state.shots.length, 0);
 });
 
 test('dash spends only available energy and energy regeneration respects its delay', () => {
@@ -337,6 +356,20 @@ test('melee attacks hit only the nearest target in range and in front', () => {
   assert.ok(state.alerted);
 });
 
+test('fists and knife strike once per click even while the mouse stays held', () => {
+  for (const [weapon, damage] of [[0, 1], [1, 2]]) {
+    const state = newTestGame(), p = state.player;
+    p.weapon = weapon; p.fx = 1; p.fy = 0;
+    const target = { kind: 'kid', x: p.x + 25, y: p.y, hp: 10, maxHp: 10, speed: 0, waitingAtHouse: true, houseWait: 10, emerging: 0, intangible: false };
+    state.enemies.push(target);
+    for (let frame = 0; frame < 30; frame++) stepGame(state, { attack: true }, .02);
+    assert.equal(target.hp, 10 - damage, `${WEAPONS[weapon].name} repeated while held`);
+    stepGame(state, { attack: false }, .01);
+    stepGame(state, { attack: true }, .01);
+    assert.equal(target.hp, 10 - damage * 2, `${WEAPONS[weapon].name} did not attack on the next click`);
+  }
+});
+
 test('defeating children awards their score and reaching a reinforcement threshold calls one unit', () => {
   const state = newTestGame(), p = state.player;
   p.fx = 1; p.fy = 0; p.score = 450;
@@ -375,6 +408,7 @@ test('the knife costs the same energy as fists, including during Subidón', () =
   assert.equal(p.energy, 12);
   assert.ok(state.events.includes('knifeAttack'));
 
+  stepGame(state, { attack: false }, .01);
   p.attackWait = 0; p.energy = 20; state.boost = 1;
   stepGame(state, { attack: true }, .01);
   assert.equal(p.energy, 13.6);

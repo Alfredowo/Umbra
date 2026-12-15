@@ -66,7 +66,7 @@
       <span><b>R</b> USAR ONDA OVNI</span>
       <span><b>RUEDA / 1–9</b> CAMBIAR ARMA</span>
       <span><b>Q</b> CURARSE</span>
-      <span><b>ESC</b> PAUSA</span>
+      <span><b>ESC / P</b> PAUSA</span>
     </footer>
     <section class="start-screen" id="start-screen">
       <h1>UMBRA</h1>
@@ -98,8 +98,13 @@
     <section class="pause-screen" id="pause-screen" hidden>
       <p class="eyebrow">NOCHE EN PAUSA</p>
       <h2>PAUSA</h2>
-      <p>Pulsa ESC para continuar</p>
-      <div class="pause-actions"><button id="pause-settings" class="menu-button">AJUSTES</button></div>
+      <p>Pulsa ESC o P para continuar</p>
+      <div class="pause-actions">
+        <button id="pause-resume" class="start-button">REANUDAR</button>
+        <button id="pause-restart" class="menu-button">REINICIAR PARTIDA</button>
+        <button id="pause-menu" class="menu-button">MENÚ PRINCIPAL</button>
+        <button id="pause-settings" class="menu-button">AJUSTES</button>
+      </div>
     </section>
     <section class="end-screen" id="end-screen" hidden>
       <h2>TE ALCANZARON</h2>
@@ -132,7 +137,7 @@
           <div><kbd>R</kbd><span>Usar onda OVNI</span></div>
           <div><kbd>Rueda / 1–9</kbd><span>Cambiar arma</span></div>
           <div><kbd>Q</kbd><span>Curarse</span></div>
-          <div><kbd>Esc</kbd><span>Pausa</span></div>
+          <div><kbd>Esc / P</kbd><span>Pausa</span></div>
         </div>
       </div>
     </section>
