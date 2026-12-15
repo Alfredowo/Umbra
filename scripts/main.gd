@@ -96,7 +96,6 @@ var test_panel: PanelContainer
 var test_enemy_select: OptionButton
 var test_count_input: SpinBox
 var test_status_label: Label
-var hud_label: Label
 var energy_bar: ProgressBar
 var score_value_label: Label
 var clock_label: Label
@@ -110,8 +109,6 @@ var weapon_ammo_labels: Array[Label] = []
 var health_icons: Array[Label] = []
 var game_elapsed := 0.0
 var audio_manager: Node
-var pickup_toast := ""
-var pickup_toast_timer := 0.0
 var armor_icons: Array[TextureRect] = []
 var armor_feedback_timer := 0.0
 var focus_feedback_timer := 0.0
@@ -355,10 +352,7 @@ func _process(delta: float) -> void:
 		_update_auto_aim()
 		if attack_held and player.attack_cooldown <= 0.0 and not _selected_attack_is_melee():
 			_attack_with_fists()
-		pickup_toast_timer = maxf(0.0, pickup_toast_timer - delta)
 		_update_full_resource_feedback(delta)
-		hud_label.text = pickup_toast if pickup_toast_timer > 0.0 else ""
-		hud_label.visible = pickup_toast_timer > 0.0
 		energy_bar.value = player.energy
 		score_value_label.text = format_score(score)
 		clock_label.text = format_game_clock(game_elapsed)
@@ -504,21 +498,6 @@ func _create_interface() -> void:
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud_root)
 	_apply_hud_scale()
-	hud_label = Label.new()
-	hud_label.position = Vector2(22, 50)
-	hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_label.anchor_left = 0.25
-	hud_label.anchor_right = 0.75
-	hud_label.offset_top = 50.0
-	hud_label.offset_bottom = 78.0
-	hud_label.add_theme_font_size_override("font_size", 16)
-	hud_label.add_theme_color_override("font_color", Color("f1d39d"))
-	hud_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.04, 0.07, 0.9))
-	hud_label.add_theme_constant_override("shadow_offset_x", 1)
-	hud_label.add_theme_constant_override("shadow_offset_y", 1)
-	hud_label.visible = false
-	hud_root.add_child(hud_label)
-	gameplay_hud.append(hud_label)
 	vitals_row = HBoxContainer.new()
 	vitals_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_TOP)
 	vitals_row.add_theme_constant_override("separation", 3)
@@ -1110,7 +1089,6 @@ func _start_game(start_test_mode: bool = false) -> void:
 	else:
 		_spawn_initial_kids()
 		_spawn_initial_police()
-	hud_label.text = "♥♥♥♥♥     ENERGÍA 100/100     0 PUNTOS"
 
 func _start_test_room() -> void:
 	_reset_run()
@@ -1784,39 +1762,25 @@ func remove_kid(kid: Node2D) -> void:
 func _select_weapon(index: int) -> void:
 	if player.select_weapon(index):
 		audio_manager.play_event("weaponSwitch")
-		pickup_toast = player.current_weapon_name()
-		pickup_toast_timer = 1.2
 
 func _use_medkit() -> void:
 	if player.heals <= 0:
-		pickup_toast = "NO TIENES CURACIONES"
-		pickup_toast_timer = 1.2
 		return
 	if player.health >= 5:
-		pickup_toast = "YA TIENES TODA LA VIDA"
-		pickup_toast_timer = 1.2
 		return
 	player.heals -= 1
-	var restored: int = player.heal(2)
+	player.heal(2)
 	audio_manager.play_event("heal")
-	pickup_toast = "BOTIQUÍN · +%d VIDA" % restored
-	pickup_toast_timer = 1.2
 
 func _use_candy() -> void:
 	if player.boost_timer > 0.0 and player.energy > 0.0:
-		pickup_toast = "SUBIDÓN YA ACTIVO"
-		pickup_toast_timer = 1.2
 		return
 	if player.candies <= 0:
-		pickup_toast = "NO LLEVAS DULCES"
-		pickup_toast_timer = 1.2
 		return
 	player.candies -= 1
 	player.energy = 100.0
 	player.boost_timer = player.BOOST_DURATION
 	audio_manager.play_event("sweet")
-	pickup_toast = "SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO"
-	pickup_toast_timer = 1.5
 
 func _cycle_weapon(direction: int) -> void:
 	if direction == 0:
@@ -1943,8 +1907,6 @@ func collect_wave_charge(pickup: Node2D) -> void:
 		return
 	player.ufo_waves += 1
 	audio_manager.play_event("ufoWavePickup")
-	pickup_toast = "ONDA OVNI GUARDADA · R PARA USAR"
-	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
 
 func _activate_ufo_wave() -> bool:
@@ -1953,8 +1915,6 @@ func _activate_ufo_wave() -> bool:
 	player.ufo_waves -= 1
 	spawn_enemy_wave("player", player.global_position, null, 3, 620.0)
 	audio_manager.play_event("ufoWave")
-	pickup_toast = "ONDA OVNI ACTIVADA"
-	pickup_toast_timer = 1.2
 	return true
 
 func collect_weapon(pickup: Node2D) -> void:
@@ -1962,9 +1922,6 @@ func collect_weapon(pickup: Node2D) -> void:
 		return
 	if not pickup.is_ammo:
 		player.owns_weapons[pickup.weapon_index] = true
-		var weapon_names := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA", "BAZUCA", "GRANADAS", "AMETRALLADORA", "RAYO LÁSER", "LANZALLAMAS"]
-		pickup_toast = "%s RECOGIDA · PULSA %d" % [weapon_names[pickup.weapon_index], pickup.weapon_index + 1]
-		pickup_toast_timer = 2.0
 	audio_manager.play_event("ammoPickup" if pickup.is_ammo else "weaponPickup")
 	player.ammo[pickup.weapon_index] += pickup.amount
 	remove_pickup(pickup)
@@ -1974,8 +1931,6 @@ func collect_medkit(pickup: Node2D) -> void:
 		return
 	player.heals += 1
 	audio_manager.play_event("medkitPickup")
-	pickup_toast = "CURACIÓN GUARDADA · +2 CORAZONES"
-	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
 
 func collect_vest(pickup: Node2D) -> bool:
@@ -1988,8 +1943,6 @@ func collect_vest(pickup: Node2D) -> bool:
 		return false
 	player.armor = 3
 	audio_manager.play_event("vestPickup")
-	pickup_toast = "CHALECO RECOGIDO · 3 IMPACTOS PROTEGIDOS"
-	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
 	return true
 
@@ -1998,8 +1951,6 @@ func collect_candy(pickup: Node2D) -> void:
 		return
 	player.candies += 1
 	audio_manager.play_event("candyPickup")
-	pickup_toast = "DULCE GUARDADO"
-	pickup_toast_timer = 1.5
 	remove_pickup(pickup)
 
 func collect_focus_candy(pickup: Node2D) -> bool:
@@ -2009,16 +1960,12 @@ func collect_focus_candy(pickup: Node2D) -> bool:
 	if charge_added <= 0.0:
 		if not pickup.full_focus_feedback_sent:
 			pickup.full_focus_feedback_sent = true
-			pickup_toast = "ULTRA INSTINTO AL MÁXIMO"
-			pickup_toast_timer = 1.2
 			focus_feedback_timer = FULL_RESOURCE_FEEDBACK_DURATION
 		return false
 	player.focus_charge += charge_added
 	audio_manager.play_event("focusCandyPickup")
 	if not focus_active:
 		focus_requires_release = true
-	pickup_toast = "DULCE ESPECIAL · ULTRA INSTINTO +%d" % roundi(charge_added)
-	pickup_toast_timer = 1.5
 	remove_pickup(pickup)
 	return true
 
@@ -2059,8 +2006,6 @@ func _attack_with_fists() -> void:
 			laser_trigger_held = true
 		else:
 			flame_trigger_held = true
-		pickup_toast = "SIN MUNICIÓN · GOLPE"
-		pickup_toast_timer = 1.2
 	if player.weapon_index in [2, 3, 4, 5, 6] and player.owns_weapons[player.weapon_index]:
 		if player.attack_cooldown > 0.0:
 			return
@@ -2099,8 +2044,6 @@ func _attack_with_fists() -> void:
 					projectiles.append(projectile)
 				player.queue_redraw()
 			return
-		pickup_toast = "ENERGÍA INSUFICIENTE" if player.energy < 8.0 else "SIN MUNICIÓN · GOLPE"
-		pickup_toast_timer = 1.2
 	var targets: Array = []
 	targets.append_array(police)
 	targets.append_array(kids)
@@ -2404,8 +2347,6 @@ func _reset_run() -> void:
 	player.attack_weapon = 0
 	player.last_attack_damage = 1
 	player.last_attack_started = false
-	pickup_toast = ""
-	pickup_toast_timer = 0.0
 	armor_feedback_timer = 0.0
 	focus_feedback_timer = 0.0
 	attack_held = false

@@ -114,4 +114,4 @@ Los proyectiles comunes del jugador chocan con un enemigo cuando sus centros que
 
 ### Separación y recorridos de los niños (Godot)
 
-Los niños pueden chocar y pasar unos sobre otros. Ya no buscan a otros niños para ajustar sus recorridos. Al tocarse, cada uno recibe un pequeño impulso de 4 unidades para separarse y puede continuar caminando. Mantienen una cuadrícula de navegación de 16 píxeles basada en las colisiones de edificios y farolas, y usan el recorrido directo cuando está despejado. El orden visual existente por coordenada vertical coloca delante al que está más abajo.
+Los niÃ±os pueden chocar y pasar unos sobre otros. Ya no intentan separarse mediante empujones. Al encontrarse, cada uno se desplaza hasta **21 unidades** hacia lados opuestos para ceder el paso, respetando la colisiÃ³n de casas y farolas; despuÃ©s retoma su recorrido original. Mantienen una cuadrÃ­cula de navegaciÃ³n de 16 pÃ­xeles basada en las colisiones de edificios y farolas, y usan el recorrido directo cuando estÃ¡ despejado. El orden visual existente por coordenada vertical coloca delante al que estÃ¡ mÃ¡s abajo.

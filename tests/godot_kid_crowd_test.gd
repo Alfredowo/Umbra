@@ -10,14 +10,29 @@ func _initialize() -> void:
  root.add_child(b)
  a.city_world = city
  b.city_world = city
- # A crowd contact applies a small nudge, then the child can keep moving.
+ # A head-on crowd contact assigns the kids opposite sidesteps without pushing them instantly.
  a.position = Vector2(100, 300)
  b.position = Vector2(100, 300)
- var before_collision: Vector2 = a.position
+ var a_before_collision: Vector2 = a.position
+ var b_before_collision: Vector2 = b.position
  a._handle_crowd_collision(b)
- assert(a.position.distance_to(before_collision) > 0.0)
- assert(a.position.distance_to(before_collision) <= Kid.COLLISION_NUDGE)
- assert(b.position == before_collision)
+ b._handle_crowd_collision(a)
+ assert(a.position == a_before_collision)
+ assert(b.position == b_before_collision)
+ assert(a.crowd_sidestep_direction == -b.crowd_sidestep_direction)
+ assert(a.crowd_sidestep_remaining == Kid.CROWD_SIDESTEP_DISTANCE)
+ assert(b.crowd_sidestep_remaining == Kid.CROWD_SIDESTEP_DISTANCE)
+ assert(a._advance_crowd_sidestep(0.2))
+ assert(b._advance_crowd_sidestep(0.2))
+ assert((a.position - a_before_collision).dot(b.position - b_before_collision) < 0.0)
+ assert(a._advance_crowd_sidestep(1.0))
+ assert(b._advance_crowd_sidestep(1.0))
+ assert(a.crowd_sidestep_remaining == 0.0)
+ assert(b.crowd_sidestep_remaining == 0.0)
+ var route_target := Vector2(160, 300)
+ var distance_before_route: float = a.position.distance_to(route_target)
+ a._move_toward(route_target, 1.0)
+ assert(a.position.distance_to(route_target) < distance_before_route)
  # Compare the optimized path check with the original eight-unit samples.
  var rng := RandomNumberGenerator.new()
  rng.seed = 42
@@ -57,6 +72,10 @@ func _initialize() -> void:
  await physics_frame
  await physics_frame
  await physics_frame
+ assert(c.crowd_sidestep_remaining > 0.0)
+ assert(c.crowd_sidestep_direction == -d.crowd_sidestep_direction)
+ c._advance_crowd_sidestep(0.2)
+ d._advance_crowd_sidestep(0.2)
  assert(c.position.distance_to(d.position) > 0.0)
  assert(c.position.distance_to(d.position) < Kid.SPACING)
  print("Godot kid crowd tests passed")
