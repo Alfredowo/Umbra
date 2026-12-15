@@ -57,6 +57,7 @@ func _initialize() -> void:
 	full_vest._process(0.01)
 	assert(scene.pickups.has(full_vest))
 	assert(full_vest.full_armor_feedback_sent)
+	assert(scene.pickup_toast != "CHALECO COMPLETO")
 	assert(scene.armor_feedback_timer > 0.0)
 	scene._update_full_resource_feedback(0.2)
 	assert(scene.armor_icons[0].modulate != Color.WHITE)

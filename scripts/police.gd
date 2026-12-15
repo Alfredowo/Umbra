@@ -292,29 +292,30 @@ func _physics_process(delta: float) -> void:
 		if contact_damage > 0 and player.take_hit(contact_damage):
 			game.on_player_hit()
 		contact_timer = CONTACT_COOLDOWN
-	if vehicle_type == "ufo":
-		_process_ufo_attack(delta, distance_to_player)
-	elif airborne:
-		_process_helicopter_attack(delta, to_player, distance_to_player)
-	elif vehicle_type == "mech":
-		_process_mech_attack(delta, distance_to_player)
-	elif rank_id == "alienTroop":
-		_process_alien_troop_attack(to_player, distance_to_player)
-	elif distance_to_player < weapon_range and fire_cooldown <= 0.0:
-		var direction := to_player.normalized()
-		if weapon_index == 3:
-			for pellet_index in 5:
-				var spread_angle := -0.14 + 0.07 * pellet_index
-				game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true)
-		elif weapon_index == 6:
-			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true)
-		elif weapon_index == 4:
-			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false)
-		elif weapon_index == 8:
-			game.spawn_enemy_flame(self, vehicle_angle)
-		else:
-			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
-		fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
+	if alerted:
+		if vehicle_type == "ufo":
+			_process_ufo_attack(delta, distance_to_player)
+		elif airborne:
+			_process_helicopter_attack(delta, to_player, distance_to_player)
+		elif vehicle_type == "mech":
+			_process_mech_attack(delta, distance_to_player)
+		elif rank_id == "alienTroop":
+			_process_alien_troop_attack(to_player, distance_to_player)
+		elif distance_to_player < weapon_range and fire_cooldown <= 0.0:
+			var direction := to_player.normalized()
+			if weapon_index == 3:
+				for pellet_index in 5:
+					var spread_angle := -0.14 + 0.07 * pellet_index
+					game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true)
+			elif weapon_index == 6:
+				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true)
+			elif weapon_index == 4:
+				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false)
+			elif weapon_index == 8:
+				game.spawn_enemy_flame(self, vehicle_angle)
+			else:
+				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
+			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
 	queue_redraw()
 
 func _process_mech_attack(delta: float, distance_to_player: float) -> void:

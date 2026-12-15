@@ -1856,8 +1856,6 @@ func collect_wave_charge(pickup: Node2D) -> void:
 
 func _activate_ufo_wave() -> bool:
 	if player.ufo_waves <= 0:
-		pickup_toast = "SIN ONDAS OVNI"
-		pickup_toast_timer = 1.2
 		return false
 	player.ufo_waves -= 1
 	spawn_enemy_wave("player", player.global_position, null, 3, 620.0)
@@ -1873,11 +1871,9 @@ func collect_weapon(pickup: Node2D) -> void:
 		player.owns_weapons[pickup.weapon_index] = true
 		var weapon_names := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA", "BAZUCA", "GRANADAS", "AMETRALLADORA", "RAYO LÁSER", "LANZALLAMAS"]
 		pickup_toast = "%s RECOGIDA · PULSA %d" % [weapon_names[pickup.weapon_index], pickup.weapon_index + 1]
-	else:
-		pickup_toast = "MUNICIÓN +%d" % pickup.amount
+		pickup_toast_timer = 2.0
 	audio_manager.play_event("ammoPickup" if pickup.is_ammo else "weaponPickup")
 	player.ammo[pickup.weapon_index] += pickup.amount
-	pickup_toast_timer = 2.0
 	remove_pickup(pickup)
 
 func collect_medkit(pickup: Node2D) -> void:
@@ -1895,8 +1891,6 @@ func collect_vest(pickup: Node2D) -> bool:
 	if player.armor >= 3:
 		if not pickup.full_armor_feedback_sent:
 			pickup.full_armor_feedback_sent = true
-			pickup_toast = "CHALECO COMPLETO"
-			pickup_toast_timer = 1.2
 			armor_feedback_timer = FULL_RESOURCE_FEEDBACK_DURATION
 		return false
 	player.armor = 3
@@ -2229,12 +2223,7 @@ func on_player_hit() -> void:
 		_sync_boost_visuals()
 		_sync_aim_cursor()
 	elif player.last_hit_absorbed:
-		pickup_toast = "EL CHALECO ABSORBIÓ EL IMPACTO"
-		pickup_toast_timer = 1.2
 		player.last_hit_absorbed = false
-	else:
-		pickup_toast = "¡TE HAN LOCALIZADO!"
-		pickup_toast_timer = 1.2
 
 func _reset_run() -> void:
 	game_elapsed = 0.0
