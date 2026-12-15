@@ -26,6 +26,9 @@ var crowd_area: Area2D
 
 func _ready() -> void:
 	add_to_group("walking_kids")
+	set_notify_local_transform(true)
+	if game != null:
+		game.register_actor_spatial_index(self)
 	crowd_area = Area2D.new()
 	crowd_area.name = "CrowdCollision"
 	crowd_area.collision_layer = CROWD_COLLISION_LAYER
@@ -37,6 +40,14 @@ func _ready() -> void:
 	crowd_area.add_child(shape)
 	add_child(crowd_area)
 	crowd_area.area_entered.connect(_on_crowd_area_entered)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and game != null and is_inside_tree():
+		game.update_actor_spatial_index(self)
+
+func _exit_tree() -> void:
+	if game != null:
+		game.unregister_actor_spatial_index(self)
 
 func _on_crowd_area_entered(area: Area2D) -> void:
 	var other := area.get_parent() as Node2D

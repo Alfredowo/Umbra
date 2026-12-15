@@ -34,6 +34,7 @@ const SFX_PROFILES := {
 }
 
 var volumes := {"music": 0.7, "effects": 0.8, "master": 0.8}
+var display_options := {"offscreen_indicators": true, "fullscreen_effects": true}
 var settings_path := SETTINGS_PATH
 var music_player: AudioStreamPlayer
 var reality_flash_stream: AudioStreamMP3
@@ -79,6 +80,15 @@ func set_volume(channel: String, value: float) -> void:
 		return
 	volumes[channel] = clampf(value, 0.0, 1.0)
 	_apply_volumes()
+	_save_settings()
+
+func get_display_option(option: String) -> bool:
+	return bool(display_options.get(option, true))
+
+func set_display_option(option: String, enabled: bool) -> void:
+	if not display_options.has(option):
+		return
+	display_options[option] = enabled
 	_save_settings()
 
 func start_music() -> void:
@@ -178,6 +188,8 @@ func _load_settings() -> void:
 		return
 	for channel in volumes.keys():
 		volumes[channel] = clampf(float(config.get_value("audio", channel, volumes[channel])), 0.0, 1.0)
+	for option in display_options.keys():
+		display_options[option] = bool(config.get_value("display", option, display_options[option]))
 
 func _save_settings() -> void:
 	if settings_path.is_empty():
@@ -185,6 +197,8 @@ func _save_settings() -> void:
 	var config := ConfigFile.new()
 	for channel in volumes.keys():
 		config.set_value("audio", channel, volumes[channel])
+	for option in display_options.keys():
+		config.set_value("display", option, display_options[option])
 	var error := config.save(settings_path)
 	if error != OK:
 		push_warning("No se pudieron guardar los ajustes de audio: %s" % error_string(error))
