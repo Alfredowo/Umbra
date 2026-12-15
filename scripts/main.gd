@@ -2067,10 +2067,10 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	if not alerted:
 		audio_manager.play_event("alert")
 	alerted = true
-	if target.get("kind") == "kid":
-		_scare_visible_kids()
 	for officer in police:
 		officer.alerted = true
+	if target.get("kind") == "kid":
+		_scare_visible_kids(target)
 	audio_manager.play_event("enemyHit")
 	if target.take_damage(damage):
 		audio_manager.play_event("enemyDown")
@@ -2135,18 +2135,15 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 			police.erase(target)
 		target.queue_free()
 
-func _scare_visible_kids() -> void:
+func _scare_visible_kids(excluded_kid: Node2D = null) -> void:
 	var camera := get_viewport().get_camera_2d()
 	if camera == null:
 		return
 	var center := camera.get_screen_center_position()
 	var view_size := get_viewport().get_visible_rect().size / camera.zoom
 	for kid in kids:
-		if is_instance_valid(kid) and KidScript.is_inside_view(kid.global_position, center, view_size):
-			kid.fleeing_home = true
-			kid.waiting_at_house = false
-			kid.crowd_sidestep_remaining = 0.0
-			kid.crowd_sidestep_direction = Vector2.ZERO
+		if is_instance_valid(kid) and kid != excluded_kid and KidScript.is_inside_view(kid.global_position, center, view_size):
+			kid.start_fleeing(player.global_position)
 			if not kid.group_state.is_empty():
 				var members: Array = kid.group_state.get("members", [])
 				members.erase(kid)

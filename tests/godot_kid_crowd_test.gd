@@ -86,6 +86,23 @@ func _initialize() -> void:
  d._advance_crowd_sidestep(0.2)
  assert(c.position.distance_to(d.position) > 0.0)
  assert(c.position.distance_to(d.position) < Kid.SPACING)
+ var e = Kid.new()
+ var f = Kid.new()
+ e.city_world = city
+ f.city_world = city
+ root.add_child(e)
+ root.add_child(f)
+ e.position = Vector2(1400, 1000)
+ f.position = e.position
+ e.waiting_at_house = true
+ f.waiting_at_house = true
+ e._handle_crowd_collision(f)
+ f._handle_crowd_collision(e)
+ assert(e.crowd_sidestep_remaining > 0.0, "Overlapping kids at a door should separate while waiting")
+ assert(f.crowd_sidestep_remaining > 0.0, "Both waiting kids should take opposite sidesteps")
+ e._advance_crowd_sidestep(1.0)
+ f._advance_crowd_sidestep(1.0)
+ assert(e.position.distance_to(f.position) > 0.0, "Waiting kids should no longer share the same sprite position")
  print("Godot kid crowd tests passed")
  quit()
 

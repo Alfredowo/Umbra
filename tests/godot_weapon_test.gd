@@ -25,13 +25,19 @@ func _initialize() -> void:
 	assert(drop_seed >= 0)
 	scene.rng.seed = drop_seed
 	var child = scene.kids[0]
+	var fleeing_peer = scene.kids[1]
 	var initial_kid_count: int = scene.kids.size()
 	child.position = scene.player.position + Vector2(0, 25)
+	fleeing_peer.position = scene.player.position + Vector2(45, 0)
 	child.health = 1
 	scene.player.attack_cooldown = 0.0
 	scene._attack_with_fists()
+	assert(not child.fleeing_home)
+	assert(child.health == 0)
+	assert(fleeing_peer.fleeing_home)
 	assert(scene.score == 50)
 	assert(scene.kids.size() == initial_kid_count - 1)
+	assert(scene.police.all(func(officer: Node2D) -> bool: return officer.alerted))
 	assert(scene.pickups.size() == 2)
 	var pickup = scene.pickups[0]
 	assert(pickup is PickupScript)
@@ -44,6 +50,8 @@ func _initialize() -> void:
 	candy_pickup._process(0.01)
 	assert(scene.player.candies == 1)
 	assert(scene.pickups.is_empty())
+	for active_kid in scene.kids:
+		active_kid.position = scene.player.position + Vector2(600, 600)
 	var select_key := InputEventKey.new()
 	select_key.pressed = true
 	select_key.keycode = KEY_2

@@ -45,7 +45,8 @@ func _initialize() -> void:
 		var building_rect: Rect2 = kid.visit_building["rect"]
 		var exit_position := KidScript.building_exit(kid.visit_building)
 		assert(kid.position == kid.visit_position)
-		assert(absf(kid.position.y - exit_position.y) == 0.0)
+		assert(kid.position.distance_to(exit_position) <= 100.0)
+		assert(not scene.city.is_position_blocked(kid.position), "Kid stopped against a house wall")
 		assert(kid.house_wait >= 2.0 and kid.house_wait <= 5.0)
 		assert(not kid.home_building["shop"])
 	var visiting_kid = scene.kids[0]
@@ -87,10 +88,14 @@ func _initialize() -> void:
 	assert(scene.police.size() == 6)
 	assert(scene.police.back().is_patrol)
 	var child_target = scene.kids[0]
+	var fleeing_peer = scene.kids[1]
 	child_target.position = scene.player.position + Vector2(0, 25)
+	fleeing_peer.position = scene.player.position + Vector2(45, 0)
 	scene.player.attack_cooldown = 0.0
 	scene._attack_with_fists()
-	assert(child_target.fleeing_home)
+	assert(not child_target.fleeing_home)
+	assert(child_target.health == 0)
+	assert(fleeing_peer.fleeing_home)
 	assert(scene.score == 300)
 	assert(not scene.kids.has(child_target))
 	var kids_before_replenishment: int = scene.kids.size()
