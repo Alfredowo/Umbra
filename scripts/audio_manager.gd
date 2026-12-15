@@ -34,7 +34,8 @@ const SFX_PROFILES := {
 }
 
 var volumes := {"music": 0.7, "effects": 0.8, "master": 0.8}
-var display_options := {"offscreen_indicators": true, "fullscreen_effects": true}
+var display_options := {"offscreen_indicators": true, "fullscreen_effects": true, "reduced_effects": false}
+var graphics_settings := {"resolution_scale": 1.0, "fps_limit": 0}
 var settings_path := SETTINGS_PATH
 var music_player: AudioStreamPlayer
 var reality_flash_stream: AudioStreamMP3
@@ -89,6 +90,25 @@ func set_display_option(option: String, enabled: bool) -> void:
 	if not display_options.has(option):
 		return
 	display_options[option] = enabled
+	_save_settings()
+
+func get_graphics_setting(setting: String) -> Variant:
+	return graphics_settings.get(setting)
+
+func set_graphics_setting(setting: String, value: Variant) -> void:
+	if not graphics_settings.has(setting):
+		return
+	match setting:
+		"resolution_scale":
+			var scale := float(value)
+			if not is_equal_approx(scale, 0.5) and not is_equal_approx(scale, 0.75) and not is_equal_approx(scale, 1.0):
+				return
+			graphics_settings[setting] = scale
+		"fps_limit":
+			var fps := int(value)
+			if fps not in [0, 30, 60, 90, 120, 144]:
+				return
+			graphics_settings[setting] = fps
 	_save_settings()
 
 func start_music() -> void:
@@ -190,6 +210,14 @@ func _load_settings() -> void:
 		volumes[channel] = clampf(float(config.get_value("audio", channel, volumes[channel])), 0.0, 1.0)
 	for option in display_options.keys():
 		display_options[option] = bool(config.get_value("display", option, display_options[option]))
+	for setting in graphics_settings.keys():
+		var value: Variant = config.get_value("display", setting, graphics_settings[setting])
+		if setting == "resolution_scale":
+			var scale := float(value)
+			if is_equal_approx(scale, 0.5) or is_equal_approx(scale, 0.75) or is_equal_approx(scale, 1.0):
+				graphics_settings[setting] = scale
+		elif int(value) in [0, 30, 60, 90, 120, 144]:
+			graphics_settings[setting] = int(value)
 
 func _save_settings() -> void:
 	if settings_path.is_empty():
@@ -199,6 +227,8 @@ func _save_settings() -> void:
 		config.set_value("audio", channel, volumes[channel])
 	for option in display_options.keys():
 		config.set_value("display", option, display_options[option])
+	for setting in graphics_settings.keys():
+		config.set_value("display", setting, graphics_settings[setting])
 	var error := config.save(settings_path)
 	if error != OK:
 		push_warning("No se pudieron guardar los ajustes de audio: %s" % error_string(error))

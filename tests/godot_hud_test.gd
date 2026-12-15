@@ -84,6 +84,7 @@ func _initialize() -> void:
 	pause_key.keycode = KEY_P
 	scene._unhandled_key_input(pause_key)
 	assert(scene.paused)
+	assert(not scene.controls_label.visible)
 	assert(scene.pause_restart_button.visible)
 	assert(scene.menu_button.visible)
 	assert(scene.menu_button.text == "MENÚ PRINCIPAL")

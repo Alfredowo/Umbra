@@ -36,6 +36,7 @@ const FOCUS_DRAIN_RATE := 8.0
 const FOCUS_TIME_SCALE := 0.35
 const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
+const MIN_MENU_WINDOW_SCALE := 0.85
 const ACTOR_INDEX_CELL_SIZE := 128.0
 const HUD_SCALE := 1.25
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
@@ -91,6 +92,11 @@ var settings_screen: ColorRect
 var settings_sliders: Dictionary = {}
 var offscreen_indicators_enabled := true
 var fullscreen_effects_enabled := true
+var reduced_effects_enabled := false
+var resolution_scale := 1.0
+var fps_limit := 0
+var base_camera_zoom := Vector2.ONE
+var graphics_selectors: Dictionary = {}
 var test_room_button: Button
 var test_panel: PanelContainer
 var test_enemy_select: OptionButton
@@ -113,6 +119,8 @@ var armor_icons: Array[TextureRect] = []
 var armor_feedback_timer := 0.0
 var focus_feedback_timer := 0.0
 var hud_root: Control
+var menu_center: CenterContainer
+var settings_center: CenterContainer
 var vitals_row: HBoxContainer
 var resources_row: HBoxContainer
 var weapon_panel: PanelContainer
@@ -147,6 +155,11 @@ static func ui_scale_for_window(window_size: Vector2i) -> float:
 	var ratio := minf(float(window_size.x) / REFERENCE_WINDOW_SIZE.x, float(window_size.y) / REFERENCE_WINDOW_SIZE.y)
 	return maxf(1.0, floorf(ratio * 4.0) / 4.0)
 
+static func menu_scale_for_window(window_size: Vector2i, render_scale: float) -> float:
+	var ratio := minf(float(window_size.x) / REFERENCE_WINDOW_SIZE.x, float(window_size.y) / REFERENCE_WINDOW_SIZE.y)
+	var responsive_ratio := clampf((ratio - 2.0 / 3.0) * 3.0, 0.0, 1.0)
+	return lerpf(MIN_MENU_WINDOW_SCALE, 1.0, responsive_ratio) * render_scale
+
 static func toggled_window_mode(mode: int) -> int:
 	return DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN
 
@@ -164,26 +177,50 @@ static func initial_kid_group_size(roll: float) -> int:
 func _apply_hud_scale() -> void:
 	if hud_root == null:
 		return
-	hud_root.scale = Vector2(HUD_SCALE, HUD_SCALE)
+	var hud_scale := HUD_SCALE * resolution_scale
+	hud_root.scale = Vector2.ONE * hud_scale
 	hud_root.position = Vector2.ZERO
-	hud_root.size = get_viewport_rect().size / HUD_SCALE
+	hud_root.size = get_viewport_rect().size / hud_scale
+
+func _apply_resolution_ui_scale() -> void:
+	var menu_scale := menu_scale_for_window(get_window().size, resolution_scale)
+	var viewport_size := get_viewport_rect().size
+	for center in [menu_center, settings_center]:
+		if center == null:
+			continue
+		center.scale = Vector2.ONE * menu_scale
+		center.pivot_offset = center.size * 0.5
+		var overflow: Vector2 = (center.size - viewport_size).max(Vector2.ZERO)
+		center.position = -overflow * 0.5
 
 func _update_display_scale() -> void:
 	var window := get_window()
 	window.min_size = MIN_WINDOW_SIZE
 	if window.size.x < MIN_WINDOW_SIZE.x or window.size.y < MIN_WINDOW_SIZE.y:
 		window.size = window.size.max(MIN_WINDOW_SIZE)
-	window.content_scale_factor = ui_scale_for_window(window.size)
+	if resolution_scale < 1.0:
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		window.content_scale_size = window.size
+		window.content_scale_factor = ui_scale_for_window(window.size) / resolution_scale
+	else:
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+		window.content_scale_factor = ui_scale_for_window(window.size)
 	var camera: Camera2D = player.get_node("Camera2D")
+	camera.zoom = base_camera_zoom * resolution_scale
+	if aim_cursor != null:
+		aim_cursor.scale = Vector2.ONE * resolution_scale
 	var limits := camera_limit_rect(get_viewport_rect().size / camera.zoom)
 	camera.limit_left = limits.position.x
 	camera.limit_top = limits.position.y
 	camera.limit_right = limits.end.x
 	camera.limit_bottom = limits.end.y
 	_apply_hud_scale()
+	_apply_resolution_ui_scale()
 
 func _ready() -> void:
 	player.city_world = city
+	base_camera_zoom = (player.get_node("Camera2D") as Camera2D).zoom
 	get_window().size_changed.connect(_update_display_scale)
 	_update_display_scale()
 	city.z_index = -1
@@ -196,7 +233,13 @@ func _ready() -> void:
 	add_child(audio_manager)
 	offscreen_indicators_enabled = audio_manager.get_display_option("offscreen_indicators")
 	fullscreen_effects_enabled = audio_manager.get_display_option("fullscreen_effects")
+	reduced_effects_enabled = audio_manager.get_display_option("reduced_effects")
+	resolution_scale = float(audio_manager.get_graphics_setting("resolution_scale"))
+	fps_limit = int(audio_manager.get_graphics_setting("fps_limit"))
+	Engine.max_fps = fps_limit
+	city.set_reduced_glow_transparency(reduced_effects_enabled)
 	_create_interface()
+	_update_display_scale()
 	_spawn_menu_preview_kids()
 
 func _create_lamp_posts() -> void:
@@ -441,13 +484,14 @@ func _create_interface() -> void:
 	boost_material.shader = preload("res://shaders/sugar_glow.gdshader")
 	boost_glow.material = boost_material
 	layer.add_child(boost_glow)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(center)
+	menu_center = CenterContainer.new()
+	menu_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_center.resized.connect(_apply_resolution_ui_scale)
+	overlay.add_child(menu_center)
 	var layout := VBoxContainer.new()
 	layout.custom_minimum_size = Vector2(620, 0)
 	layout.add_theme_constant_override("separation", 18)
-	center.add_child(layout)
+	menu_center.add_child(layout)
 	title_label = Label.new()
 	title_label.text = "UMBRA"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -640,6 +684,7 @@ func _create_aim_cursor(layer: CanvasLayer) -> void:
 	aim_cursor = AimCursorScript.new()
 	aim_cursor.custom_minimum_size = Vector2(30, 30)
 	aim_cursor.size = Vector2(30, 30)
+	aim_cursor.scale = Vector2.ONE * resolution_scale
 	aim_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	aim_cursor.visible = false
 	layer.add_child(aim_cursor)
@@ -655,11 +700,12 @@ func _sync_aim_cursor() -> void:
 	aim_cursor.visible = active
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if active else Input.MOUSE_MODE_VISIBLE
 	if active:
+		var cursor_offset := aim_cursor.size * resolution_scale / 2.0
 		if auto_aim_active and is_instance_valid(auto_aim_target):
 			var target_screen_position: Vector2 = get_viewport().get_canvas_transform() * auto_aim_target.global_position
-			aim_cursor.position = target_screen_position - aim_cursor.size / 2.0
+			aim_cursor.position = target_screen_position - cursor_offset
 		else:
-			aim_cursor.position = get_viewport().get_mouse_position() - aim_cursor.size / 2.0
+			aim_cursor.position = get_viewport().get_mouse_position() - cursor_offset
 
 func _sync_boost_visuals() -> void:
 	if boost_glow == null or energy_bar == null:
@@ -853,12 +899,17 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	settings_screen.mouse_filter = Control.MOUSE_FILTER_STOP
 	settings_screen.visible = false
 	layer.add_child(settings_screen)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	settings_screen.add_child(center)
+	settings_center = CenterContainer.new()
+	settings_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_center.resized.connect(_apply_resolution_ui_scale)
+	settings_screen.add_child(settings_center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(460, 0)
-	center.add_child(panel)
+	panel.custom_minimum_size = Vector2(520, 0)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, 640)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	settings_center.add_child(scroll)
+	scroll.add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 18)
 	panel.add_child(content)
@@ -873,6 +924,9 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_volume_slider(content, "VOLUMEN GENERAL", "master")
 	_add_settings_toggle(content, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
 	_add_settings_toggle(content, "Efectos visuales", "fullscreen_effects", fullscreen_effects_enabled)
+	_add_settings_toggle(content, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
+	_add_graphics_selector(content, "ESCALA DE RESOLUCIÓN", "resolution_scale", ["100%", "75%", "50%"], [1.0, 0.75, 0.5])
+	_add_graphics_selector(content, "LÍMITE DE FPS", "fps_limit", ["Sin límite", "30", "60", "90", "120", "144"], [0, 30, 60, 90, 120, 144])
 	var keys := Label.new()
 	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · P / Esc pausa"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -925,6 +979,43 @@ func _set_display_option(option: String, enabled: bool) -> void:
 		"fullscreen_effects":
 			fullscreen_effects_enabled = enabled
 			_sync_fullscreen_effect_visibility()
+		"reduced_effects":
+			reduced_effects_enabled = enabled
+			city.set_reduced_glow_transparency(enabled)
+			player.queue_redraw()
+			player.afterimage_layer.queue_redraw()
+
+func is_reduced_effects_enabled() -> bool:
+	return reduced_effects_enabled
+
+func _add_graphics_selector(parent: VBoxContainer, title: String, setting: String, labels: Array, values: Array) -> void:
+	var control := VBoxContainer.new()
+	control.add_theme_constant_override("separation", 4)
+	parent.add_child(control)
+	var heading := Label.new()
+	heading.text = title
+	control.add_child(heading)
+	var selector := OptionButton.new()
+	var selected_index := 0
+	var current_value: Variant = audio_manager.get_graphics_setting(setting)
+	for index in labels.size():
+		selector.add_item(str(labels[index]))
+		if is_equal_approx(float(values[index]), float(current_value)):
+			selected_index = index
+	selector.select(selected_index)
+	selector.item_selected.connect(func(index: int) -> void: _set_graphics_setting(setting, values[index]))
+	control.add_child(selector)
+	graphics_selectors[setting] = selector
+
+func _set_graphics_setting(setting: String, value: Variant) -> void:
+	audio_manager.set_graphics_setting(setting, value)
+	match setting:
+		"resolution_scale":
+			resolution_scale = float(audio_manager.get_graphics_setting(setting))
+			_update_display_scale()
+		"fps_limit":
+			fps_limit = int(audio_manager.get_graphics_setting(setting))
+			Engine.max_fps = fps_limit
 
 func _sync_fullscreen_effect_visibility() -> void:
 	if focus_glow != null:
@@ -2392,6 +2483,7 @@ func _reset_run() -> void:
 
 func _set_paused(value: bool) -> void:
 	paused = value
+	controls_label.visible = started and not over and not value
 	player.active = not value
 	test_panel.visible = test_mode and started and not value and not over
 	settings_button.visible = value

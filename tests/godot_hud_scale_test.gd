@@ -4,9 +4,15 @@ const MainScript := preload("res://scripts/main.gd")
 const PICKUP := preload("res://assets/sprites/pickup-atlas.webp")
 
 func _initialize() -> void:
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1280, 720), 1.0), 0.85))
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1600, 900), 1.0), 0.925))
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1920, 1080), 1.0), 1.0))
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1280, 720), 0.75), 0.6375))
 	var scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	scene.audio_manager.settings_path = ""
+	scene._set_graphics_setting("resolution_scale", 1.0)
 	scene._start_game()
 	var player = scene.player
 
@@ -39,6 +45,9 @@ func _initialize() -> void:
 	# Every gameplay HUD element lives in a root scaled up from the base layout.
 	assert(MainScript.HUD_SCALE >= 1.2)
 	assert(scene.hud_root.scale == Vector2(MainScript.HUD_SCALE, MainScript.HUD_SCALE))
+	var expected_menu_scale := MainScript.menu_scale_for_window(scene.get_window().size, 1.0)
+	assert(scene.menu_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
+	assert(scene.settings_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
 	var view: Vector2 = scene.get_viewport_rect().size
 	assert(scene.hud_root.size.is_equal_approx(view / MainScript.HUD_SCALE))
 	for item in scene.gameplay_hud:
@@ -46,6 +55,29 @@ func _initialize() -> void:
 	assert(not scene.hud_root.is_ancestor_of(scene.aim_cursor))
 	assert(scene.hud_root.is_ancestor_of(scene.test_panel))
 	assert(scene.hud_root.get_global_rect().size.is_equal_approx(view))
+
+	# Lower internal resolution must not enlarge the HUD or cursor on the window.
+	scene._set_graphics_setting("resolution_scale", 0.75)
+	var scaled_view: Vector2 = scene.get_viewport_rect().size
+	var scaled_hud_factor := MainScript.HUD_SCALE * 0.75
+	expected_menu_scale = MainScript.menu_scale_for_window(scene.get_window().size, 0.75)
+	assert(scene.menu_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
+	assert(scene.settings_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
+	assert(scene.hud_root.scale.is_equal_approx(Vector2.ONE * scaled_hud_factor))
+	assert(scene.hud_root.size.is_equal_approx(scaled_view / scaled_hud_factor))
+	assert(scene.hud_root.get_global_rect().size.is_equal_approx(scaled_view))
+	assert(scene.aim_cursor.scale.is_equal_approx(Vector2.ONE * 0.75))
+	scene._set_graphics_setting("resolution_scale", 0.5)
+	scene._open_settings()
+	await process_frame
+	await process_frame
+	var settings_scroll: ScrollContainer = scene.settings_center.get_child(0)
+	var settings_viewport: Rect2 = scene.get_viewport_rect()
+	var settings_rect: Rect2 = settings_scroll.get_global_rect()
+	assert(is_equal_approx(scene.settings_center.get_global_rect().get_center().y, settings_viewport.size.y * 0.5))
+	assert(settings_rect.position.y >= 0.0)
+	assert(settings_rect.end.y <= settings_viewport.size.y)
+	scene._set_graphics_setting("resolution_scale", 1.0)
 
 	# The area outside the map keeps the web's apparent tile size (256 px at zoom 1 is about 150 units at zoom 1.7).
 	assert(CityWorld.EXTERIOR_FLOOR_TILE == 150.0)
