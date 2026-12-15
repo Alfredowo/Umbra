@@ -20,7 +20,11 @@ func _initialize() -> void:
 	assert(scene.boost_bar.offset_right == 90.0)
 	assert(scene.focus_bar.offset_left == -90.0)
 	assert(scene.focus_bar.offset_right == 90.0)
-	assert(scene.hud_label.offset_top >= scene.focus_bar.offset_bottom + 6.0)
+	var pickup_toast_label_found := false
+	for item in scene.gameplay_hud:
+		if item is Label and is_equal_approx(item.anchor_left, 0.25) and is_equal_approx(item.anchor_right, 0.75):
+			pickup_toast_label_found = true
+	assert(not pickup_toast_label_found, "Pickup and status toast text should not be shown above the game")
 	assert(scene.heals_item.get_child(0) is TextureRect)
 	assert(scene.candies_item.get_child(0) is TextureRect)
 	assert(scene.waves_item.get_child(0).has_method("draw_wave_icon"))

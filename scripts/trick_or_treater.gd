@@ -12,7 +12,8 @@ const BLOCK_SIZE := 640.0
 
 const SPACING := 30.0
 const CROWD_COLLISION_LAYER := 8
-const COLLISION_NUDGE := 4.0
+const CROWD_SIDESTEP_DISTANCE := SPACING * 0.7
+const CROWD_SIDESTEP_SPEED := WALK_SPEED * 1.5
 const NAV_CELL_SIZE := 16.0
 const PATH_SAMPLE_STEP := 8.0
 const MAP_EDGE_RADIUS := 0.0
@@ -22,6 +23,8 @@ var route := PackedVector2Array()
 var route_target := Vector2.INF
 var path_blocked_sample := 0
 var crowd_area: Area2D
+var crowd_sidestep_direction := Vector2.ZERO
+var crowd_sidestep_remaining := 0.0
 
 func _ready() -> void:
 	add_to_group("walking_kids")
@@ -54,12 +57,25 @@ func _on_crowd_area_entered(area: Area2D) -> void:
 		_handle_crowd_collision(other)
 
 func _handle_crowd_collision(other: Node2D) -> void:
-	var away := global_position - other.global_position
-	if away.length_squared() < 0.001:
-		away = Vector2.RIGHT if get_instance_id() < other.get_instance_id() else Vector2.LEFT
-	var candidate := global_position + away.normalized() * COLLISION_NUDGE
-	if city_world == null or not _blocked(candidate):
-		global_position = candidate
+	if other == null or crowd_sidestep_remaining > 0.0:
+		return
+	var self_goes_first := get_instance_id() < other.get_instance_id()
+	var first_position := global_position if self_goes_first else other.global_position
+	var second_position := other.global_position if self_goes_first else global_position
+	var axis := second_position - first_position
+	if axis.length_squared() < 0.001:
+		axis = Vector2.RIGHT
+	else:
+		axis = axis.normalized()
+	var side := axis.orthogonal()
+	if not self_goes_first:
+		side = -side
+	if city_world != null and _blocked(global_position + side * CROWD_SIDESTEP_DISTANCE):
+		side = -side
+		if _blocked(global_position + side * CROWD_SIDESTEP_DISTANCE):
+			return
+	crowd_sidestep_direction = side
+	crowd_sidestep_remaining = CROWD_SIDESTEP_DISTANCE
 
 var kind := "kid"
 var city_world: CityWorld
@@ -150,7 +166,9 @@ func _physics_process(delta: float) -> void:
 	emerging_timer = maxf(0.0, emerging_timer - delta)
 	if game.alerted:
 		going_home = true
-	if going_home:
+	if _advance_crowd_sidestep(delta):
+		moving = true
+	elif going_home:
 		if global_position.distance_to(home_position) < 16.0:
 			game.remove_kid(self)
 			return
@@ -174,6 +192,21 @@ func _physics_process(delta: float) -> void:
 			_move_toward(visit_position, WALK_SPEED * delta)
 	if was_emerging or _animation_frame() != previous_frame:
 		queue_redraw()
+
+func _advance_crowd_sidestep(delta: float) -> bool:
+	if crowd_sidestep_remaining <= 0.0:
+		return false
+	var step_distance := minf(crowd_sidestep_remaining, CROWD_SIDESTEP_SPEED * delta)
+	var candidate := global_position + crowd_sidestep_direction * step_distance
+	if city_world != null and _blocked(candidate):
+		crowd_sidestep_remaining = 0.0
+		crowd_sidestep_direction = Vector2.ZERO
+		return false
+	global_position = candidate
+	crowd_sidestep_remaining = maxf(0.0, crowd_sidestep_remaining - step_distance)
+	if crowd_sidestep_remaining == 0.0:
+		crowd_sidestep_direction = Vector2.ZERO
+	return true
 
 func _blocked(point: Vector2) -> bool:
 	return city_world.is_position_blocked(point, COLLISION_RADIUS, FOOT_OFFSET)
