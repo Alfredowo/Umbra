@@ -11,6 +11,7 @@ const FOOT_OFFSET := CityWorld.PLAYER_FOOT_OFFSET
 const BLOCK_SIZE := 640.0
 
 const SPACING := 30.0
+const MIN_CROWD_SEPARATION := 18.0
 const CROWD_COLLISION_LAYER := 8
 const CROWD_SIDESTEP_DISTANCE := SPACING * 0.7
 const CROWD_SIDESTEP_SPEED := WALK_SPEED * 1.5
@@ -20,11 +21,14 @@ const MAP_EDGE_RADIUS := 0.0
 const HOME_ARRIVAL_RADIUS := 4.0
 const HOME_FADE_DURATION := 0.48
 const PLAYER_AVOID_RADIUS := 54.0
+const PLAYER_HOME_BLOCK_RADIUS := 58.0
+const FLEE_RETREAT_DISTANCE := 76.0
 const GROUP_DOOR_SPACING := 34.0
 const FOOT := Vector2(0, FOOT_OFFSET)
 var navigation: AStarGrid2D
 var route := PackedVector2Array()
 var route_target := Vector2.INF
+var route_goal := Vector2.INF
 var path_blocked_sample := 0
 var crowd_area: Area2D
 var crowd_sidestep_direction := Vector2.ZERO
@@ -34,6 +38,10 @@ var group_offset_x := 0.0
 var group_leader := false
 var fleeing_home := false
 var home_fade_timer := 0.0
+var retreating_from_player := false
+var retreat_target := Vector2.ZERO
+var waiting_for_player_to_clear_home := false
+var blocked_home_target := Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("walking_kids")
@@ -68,7 +76,9 @@ func _on_crowd_area_entered(area: Area2D) -> void:
 func _handle_crowd_collision(other: Node2D) -> void:
 	if other == null or crowd_sidestep_remaining > 0.0:
 		return
-	if (waiting_at_house and not going_home) or (other.get("waiting_at_house") == true and other.get("going_home") != true):
+	var distance := global_position.distance_to(other.global_position)
+	var either_waiting: bool = (waiting_at_house and not going_home) or (other.get("waiting_at_house") == true and other.get("going_home") != true)
+	if either_waiting and distance >= MIN_CROWD_SEPARATION:
 		return
 	var self_goes_first := get_instance_id() < other.get_instance_id()
 	var first_position := global_position if self_goes_first else other.global_position
@@ -110,7 +120,10 @@ var reality_flash_reveal := 0.0
 
 static func building_exit(building: Dictionary) -> Vector2:
 	var rect: Rect2 = building["rect"]
-	return rect.position + Vector2(rect.size.x / 2.0, rect.size.y + 29.0)
+	var facade := int(building.get("facade", -1))
+	var door_ratios := [0.68, 0.68, 0.55, 0.70]
+	var door_ratio: float = door_ratios[facade] if facade >= 0 and facade < door_ratios.size() else 0.5
+	return rect.position + Vector2(rect.size.x * door_ratio, rect.size.y + 29.0)
 
 static func should_drop_knife(roll: float) -> bool:
 	return roll < 0.14
@@ -169,10 +182,21 @@ func configure(world: CityWorld, owner, visit: Dictionary, home: Dictionary, off
 		group_state["members"] = members
 	group_offset_x = (float(member_index) - float(member_count - 1) * 0.5) * GROUP_DOOR_SPACING
 	visit_position = _door_position(visit)
-	home_position = building_exit(home) + Vector2(group_offset_x, 0.0)
+	home_position = building_exit(home)
 	position = visit_position
 	house_wait = rng.randf_range(2.0, 5.0)
 	monster_variant = variant
+
+func start_fleeing(player_position: Vector2) -> void:
+	if fleeing_home:
+		return
+	fleeing_home = true
+	going_home = true
+	waiting_at_house = false
+	crowd_sidestep_remaining = 0.0
+	crowd_sidestep_direction = Vector2.ZERO
+	retreat_target = _choose_retreat_target(player_position, FLEE_RETREAT_DISTANCE)
+	retreating_from_player = true
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -192,9 +216,31 @@ func _physics_process(delta: float) -> void:
 	emerging_timer = maxf(0.0, emerging_timer - delta)
 	if fleeing_home:
 		going_home = true
-	if not (waiting_at_house and not going_home) and _advance_crowd_sidestep(delta):
+	if _advance_crowd_sidestep(delta):
 		moving = true
 	elif going_home:
+		var player_position: Vector2 = game.player.global_position
+		if _player_blocks_home_route(player_position):
+			if not waiting_for_player_to_clear_home:
+				waiting_for_player_to_clear_home = true
+				blocked_home_target = _choose_retreat_target(player_position, FLEE_RETREAT_DISTANCE)
+			if global_position.distance_to(blocked_home_target) > HOME_ARRIVAL_RADIUS:
+				moving = true
+				_move_toward(blocked_home_target, WALK_SPEED * 1.35 * delta)
+			else:
+				moving = false
+			_queue_animation_redraw(previous_frame, was_emerging)
+			return
+		waiting_for_player_to_clear_home = false
+		blocked_home_target = Vector2.ZERO
+		if retreating_from_player:
+			if global_position.distance_to(retreat_target) <= HOME_ARRIVAL_RADIUS:
+				retreating_from_player = false
+			else:
+				moving = true
+				_move_toward(retreat_target, WALK_SPEED * 1.35 * delta)
+				_queue_animation_redraw(previous_frame, was_emerging)
+				return
 		if can_enter_home(global_position.distance_to(home_position)):
 			home_fade_timer += delta
 			moving = false
@@ -236,8 +282,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			moving = true
 			_move_toward(visit_position, WALK_SPEED * delta)
-	if was_emerging or _animation_frame() != previous_frame:
-		queue_redraw()
+	_queue_animation_redraw(previous_frame, was_emerging)
 
 func _advance_crowd_sidestep(delta: float) -> bool:
 	if crowd_sidestep_remaining <= 0.0:
@@ -355,28 +400,159 @@ static func _mark_navigation_cells(grid: AStarGrid2D, bounds: Rect2, radius: flo
 
 func _move_toward(target: Vector2, max_step: float) -> void:
 	if navigation == null:
-		# Share the static collision grid between children in the same city.
-		if city_world.has_meta("kid_navigation"):
-			navigation = city_world.get_meta("kid_navigation")
-		else:
-			navigation = _build_navigation()
-			city_world.set_meta("kid_navigation", navigation)
+		navigation = _get_navigation()
 	if route_target != target:
 		route_target = target
-		route = navigation.get_point_path(Vector2i(global_position / NAV_CELL_SIZE), Vector2i(target / NAV_CELL_SIZE))
+		path_blocked_sample = 0
+		var start_cell := Vector2i(global_position / NAV_CELL_SIZE)
+		var start_point := global_position
+		if navigation.is_point_solid(start_cell):
+			start_point = _nearest_navigation_point(global_position)
+		var target_cell := Vector2i(target / NAV_CELL_SIZE)
+		route_goal = target if not navigation.is_point_solid(target_cell) and not _blocked(target) else _nearest_navigation_point(target, target)
+		if start_point.is_finite() and route_goal.is_finite():
+			route = navigation.get_point_path(Vector2i(start_point / NAV_CELL_SIZE), Vector2i(route_goal / NAV_CELL_SIZE))
+			if start_point.distance_to(global_position) > 1.0:
+				route.insert(0, start_point)
+		else:
+			route = PackedVector2Array()
 	while not route.is_empty() and global_position.distance_to(route[0]) < 3.0:
 		route.remove_at(0)
-	var waypoint := target if route.is_empty() else route[0]
+	var waypoint := route_goal if route.is_empty() else route[0]
+	if not waypoint.is_finite():
+		moving = false
+		return
 	if waypoint != target and _direct_path_is_clear(global_position, target):
 		waypoint = target
 	var offset := waypoint - global_position
 	var direction := offset.normalized()
 	var candidate := global_position + direction * minf(max_step, offset.length())
+	var previous_position := global_position
 	if not _blocked(candidate):
 		global_position = candidate
+	else:
+		# Grid paths can graze an obstacle between cell centers. Step around the
+		# obstruction and rebuild the route from the new cell on the next frame.
+		var best_candidate := global_position
+		var best_distance := global_position.distance_squared_to(waypoint)
+		for angle in [30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 135.0, -135.0]:
+			var alternate := global_position + direction.rotated(deg_to_rad(angle)) * minf(max_step, offset.length())
+			if _blocked(alternate):
+				continue
+			var distance_to_waypoint := alternate.distance_squared_to(waypoint)
+			if distance_to_waypoint < best_distance:
+				best_candidate = alternate
+				best_distance = distance_to_waypoint
+		if best_candidate != global_position:
+			global_position = best_candidate
+			route_target = Vector2.INF
+			route.clear()
+	moving = global_position.distance_squared_to(previous_position) > 0.0001
+	if moving and _animation_frame() == 0:
+		queue_redraw()
+
+func _nearest_navigation_point(origin: Vector2, connected_target := Vector2.INF) -> Vector2:
+	var origin_cell := Vector2i(origin / NAV_CELL_SIZE)
+	for radius in range(1, 9):
+		var best_point := Vector2.INF
+		var best_distance := INF
+		for y in range(origin_cell.y - radius, origin_cell.y + radius + 1):
+			for x in range(origin_cell.x - radius, origin_cell.x + radius + 1):
+				if maxi(abs(x - origin_cell.x), abs(y - origin_cell.y)) != radius:
+					continue
+				var cell := Vector2i(x, y)
+				if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):
+					continue
+				var candidate := navigation.get_point_position(cell)
+				if _blocked(candidate):
+					continue
+				if connected_target.is_finite() and not _direct_path_is_clear(candidate, connected_target):
+					continue
+				var distance := candidate.distance_squared_to(origin)
+				if distance < best_distance:
+					best_point = candidate
+					best_distance = distance
+		if best_point.is_finite():
+			return best_point
+	return Vector2.INF
+
+func _get_navigation() -> AStarGrid2D:
+	if city_world.has_meta("kid_navigation"):
+		return city_world.get_meta("kid_navigation")
+	var grid := _build_navigation()
+	city_world.set_meta("kid_navigation", grid)
+	return grid
+
+func _queue_animation_redraw(previous_frame: int, was_emerging: bool) -> void:
+	if was_emerging or _animation_frame() != previous_frame:
+		queue_redraw()
 
 func _door_position(building: Dictionary) -> Vector2:
-	return building_exit(building) + Vector2(group_offset_x, 0.0)
+	var door := building_exit(building)
+	var preferred := door + Vector2(group_offset_x, 0.0)
+	if city_world == null:
+		return preferred
+	var grid := _get_navigation()
+	if not _blocked(preferred) and not grid.is_point_solid(Vector2i(preferred / NAV_CELL_SIZE)) and not _overlaps_group_door_slot(preferred, building):
+		return preferred
+	# Lamps and neighboring facades can occupy the straight line in front of a
+	# doorway. Search nearby sidewalk for a walkable point that still leads to it.
+	var offsets: Array[Vector2] = []
+	for street_offset in [0.0, 16.0, 32.0, 48.0, 64.0]:
+		for side_offset in [group_offset_x, group_offset_x + 16.0, group_offset_x - 16.0, group_offset_x + 32.0, group_offset_x - 32.0, group_offset_x + 48.0, group_offset_x - 48.0, group_offset_x + 64.0, group_offset_x - 64.0]:
+			offsets.append(Vector2(side_offset, street_offset))
+	var best_candidate := preferred
+	var best_distance := INF
+	for offset in offsets:
+		var candidate: Vector2 = door + offset
+		var distance_to_preferred := candidate.distance_squared_to(preferred)
+		if distance_to_preferred > 100.0 * 100.0 or distance_to_preferred >= best_distance:
+			continue
+		if _blocked(candidate) or grid.is_point_solid(Vector2i(candidate / NAV_CELL_SIZE)) or not _direct_path_is_clear(candidate, door) or _overlaps_group_door_slot(candidate, building):
+			continue
+		best_candidate = candidate
+		best_distance = distance_to_preferred
+	return best_candidate
+
+func _overlaps_group_door_slot(candidate: Vector2, building: Dictionary) -> bool:
+	for member in group_state.get("members", []):
+		if member == self or not is_instance_valid(member) or member.visit_building != building:
+			continue
+		if member.visit_position != Vector2.ZERO and candidate.distance_to(member.visit_position) < MIN_CROWD_SEPARATION:
+			return true
+	return false
+
+func _player_blocks_home_route(player_position: Vector2) -> bool:
+	if player_position.distance_to(home_position) <= PLAYER_HOME_BLOCK_RADIUS:
+		return true
+	var route_to_home := home_position - global_position
+	var route_length_squared := route_to_home.length_squared()
+	if route_length_squared <= 0.001:
+		return false
+	var projection := (player_position - global_position).dot(route_to_home)
+	if projection <= 0.0 or projection >= route_length_squared:
+		return false
+	var closest_point := global_position + route_to_home * (projection / route_length_squared)
+	return closest_point.distance_to(player_position) < PLAYER_AVOID_RADIUS
+
+func _choose_retreat_target(player_position: Vector2, distance: float) -> Vector2:
+	var away := global_position - player_position
+	if away.length_squared() < 0.001:
+		away = Vector2.UP
+	else:
+		away = away.normalized()
+	var best_target := global_position + away * distance
+	var best_score := -INF
+	for index in 24:
+		var direction := away.rotated(TAU * float(index) / 24.0)
+		var candidate := global_position + direction * distance
+		if _blocked(candidate) or not _direct_path_is_clear(global_position, candidate):
+			continue
+		var score := direction.dot(away)
+		if score > best_score:
+			best_score = score
+			best_target = candidate
+	return best_target
 
 func _advance_group_routine(delta: float) -> void:
 	var members: Array = group_state.get("members", [])

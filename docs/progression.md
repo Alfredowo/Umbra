@@ -6,7 +6,7 @@ Los umbrales y probabilidades de este documento describen el prototipo y pueden 
 
 ### Niños
 
-- Vida: **1**; velocidad de movimiento entre edificios: **34 unidades/s**. En cada edificio esperan un tiempo aleatorio de **2–5 s** antes de dirigirse a otro edificio cercano. Al atacar a un niño, solo los niños visibles en ese momento huyen a casa; los grupos no asustados comparten destino y recorren juntos las puertas. Los niños asustados regresan a **1.35×** su velocidad (**45.9 unidades/s**), evitan al jugador y desaparecen con un desvanecido de **0.48 s** al alcanzar la entrada.
+- Vida: **1**; velocidad de movimiento entre edificios: **34 unidades/s**. En cada edificio esperan un tiempo aleatorio de **2–5 s** antes de dirigirse a otro edificio cercano. Al atacar a un niño visible, el golpe daña al objetivo y hace huir a los demás niños visibles. Los grupos no asustados comparten destino y recorren juntos las puertas. Los niños asustados se alejan primero del jugador y, si este bloquea el camino, esperan a que se aparte; después regresan a **1.35×** su velocidad (**45.9 unidades/s**) y desaparecen con un desvanecido de **0.48 s** al alcanzar la entrada.
 - El punto de salida se calcula como el centro horizontal del edificio (`edificio.x + ancho/2`) y **29 unidades** más abajo de `edificio.y`. Al huir, se desvanecen durante **0.48 s** al llegar a un radio de **4 unidades** de la puerta de su casa asignada. La aparición gradual dura **0.55 s**.
 - Puntaje por derrota: **50**.
 - Al tocar al jugador muestran el destello rojo de daño, sin reducir su vida.
