@@ -38,6 +38,7 @@ const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
 const MIN_MENU_WINDOW_SCALE := 0.85
 const ACTOR_INDEX_CELL_SIZE := 128.0
+const MAX_ACTOR_COLLISION_DISTANCE := 76.0
 const HUD_SCALE := 1.25
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
@@ -323,6 +324,88 @@ func actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
 		return a.get_instance_id() < b.get_instance_id()
 	)
 	return actors
+
+func _actors_share_collision_group(first: Node2D, second: Node2D) -> bool:
+	return (first.get("airborne") == true) == (second.get("airborne") == true)
+
+func _actor_collision_radius(actor: Node2D) -> float:
+	var radius: Variant = actor.get("actor_radius")
+	return float(radius) if radius != null else 0.0
+
+func enemy_separation_vector(actor: Node2D) -> Vector2:
+	var separation := Vector2.ZERO
+	var actor_radius := _actor_collision_radius(actor)
+	var search_bounds := Rect2(actor.global_position - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0)
+	for other in actors_in_bounds(search_bounds):
+		if other == actor or not _actors_share_collision_group(actor, other) or other.get("health") == null or other.health <= 0:
+			continue
+		var offset: Vector2 = actor.global_position - other.global_position
+		var distance := offset.length()
+		var minimum_distance := actor_radius + _actor_collision_radius(other)
+		if distance >= minimum_distance:
+			continue
+		var away := offset / distance if distance >= 1.0 else (Vector2.RIGHT if actor.get_instance_id() > other.get_instance_id() else Vector2.LEFT)
+		separation += away * (minimum_distance - distance) / minimum_distance
+	return separation
+
+func enemy_actors_are_crowded(actor: Node2D) -> bool:
+	return enemy_group_position_is_crowded(actor.global_position, _actor_collision_radius(actor), actor.get("airborne") == true, actor)
+
+func enemy_group_position_is_crowded(position: Vector2, radius: float, airborne: bool, excluded_actor: Node2D = null) -> bool:
+	var search_bounds := Rect2(position - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0)
+	for other in actors_in_bounds(search_bounds):
+		if other == excluded_actor or (other.get("airborne") == true) != airborne or other.get("health") == null or other.health <= 0:
+			continue
+		if position.distance_to(other.global_position) < radius + _actor_collision_radius(other):
+			return true
+	return false
+
+func _enemy_position_is_blocked(actor: Node2D, candidate: Vector2) -> bool:
+	if actor.get("airborne") == true or actor.get("intangible") == true:
+		return false
+	if actor is PoliceScript:
+		return actor._is_position_blocked(candidate)
+	if actor is KidScript:
+		return actor._blocked(candidate)
+	return false
+
+func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector2:
+	var step_length := requested_step.length()
+	if step_length <= 0.0001:
+		return Vector2.ZERO
+	var direction := requested_step / step_length
+	var options: Array[Vector2] = [
+		direction, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
+		Vector2(0.707, 0.707), Vector2(-0.707, 0.707), Vector2(-0.707, -0.707), Vector2(0.707, -0.707)
+	]
+	options.sort_custom(func(first: Vector2, second: Vector2) -> bool: return first.dot(direction) > second.dot(direction))
+	var separation := enemy_separation_vector(actor)
+	if separation.length_squared() > 0.0:
+		options.push_front(separation)
+	var actor_radius := _actor_collision_radius(actor)
+	var start_position: Vector2 = actor.global_position
+	for option in options:
+		if option.length_squared() <= 0.0001:
+			continue
+		var candidate := start_position + option.normalized() * step_length
+		if _enemy_position_is_blocked(actor, candidate):
+			continue
+		var collides_with_enemy := false
+		var nearby := actors_in_bounds(Rect2(candidate - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0))
+		for other in nearby:
+			if other == actor or not _actors_share_collision_group(actor, other) or other.get("health") == null or other.health <= 0:
+				continue
+			var minimum_distance := actor_radius + _actor_collision_radius(other)
+			var old_distance: float = start_position.distance_to(other.global_position)
+			var new_distance: float = candidate.distance_to(other.global_position)
+			if new_distance < minimum_distance and new_distance <= old_distance:
+				collides_with_enemy = true
+				break
+		if collides_with_enemy:
+			continue
+		actor.global_position = candidate
+		return candidate - start_position
+	return Vector2.ZERO
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
@@ -1707,7 +1790,7 @@ func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 			if candidate_distance > best_distance:
 				best_point = candidate
 				best_distance = candidate_distance
-			if candidate_distance >= minimum_distance:
+			if candidate_distance >= minimum_distance and not enemy_group_position_is_crowded(candidate, actor.actor_radius, actor.airborne):
 				return candidate
 		return best_point
 	var half_size := view_size * 0.5 + Vector2.ONE * 24.0
@@ -1828,6 +1911,8 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 		var candidate := block_origin + Vector2(rng.randf_range(40.0, 600.0), rng.randf_range(40.0, 600.0))
 		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0) if is_vehicle else city.is_pedestrian_position_blocked(candidate)
 		if blocked:
+			continue
+		if enemy_group_position_is_crowded(candidate, actor_radius, false):
 			continue
 		var clearance := candidate.distance_to(player.position) - 520.0
 		var search_radius: float = actor_radius + 32.0 + 260.0

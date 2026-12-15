@@ -2,7 +2,7 @@
 
 ## Estado
 
-Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y exportación para Windows. La lista de «Pendientes de paridad visual» está resuelta; las diferencias menores que se aceptan están en «Diferencias conocidas». El prototipo web se conserva como referencia. Las pruebas automatizadas cubren la lógica y las métricas visuales (tamaños, anclas, recortes), pero la equivalencia pixel a pixel no está certificada. La medición de rendimiento en hardware específico queda fuera de esta migración.
+Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y exportación para Windows. La lista de «Pendientes de paridad visual» está resuelta; una revisión posterior encontró una diferencia de comportamiento en la separación entre enemigos, registrada abajo. Las diferencias visuales conocidas están en su propia sección. El prototipo web se conserva como referencia. Las pruebas automatizadas cubren la lógica y las métricas visuales (tamaños, anclas, recortes), pero la equivalencia pixel a pixel no está certificada. La medición de rendimiento en hardware específico queda fuera de esta migración.
 
 ### Hito 1: base de escritorio
 
@@ -250,10 +250,15 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - **Estelas de Ultra Instinto:** se dibujan con un sombreador de silueta luminosa y 62% de opacidad inicial (antes 28% multiplicado sobre el sprite oscuro).
 - **Población al inicio:** la pantalla de título muestra seis niños cerca del jugador, como la web; al empezar, ese grupo se reemplaza por niños distribuidos por las 48 cuadras con la misma probabilidad por grupo y tamaño. Los indicadores de borde agrupan niños y enemigos fuera de cámara como en la web.
 
+### Revisión posterior: colisiones entre enemigos
+
+- Los enemigos evitan superponerse con otros de su grupo de movimiento: terrestres con terrestres y aéreos con aéreos. La separación usa el radio de cada actor e incluye policías, vehículos, tropas alienígenas, espectros y niños; los dos grupos no se bloquean entre sí.
+- El movimiento conserva las colisiones terrestres con edificios y farolas. Los enemigos aéreos y los espectros siguen atravesando el entorno como antes.
+
 ### Validación ejecutada hasta ahora
 
-- Las 38 pruebas de Godot y las 116 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
-- El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual se hizo con capturas a 1280 × 720 de la partida, la sala de pruebas y todas las familias de enemigos; `builds/Umbra.exe` se regeneró tras el hito 39 sin errores, pero no se abrió a mano.
+- Las 47 pruebas de Godot y las 120 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
+- El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual se hizo con capturas a 1280 × 720 de la partida, la sala de pruebas y todas las familias de enemigos; `builds/Umbra.exe` se regeneró tras la revisión de colisiones entre enemigos sin errores, pero no se abrió a mano.
 
 ### Pendientes de paridad visual
 
