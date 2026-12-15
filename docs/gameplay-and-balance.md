@@ -8,7 +8,7 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 | --- | --- |
 | Moverse | W, A, S, D; diagonales combinando teclas |
 | Apuntar | Posición del mouse |
-| Atacar / disparar | Mantener clic izquierdo; apunta en la dirección del mouse |
+| Atacar / disparar | Clic izquierdo; los puños y la navaja atacan una vez por pulsación, las armas de disparo pueden mantenerse |
 | Autoapuntar | Mantener clic derecho; sigue disponible sin carga de Ultra Instinto |
 | Ultra Instinto | Mantener Shift cuando haya carga |
 | Dash | Espacio; inicia en la última dirección de movimiento y se puede redirigir mientras dura |
@@ -16,9 +16,9 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 | Usar onda OVNI (un solo uso por pickup) | R |
 | Cambiar arma | Rueda del mouse o teclas 1–9 |
 | Curarse | Q |
-| Pausar | Escape; `P` también pausa en Godot de escritorio |
+| Pausar | Escape o `P` en la versión web y Godot |
 
-Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques al terminar cada enfriamiento.
+Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques de armas de disparo al terminar cada enfriamiento; los puños y la navaja requieren una nueva pulsación.
 
 En Godot de escritorio, el menú de pausa permite reiniciar la partida, que conserva el modo actual (supervivencia o sala de pruebas), o salir al menú principal, que descarta la partida en curso.
 
@@ -67,7 +67,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
 - El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
 - Los contadores de dulces, ondas OVNI y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
-- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento. En Godot de escritorio, puños y navaja (también el golpe de respaldo de un arma sin munición) dan un golpe por clic: mantener el botón no los repite, a diferencia de la versión web; las armas de disparo sí siguen repitiendo.
+- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento. Puños y navaja dan un golpe por pulsación en web y Godot; mantener el botón no los repite. Las armas de disparo sí pueden repetir mientras se mantiene el clic.
 
 ### Ultra Instinto
 

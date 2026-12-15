@@ -25,7 +25,7 @@ test('consumable counters use icons in the top HUD instead of text labels in the
   assert.match(main, /ui\.healItem\.hidden\s*=\s*p\.heals\s*<=\s*0/);
   assert.match(main, /syncResourceItemOrder\(p\)/);
   assert.match(main, /for \(const id of resourceItemOrder\) ui\.resourceItems\.append\(itemById\[id\]\)/);
-  assert.equal((main.match(/resetResourceItemOrder\(\);/g) || []).length, 2);
+  assert.equal((main.match(/resetResourceItemOrder\(\);/g) || []).length, 3);
   assert.match(styles, /\.resource-items\s*\{[^}]*justify-content:\s*flex-start/s);
   assert.match(styles, /\.resource-item\s*\{[^}]*flex:\s*0 0 auto/s);
   assert.equal((vitals.match(/class="resource-icon" width="32" height="32"/g) || []).length, 3);
@@ -73,6 +73,20 @@ test('test room is visible and reachable only on local hosts', () => {
   assert.match(main, /ui\.openTest\.hidden = !localTestRoom/);
   assert.match(main, /if \(localTestRoom\) ui\.openTest\.addEventListener\('click', \(\) => begin\(\{ testMode: true \}\)\)/);
   assert.match(main, /ui\.openTest\.disabled = !localTestRoom/);
+});
+
+test('pause menu matches Godot actions and Escape or P toggles pause', () => {
+  const pauseScreen = html.match(/<section class="pause-screen"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(pauseScreen);
+  assert.match(pauseScreen, /id="pause-resume"[^>]*>REANUDAR<\/button>/);
+  assert.match(pauseScreen, /id="pause-restart"[^>]*>REINICIAR PARTIDA<\/button>/);
+  assert.match(pauseScreen, /id="pause-menu"[^>]*>MENÚ PRINCIPAL<\/button>/);
+  assert.match(pauseScreen, /id="pause-settings"[^>]*>AJUSTES<\/button>/);
+  assert.match(pauseScreen, /ESC(?:APE)?\s*(?:\/|O)\s*P/i);
+  assert.match(main, /\['Escape',\s*'KeyP'\]\.includes\(e\.code\)/);
+  assert.match(main, /ui\.pauseResume\.addEventListener\('click',\s*\(\)\s*=>\s*setPaused\(false\)\)/);
+  assert.match(main, /ui\.pauseRestart\.addEventListener\('click',\s*\(\)\s*=>\s*begin\(\{ testMode: state\.testMode \}\)\)/);
+  assert.match(main, /ui\.pauseMenu\.addEventListener\('click',\s*leaveToMenu\)/);
 });
 
 test('start screen omits the Halloween subtitle and U mark', () => {

@@ -203,7 +203,7 @@ export function createGame(world) {
     enemies: [], drops: [], shots: [], flames: [], playerLaserBeam: null, playerFlame: null, laserTriggerHeld: false, flameTriggerHeld: false, particles: [], events: [], toast: '', toastTime: 0, boost: 0, camera: null, viewport: { width: 1280, height: 720 },
     player: {
       x: MAP.width / 2, y: MAP.height / 2, hp: 5, maxHp: 5, energy: 100, energySpentThisStep: false, energyRegenDelay: 0, candy: 0, focus: 0, ufoWaves: 0, armor: 0, score: 0, weapon: 0, owned: [true, false, false, false, false, false, false, false, false],
-      ammo: [0, 0, 0, 0, 0, 0, 0, 0, 0], heals: 0, fx: 0, fy: 1, lastMoveX: 0, lastMoveY: 1, dashX: 0, dashY: 1, attackWait: 0, attackAnim: 0, attackDuration: .16, attackWeapon: 0, dash: 0, invuln: 0, hitFlash: 0
+      ammo: [0, 0, 0, 0, 0, 0, 0, 0, 0], heals: 0, fx: 0, fy: 1, lastMoveX: 0, lastMoveY: 1, dashX: 0, dashY: 1, attackWait: 0, attackButtonHeld: false, attackAnim: 0, attackDuration: .16, attackWeapon: 0, dash: 0, invuln: 0, hitFlash: 0
     }
   };
   for (let i = 0; i < 6; i++)state.enemies.push(makeKid(state.player, world, 90, 420));
@@ -864,8 +864,11 @@ export function stepGame(s, input, dt) {
   movePlayer(s, input.dx, input.dy, realDt);
   if (Math.hypot(p.x - previousPlayerX, p.y - previousPlayerY) > .4) p.hasMoved = true;
   if (!input.attack) { s.laserTriggerHeld = false; s.flameTriggerHeld = false }
-  if (input.attack) {
-    if (p.weapon === 7) { if (!s.playerLaserBeam && !s.laserTriggerHeld && p.attackWait <= 0) { attack(s); s.laserTriggerHeld = true } }
+  const attackPressed = Boolean(input.attack), attackJustPressed = attackPressed && !p.attackButtonHeld;
+  p.attackButtonHeld = attackPressed;
+  if (attackPressed) {
+    if (p.weapon <= 1) { if (attackJustPressed) attack(s) }
+    else if (p.weapon === 7) { if (!s.playerLaserBeam && !s.laserTriggerHeld && p.attackWait <= 0) { attack(s); s.laserTriggerHeld = true } }
     else if (p.weapon === 8) { if (!s.playerFlame && !s.flameTriggerHeld && p.attackWait <= 0) { attack(s); s.flameTriggerHeld = true } }
     else attack(s);
   }
@@ -1171,5 +1174,15 @@ export function startGame(s, { testMode = false } = {}) {
   for (let i = patrolSectors.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[patrolSectors[i], patrolSectors[j]] = [patrolSectors[j], patrolSectors[i]] }
   for (const sector of patrolSectors.slice(0, INITIAL_CITY_PATROL_COUNT))
     spawnCityPatrol(s, sector % CITY_PATROL_COLUMNS, Math.floor(sector / CITY_PATROL_COLUMNS));
+}
+export function returnToMenu(s) {
+  startGame(s, { testMode: true });
+  s.active = false;
+  s.testMode = false;
+  Object.assign(s.player, {
+    hp: 5, maxHp: 5, energy: 100, candy: 0, focus: 0, ufoWaves: 0, armor: 0, heals: 0, score: 0, weapon: 0,
+    owned: [true, false, false, false, false, false, false, false, false], ammo: Array(WEAPONS.length).fill(0)
+  });
+  for (let i = 0; i < 6; i++) s.enemies.push(makeKid(s.player, s.world, 90, 420));
 }
 export { WEAPONS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, TEST_ENEMIES };

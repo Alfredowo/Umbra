@@ -727,7 +727,17 @@ h2 {
 }
 
 .pause-actions {
+  display: grid;
+  gap: 10px;
+  width: min(260px, 100%);
   margin-top: 12px
+}
+
+.pause-actions .start-button,
+.pause-actions .menu-button {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 12px
 }
 
 .final-score {
