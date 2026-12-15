@@ -272,6 +272,10 @@ func try_start_dash() -> bool:
 	dash_timer = DASH_DURATION
 	return true
 
+func update_dash_direction(direction: Vector2) -> void:
+	if dash_timer > 0.0 and direction.length_squared() > 0.0:
+		dash_direction = direction.normalized()
+
 func regenerate_energy(delta: float) -> void:
 	if energy_spent_this_step:
 		energy_spent_this_step = false
@@ -383,6 +387,7 @@ func _physics_process(delta: float) -> void:
 		int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W))
 	).normalized()
 	var has_input := direction.length_squared() > 0.0
+	update_dash_direction(direction)
 	moving = has_input or dash_timer > 0.0
 	if has_input:
 		has_moved = true

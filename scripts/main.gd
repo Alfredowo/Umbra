@@ -835,7 +835,7 @@ static func format_game_clock(elapsed: float) -> String:
 	var total_minutes := 47 + floori(maxf(0.0, elapsed))
 	var hour := (23 + floori(float(total_minutes) / 60.0)) % 24
 	var minute := total_minutes % 60
-	return "%02d:%02d · 31 OCT" % [hour, minute]
+	return "%02d:%02d" % [hour, minute]
 
 static func format_score(value: int) -> String:
 	var digits := str(maxi(0, value))
@@ -1395,6 +1395,12 @@ static func get_focus_candy_drop_chance(rank_tier: int) -> float:
 
 static func get_grenade_drop_chance(rank_tier: int) -> float:
 	return minf(0.50, 0.18 + maxi(0, rank_tier) * 0.04)
+
+static func get_ammo_drop_weapon_indexes(rank_id: String) -> Array[int]:
+	var weapon_indexes: Array[int] = [2, 3, 4, 5, 6]
+	if rank_id == "exosuit":
+		weapon_indexes.append(8)
+	return weapon_indexes
 
 static func get_active_police_limit(current_score: int) -> int:
 	return mini(60, INITIAL_CITY_PATROL_COUNT + floori(float(current_score) / REINFORCEMENT_SCORE_STEP))
@@ -2197,7 +2203,7 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 				_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
 			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
 				var owned_ammo_weapons: Array[int] = []
-				for ammo_weapon in [2, 3, 4, 5, 6, 8]:
+				for ammo_weapon in get_ammo_drop_weapon_indexes(rank_id):
 					if player.owns_weapons[ammo_weapon]:
 						owned_ammo_weapons.append(ammo_weapon)
 				var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
