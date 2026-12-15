@@ -300,7 +300,7 @@ func _advance_crowd_sidestep(delta: float) -> bool:
 	return true
 
 func _blocked(point: Vector2) -> bool:
-	return city_world.is_position_blocked(point, COLLISION_RADIUS, FOOT_OFFSET)
+	return city_world.is_pedestrian_position_blocked(point, COLLISION_RADIUS, FOOT_OFFSET)
 
 static func _lamp_bounds(lamp: Vector2) -> Rect2:
 	var half_size := CityWorld.LAMP_COLLISION_HALF_SIZE
@@ -331,7 +331,7 @@ func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
 		for x in range(maxi(0, floori(low.x)), mini(CityWorld.CITY_COLUMNS - 1, floori(high.x)) + 1):
 			var key := Vector2i(x, y)
 			for entry in city_world.buildings_by_block.get(key, []):
-				var bounds := CityWorld.building_collision_rect(entry["rect"])
+				var bounds := CityWorld.pedestrian_building_collision_rect(entry["rect"])
 				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, bounds, COLLISION_RADIUS)
 				if path_blocked_sample > 0:
 					return false
@@ -383,7 +383,7 @@ func _build_navigation() -> AStarGrid2D:
 	grid.fill_solid_region(Rect2i(0, 0, width, edge_cells))
 	grid.fill_solid_region(Rect2i(0, height - edge_cells, width, edge_cells))
 	for entry in city_world.buildings:
-		_mark_navigation_cells(grid, CityWorld.building_collision_rect(entry["rect"]), COLLISION_RADIUS)
+		_mark_navigation_cells(grid, CityWorld.pedestrian_building_collision_rect(entry["rect"]), COLLISION_RADIUS)
 	for lamp in city_world.lamps:
 		_mark_navigation_cells(grid, _lamp_bounds(lamp), 0.0)
 	return grid
