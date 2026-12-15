@@ -2235,6 +2235,8 @@ func _reset_run() -> void:
 		player_flame.queue_free()
 		player_flame = null
 	player.position = CityWorld.MAP_SIZE / 2
+	var camera: Camera2D = player.get_node("Camera2D")
+	camera.reset_smoothing()
 	player.has_moved = false
 	player.health = 5
 	player.armor = 0

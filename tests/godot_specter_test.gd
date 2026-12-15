@@ -51,12 +51,12 @@ func _initialize() -> void:
 	assert(is_zero_approx(specter.emerging))
 	assert(specter.position.distance_to(scene.player.position) < 300.0)
 	specter.position = scene.player.position + Vector2.RIGHT * 30.0
-	specter.fire_cooldown = 0.0
+	specter.contact_timer = 0.0
 	scene.player.health = 5
 	scene.player.invulnerability_timer = 0.0
 	specter._physics_process(0.01)
 	assert(scene.player.health == 4)
-	assert(is_equal_approx(specter.fire_cooldown, 1.1))
+	assert(is_equal_approx(specter.contact_timer, 1.1))
 	specter._physics_process(0.2)
 	assert(scene.player.health == 4)
 	specter.position = scene.player.position + Vector2.RIGHT * 40.0

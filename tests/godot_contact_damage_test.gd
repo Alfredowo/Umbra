@@ -19,10 +19,12 @@ func _initialize() -> void:
 	scene.player.invulnerability_timer = 0.0
 	officer._physics_process(0.01)
 	assert(scene.player.health == 5)
-	assert(is_equal_approx(officer.fire_cooldown, 0.85))
+	assert(scene.enemy_projectiles.size() == 1)
+	assert(is_equal_approx(officer.contact_timer, 0.85))
+	assert(officer.fire_cooldown >= 1.45 and officer.fire_cooldown <= 1.70)
 	officer.position = scene.player.position + Vector2(100.0, 0.0)
 	officer._physics_process(0.01)
-	assert(scene.enemy_projectiles.is_empty())
+	assert(scene.enemy_projectiles.size() == 1)
 
 	var helicopter = PoliceScript.new()
 	helicopter.configure_rank("helicopter")
