@@ -18,7 +18,7 @@ const EXTERIOR_COLOR := Color("151622")
 const STREET_OVERLAY_COLOR := Color("1b1a2c82")
 const EXTERIOR_STREET_COLOR := STREET_OVERLAY_COLOR
 const ROOF_OCCLUSION_HEIGHT := 40.0
-const ACTOR_SPRITE_BELOW_FOOT := 10.0
+const ACTOR_FOOT_OVERLAP_START := 10.0
 const ROOF_OCCLUSION_Z := 4000
 const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
 const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
@@ -89,7 +89,7 @@ static func roof_occlusion_rect(building: Rect2) -> Rect2:
 
 static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2) -> bool:
 	var collision := building_collision_rect(building)
-	return foot_y >= building.position.y - ACTOR_SPRITE_BELOW_FOOT and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
+	return foot_y >= building.position.y + ACTOR_FOOT_OVERLAP_START and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
 
 static func sidewalk_band_rect(road_index: int, block_index: int, horizontal: bool, side: int) -> Rect2:
 	var road_start := float(road_index) * BLOCK_SIZE

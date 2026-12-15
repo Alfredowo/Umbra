@@ -6,13 +6,12 @@ func _initialize() -> void:
 	var house := CityWorld.building_rect(0, 0, 0)
 	assert(house == Rect2(220, 230, 136, 140))
 	assert(CityWorld.roof_occlusion_rect(house) == Rect2(220, 230, 136, 40))
-	# The roof hides actors whose feet are north of the collision body and inside the roof strip.
+	# The roof hides actors only after their feet overlap the facade, matching the web threshold.
 	assert(CityWorld.building_occludes_actor(240.0, 300.0, 12.0, house))
 	assert(CityWorld.building_occludes_actor(262.0, 300.0, 12.0, house))
-	# The sprite reaches 10 units below the feet, so the roof must hide anyone whose sprite overlaps it.
-	assert(CityWorld.building_occludes_actor(220.0, 300.0, 12.0, house))
-	assert(CityWorld.building_occludes_actor(225.0, 300.0, 12.0, house))
-	assert(not CityWorld.building_occludes_actor(219.0, 300.0, 12.0, house))
+	assert(not CityWorld.building_occludes_actor(239.0, 300.0, 12.0, house))
+	assert(not CityWorld.building_occludes_actor(220.0, 300.0, 12.0, house))
+	assert(not CityWorld.building_occludes_actor(225.0, 300.0, 12.0, house))
 	assert(not CityWorld.building_occludes_actor(263.0, 300.0, 12.0, house))
 	assert(not CityWorld.building_occludes_actor(250.0, 207.0, 12.0, house))
 	assert(CityWorld.building_occludes_actor(250.0, 191.0, 32.0, house))
@@ -38,6 +37,13 @@ func _initialize() -> void:
 	scene._sync_world_depths()
 	assert(occluder.visible)
 	assert(scene.player.z_index < occluder.z_index)
+	# Further north, the player's sprite stays fully visible until its feet overlap the facade.
+	scene.player.position.y = occluder_rect.position.y - 12.0 - 1.0
+	scene._sync_world_depths()
+	assert(not occluder.visible)
+	scene.player.position.y = occluder_rect.position.y - 12.0 + 10.0
+	scene._sync_world_depths()
+	assert(occluder.visible)
 	# South of the house: the player is in front and nothing covers them.
 	scene.player.position = Vector2(occluder_rect.get_center().x, occluder_rect.end.y + 30.0)
 	scene._sync_world_depths()

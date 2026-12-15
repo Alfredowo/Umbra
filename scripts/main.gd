@@ -16,6 +16,7 @@ const AlienBoltScript := preload("res://scripts/alien_bolt.gd")
 const PICKUP_ATLAS := preload("res://assets/sprites/pickup-atlas.webp")
 const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const LampPostScript := preload("res://scripts/lamp_post.gd")
+const OffscreenIndicatorsScript := preload("res://scripts/offscreen_indicators.gd")
 const AimCursorScript := preload("res://scripts/aim_cursor.gd")
 const REALITY_FLASH_DURATION := 0.75
 const REALITY_FLASH_PRELUDE := 0.1165
@@ -123,6 +124,8 @@ var waves_item: HBoxContainer
 var boost_bar: ProgressBar
 var focus_bar: ProgressBar
 var focus_glow: ColorRect
+var offscreen_indicators: Node2D
+var preview_kids: Array[Node2D] = []
 var focus_active := false
 var focus_requires_release := false
 var reality_flash_spent := 0.0
@@ -185,6 +188,7 @@ func _ready() -> void:
 	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
 	_create_interface()
+	_spawn_menu_preview_kids()
 
 func _create_lamp_posts() -> void:
 	for lamp in city.lamps:
@@ -197,12 +201,16 @@ func _sync_world_depths() -> void:
 	var ground_actors: Array = [player]
 	ground_actors.append_array(police)
 	ground_actors.append_array(kids)
+	ground_actors.append_array(preview_kids)
 	city.update_roof_occlusion(ground_actors)
 	player.z_index = clampi(floori(player.global_position.y + 12.0), 0, 4095)
 	for actor in police:
 		if is_instance_valid(actor):
 			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
 	for actor in kids:
+		if is_instance_valid(actor):
+			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
+	for actor in preview_kids:
 		if is_instance_valid(actor):
 			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
 
@@ -336,6 +344,10 @@ static func _get_full_resource_pulse(remaining: float) -> float:
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	offscreen_indicators = OffscreenIndicatorsScript.new()
+	offscreen_indicators.name = "OffscreenIndicators"
+	offscreen_indicators.configure(self)
+	layer.add_child(offscreen_indicators)
 	reality_flash_effect = ColorRect.new()
 	reality_flash_effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	reality_flash_effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -969,6 +981,7 @@ func _restart_current_run() -> void:
 	_start_game(restart_test_mode)
 
 func _start_game(start_test_mode: bool = false) -> void:
+	_clear_menu_preview_kids()
 	started = true
 	paused = false
 	over = false
@@ -1008,6 +1021,32 @@ func _start_game(start_test_mode: bool = false) -> void:
 func _start_test_room() -> void:
 	_reset_run()
 	_start_game(true)
+
+func _spawn_menu_preview_kids() -> void:
+	if not preview_kids.is_empty():
+		return
+	var candidates: Array[Dictionary] = []
+	for building in city.buildings:
+		var exit := KidScript.building_exit(building)
+		var home_position := exit - Vector2(0, 12)
+		var distance := home_position.distance_to(player.global_position)
+		if distance > 90.0 and distance < 420.0 and not city.is_position_blocked(exit, 10.0, 0.0):
+			candidates.append(building)
+	for _index in 6:
+		var visit: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+		var home := KidScript.choose_home_building(city.buildings, visit, rng)
+		var offset_angle := rng.randf_range(0.0, TAU)
+		var offset := Vector2(cos(offset_angle), sin(offset_angle)) * 14.0
+		var kid: Node2D = KidScript.new()
+		kid.configure(city, self, visit, home, offset, rng.randi_range(0, 3), rng)
+		add_child(kid)
+		preview_kids.append(kid)
+
+func _clear_menu_preview_kids() -> void:
+	for kid in preview_kids:
+		if is_instance_valid(kid):
+			kid.queue_free()
+	preview_kids.clear()
 
 static func clamp_test_spawn_count(count: int) -> int:
 	return clampi(count, 1, 8)
@@ -1148,6 +1187,7 @@ func _return_to_menu() -> void:
 	test_room_button.visible = true
 	settings_button.show()
 	overlay.show()
+	_spawn_menu_preview_kids()
 	_sync_boost_visuals()
 	_sync_aim_cursor()
 
@@ -2198,6 +2238,7 @@ func on_player_hit() -> void:
 
 func _reset_run() -> void:
 	game_elapsed = 0.0
+	_clear_menu_preview_kids()
 	for officer in police:
 		officer.queue_free()
 	police.clear()
