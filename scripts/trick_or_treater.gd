@@ -11,12 +11,43 @@ const FOOT_OFFSET := 14.0
 const BLOCK_SIZE := 640.0
 
 const SPACING := 30.0
+const CROWD_COLLISION_LAYER := 8
+const COLLISION_NUDGE := 4.0
+const NAV_CELL_SIZE := 16.0
+const PATH_SAMPLE_STEP := 8.0
+const MAP_EDGE_RADIUS := 12.0
+const LAMP_PADDING := Vector2(14, 35)
+const FOOT := Vector2(0, FOOT_OFFSET)
 var navigation: AStarGrid2D
 var route := PackedVector2Array()
 var route_target := Vector2.INF
+var path_blocked_sample := 0
+var crowd_area: Area2D
 
 func _ready() -> void:
 	add_to_group("walking_kids")
+	crowd_area = Area2D.new()
+	crowd_area.name = "CrowdCollision"
+	crowd_area.collision_layer = CROWD_COLLISION_LAYER
+	crowd_area.collision_mask = CROWD_COLLISION_LAYER
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = SPACING * 0.5
+	shape.shape = circle
+	crowd_area.add_child(shape)
+	add_child(crowd_area)
+	crowd_area.area_entered.connect(_on_crowd_area_entered)
+
+func _on_crowd_area_entered(area: Area2D) -> void:
+	var other := area.get_parent() as Node2D
+	if other != null and other != self and other.is_in_group("walking_kids"):
+		_handle_crowd_collision(other)
+
+func _handle_crowd_collision(other: Node2D) -> void:
+	var away := global_position - other.global_position
+	if away.length_squared() < 0.001:
+		away = Vector2.RIGHT if get_instance_id() < other.get_instance_id() else Vector2.LEFT
+	global_position += away.normalized() * COLLISION_NUDGE
 
 var kind := "kid"
 var city_world: CityWorld
@@ -91,6 +122,7 @@ func configure(world: CityWorld, owner, visit: Dictionary, home: Dictionary, off
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
+	queue_redraw()
 	return health == 0
 
 func can_be_auto_aimed() -> bool:
@@ -100,6 +132,8 @@ func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
 	delta = game.get_world_delta(delta)
+	var previous_frame := _animation_frame()
+	var was_emerging := emerging_timer > 0.0
 	animation_time += delta * 1000.0
 	emerging_timer = maxf(0.0, emerging_timer - delta)
 	if game.alerted:
@@ -126,25 +160,108 @@ func _physics_process(delta: float) -> void:
 		else:
 			moving = true
 			_move_toward(visit_position, WALK_SPEED * delta)
-	_separate_neighbors(WALK_SPEED * delta)
-	queue_redraw()
+	if was_emerging or _animation_frame() != previous_frame:
+		queue_redraw()
 
 func _blocked(point: Vector2) -> bool:
-	return city_world.is_actor_position_blocked(point, FOOT_OFFSET, COLLISION_RADIUS, 12.0, 14.0, 35.0)
+	return city_world.is_actor_position_blocked(point, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, LAMP_PADDING.x, LAMP_PADDING.y)
 
-func _separate_neighbors(step: float) -> void:
-	for other in get_tree().get_nodes_in_group("walking_kids"):
-		if other == self or other.health <= 0:
-			continue
-		var away: Vector2 = global_position - other.global_position
-		var distance := away.length()
-		if distance >= SPACING:
-			continue
-		if distance < 0.001:
-			away = Vector2.RIGHT if get_instance_id() < other.get_instance_id() else Vector2.LEFT
-		var candidate := global_position + away.normalized() * minf(step, (SPACING - distance) * 0.5)
-		if not _blocked(candidate):
-			global_position = candidate
+static func _lamp_bounds(lamp: Vector2) -> Rect2:
+	var half_size := CityWorld.LAMP_COLLISION_HALF_SIZE + LAMP_PADDING
+	return Rect2(lamp + Vector2(0, CityWorld.LAMP_BASE_OFFSET) - half_size, half_size * 2.0)
+
+func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
+	var distance := start.distance_to(target)
+	if distance == 0.0:
+		return true
+	var sample_count := ceili(distance / PATH_SAMPLE_STEP)
+	# Recheck the previous obstruction at its current sample position.
+	if path_blocked_sample > 0 and path_blocked_sample <= sample_count:
+		if _blocked(_path_sample(start, target, distance, path_blocked_sample)):
+			return false
+	path_blocked_sample = 0
+	var first := _path_sample(start, target, distance, 1)
+	var edge_bounds := Rect2(Vector2.ZERO, CityWorld.MAP_SIZE).grow(-MAP_EDGE_RADIUS)
+	if not edge_bounds.has_point(first) or not edge_bounds.has_point(target):
+		if _blocked(first) or _blocked(target):
+			return false
+	var foot_start := start + FOOT
+	var foot_target := target + FOOT
+	var path_bounds := Rect2(foot_start.min(foot_target), (foot_target - foot_start).abs()).grow(0.01)
+	var low := path_bounds.position / BLOCK_SIZE
+	var high := path_bounds.end / BLOCK_SIZE
+	# All expanded obstacles stay within their respective city blocks.
+	for y in range(maxi(0, floori(low.y)), mini(CityWorld.CITY_ROWS - 1, floori(high.y)) + 1):
+		for x in range(maxi(0, floori(low.x)), mini(CityWorld.CITY_COLUMNS - 1, floori(high.x)) + 1):
+			var key := Vector2i(x, y)
+			for entry in city_world.buildings_by_block.get(key, []):
+				var bounds := CityWorld.building_collision_rect(entry["rect"])
+				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, bounds, COLLISION_RADIUS)
+				if path_blocked_sample > 0:
+					return false
+			for lamp in city_world.lamps_by_block.get(key, []):
+				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, _lamp_bounds(lamp), 0.0)
+				if path_blocked_sample > 0:
+					return false
+	return true
+
+static func _path_sample(start: Vector2, target: Vector2, distance: float, index: int) -> Vector2:
+	return start.lerp(target, minf(1.0, index * PATH_SAMPLE_STEP / maxf(1.0, distance)))
+
+static func _find_blocked_sample(start: Vector2, target: Vector2, distance: float, path_bounds: Rect2, bounds: Rect2, radius: float) -> int:
+	var broad_bounds := bounds.grow(radius)
+	if not path_bounds.intersects(broad_bounds):
+		return 0
+	broad_bounds = broad_bounds.grow(0.01)
+	var foot_start := start + FOOT
+	# Restrict the original sample sequence to the obstacle's projected interval.
+	var axis := 0 if absf(target.x - start.x) > absf(target.y - start.y) else 1
+	var stride := (target[axis] - start[axis]) * PATH_SAMPLE_STEP / maxf(1.0, distance)
+	var a := (broad_bounds.position[axis] - foot_start[axis]) / stride
+	var b := (broad_bounds.end[axis] - foot_start[axis]) / stride
+	var first := maxi(1, floori(minf(a, b)))
+	var last := mini(ceili(distance / PATH_SAMPLE_STEP), ceili(maxf(a, b)))
+	for sample in range(first, last + 1):
+		var foot := _path_sample(start, target, distance, sample) + FOOT
+		if _obstacle_contains_foot(bounds, radius, foot):
+			return sample
+	return 0
+
+static func _obstacle_contains_foot(bounds: Rect2, radius: float, foot: Vector2) -> bool:
+	if radius > 0.0:
+		return CityWorld.circle_intersects_rect(foot, radius, bounds)
+	var offset := (foot - bounds.get_center()).abs()
+	return offset.x < bounds.size.x * 0.5 and offset.y < bounds.size.y * 0.5
+
+func _build_navigation() -> AStarGrid2D:
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i.ZERO, Vector2i(CityWorld.MAP_SIZE / NAV_CELL_SIZE))
+	grid.cell_size = Vector2.ONE * NAV_CELL_SIZE
+	grid.offset = grid.cell_size * 0.5
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var edge_cells := ceili((MAP_EDGE_RADIUS - grid.offset.x) / NAV_CELL_SIZE)
+	var width := grid.region.size.x
+	var height := grid.region.size.y
+	grid.fill_solid_region(Rect2i(0, 0, edge_cells, height))
+	grid.fill_solid_region(Rect2i(width - edge_cells, 0, edge_cells, height))
+	grid.fill_solid_region(Rect2i(0, 0, width, edge_cells))
+	grid.fill_solid_region(Rect2i(0, height - edge_cells, width, edge_cells))
+	for entry in city_world.buildings:
+		_mark_navigation_cells(grid, CityWorld.building_collision_rect(entry["rect"]), COLLISION_RADIUS)
+	for lamp in city_world.lamps:
+		_mark_navigation_cells(grid, _lamp_bounds(lamp), 0.0)
+	return grid
+
+static func _mark_navigation_cells(grid: AStarGrid2D, bounds: Rect2, radius: float) -> void:
+	var foot_bounds := bounds.grow(radius)
+	var low := Vector2i(((foot_bounds.position - FOOT) / NAV_CELL_SIZE).floor()).max(Vector2i.ZERO)
+	var high := Vector2i(((foot_bounds.end - FOOT) / NAV_CELL_SIZE).floor()).min(grid.region.end - Vector2i.ONE)
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell := Vector2i(x, y)
+			if _obstacle_contains_foot(bounds, radius, grid.get_point_position(cell) + FOOT):
+				grid.set_point_solid(cell, true)
 
 func _move_toward(target: Vector2, max_step: float) -> void:
 	if navigation == null:
@@ -152,51 +269,27 @@ func _move_toward(target: Vector2, max_step: float) -> void:
 		if city_world.has_meta("kid_navigation"):
 			navigation = city_world.get_meta("kid_navigation")
 		else:
-			navigation = AStarGrid2D.new()
-			navigation.region = Rect2i(0, 0, 320, 240)
-			navigation.cell_size = Vector2(16, 16)
-			navigation.offset = Vector2(8, 8)
-			navigation.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-			navigation.update()
-			for x in range(320):
-				for y in range(240):
-					navigation.set_point_solid(Vector2i(x, y), _blocked(Vector2(x * 16 + 8, y * 16 + 8)))
+			navigation = _build_navigation()
 			city_world.set_meta("kid_navigation", navigation)
 	if route_target != target:
 		route_target = target
-		route = navigation.get_point_path(Vector2i(global_position / 16.0), Vector2i(target / 16.0))
+		route = navigation.get_point_path(Vector2i(global_position / NAV_CELL_SIZE), Vector2i(target / NAV_CELL_SIZE))
 	while not route.is_empty() and global_position.distance_to(route[0]) < 3.0:
 		route.remove_at(0)
 	var waypoint := target if route.is_empty() else route[0]
-	var direct_clear := true
-	var direct_distance := global_position.distance_to(target)
-	for sample in range(1, ceili(direct_distance / 8.0) + 1):
-		if _blocked(global_position.lerp(target, minf(1.0, sample * 8.0 / maxf(1.0, direct_distance)))):
-			direct_clear = false
-			break
-	if direct_clear:
+	if waypoint != target and _direct_path_is_clear(global_position, target):
 		waypoint = target
 	var offset := waypoint - global_position
 	var direction := offset.normalized()
-	# All walkers pass on their right; opposing traffic chooses opposite world sides.
-	for other in get_tree().get_nodes_in_group("walking_kids"):
-		if other == self or other.health <= 0:
-			continue
-		var relative: Vector2 = other.global_position - global_position
-		if relative.length() < SPACING + 16.0 and relative.dot(direction) > 0.0:
-			direction = (direction + direction.rotated(PI / 2.0) * 1.5).normalized()
-			break
 	var candidate := global_position + direction * minf(max_step, offset.length())
-	var allowed := not _blocked(candidate)
-	for other in get_tree().get_nodes_in_group("walking_kids"):
-		if other != self and other.health > 0 and candidate.distance_to(other.global_position) < SPACING and candidate.distance_to(other.global_position) < global_position.distance_to(other.global_position):
-			allowed = false
-	if allowed:
+	if not _blocked(candidate):
 		global_position = candidate
-	_separate_neighbors(max_step)
+
+func _animation_frame() -> int:
+	return int(animation_time / 125.0) % 4 if moving else 0
 
 func _draw() -> void:
-	var frame := int(animation_time / 125.0) % 4 if moving else 0
+	var frame := _animation_frame()
 	var alpha := 0.62 + 0.38 * (1.0 - emerging_timer / 0.55) if emerging_timer > 0.0 else 1.0
 	var monster_cell := MONSTER_ATLAS.get_size() / 4
 	var monster_source := Rect2(Vector2(frame, monster_variant) * monster_cell, monster_cell)
