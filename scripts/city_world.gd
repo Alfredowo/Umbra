@@ -46,6 +46,8 @@ class RoofOccluder extends Node2D:
 
 var roof_occluders: Dictionary = {}
 var occluding_buildings: Array = []
+var actor_occlusion_state: Dictionary = {}
+var actor_occluding_buildings: Dictionary = {}
 var buildings: Array[Dictionary] = []
 var buildings_by_block: Dictionary = {}
 var gardens: Array[Rect2] = []
@@ -183,16 +185,37 @@ func _build_lamp_glow() -> void:
 
 func update_roof_occlusion(actors: Array) -> void:
 	var occluding: Array = []
+	var active_actor_ids: Dictionary = {}
 	for actor in actors:
-		if not is_instance_valid(actor) or actor.get("airborne") == true:
+		if not is_instance_valid(actor):
 			continue
+		var actor_id: int = actor.get_instance_id()
+		active_actor_ids[actor_id] = true
+		if actor.get("airborne") == true:
+			continue
+		var position: Vector2 = actor.global_position
 		var vehicle_type: Variant = actor.get("vehicle_type")
+		var current_state := {"position": position, "vehicle_type": vehicle_type}
+		if actor_occlusion_state.get(actor_id) == current_state:
+			for entry in actor_occluding_buildings.get(actor_id, []):
+				if not occluding.has(entry):
+					occluding.append(entry)
+			continue
+		actor_occlusion_state[actor_id] = current_state
 		var half_width := VEHICLE_OCCLUSION_HALF_WIDTH if vehicle_type != null and vehicle_type != "" and vehicle_type != "specter" else PEDESTRIAN_OCCLUSION_HALF_WIDTH
-		var foot_y: float = actor.global_position.y + PLAYER_FOOT_OFFSET
-		var key := Vector2i(clampi(floori(actor.global_position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(actor.global_position.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
+		var foot_y: float = position.y + PLAYER_FOOT_OFFSET
+		var key := Vector2i(clampi(floori(position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(position.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
+		var actor_occluding: Array = []
 		for entry in buildings_by_block.get(key, []):
-			if not occluding.has(entry) and building_occludes_actor(foot_y, actor.global_position.x, half_width, entry["rect"]):
-				occluding.append(entry)
+			if building_occludes_actor(foot_y, position.x, half_width, entry["rect"]):
+				actor_occluding.append(entry)
+				if not occluding.has(entry):
+					occluding.append(entry)
+		actor_occluding_buildings[actor_id] = actor_occluding
+	for actor_id in actor_occlusion_state.keys():
+		if not active_actor_ids.has(actor_id):
+			actor_occlusion_state.erase(actor_id)
+			actor_occluding_buildings.erase(actor_id)
 	for entry in occluding_buildings:
 		if not occluding.has(entry):
 			roof_occluders[entry].visible = false

@@ -14,13 +14,20 @@ void fragment() {
 	vec2 shifted_uv = SCREEN_UV + vec2(line_shift / max(1.0, screen_size.x * pixel_scale), 0.0);
 	float channel_separation = (monster_perception * 0.8 + distortion * 5.0) / max(1.0, screen_size.x * pixel_scale);
 	vec4 source = texture(screen_texture, shifted_uv);
-	float red = texture(screen_texture, shifted_uv + vec2(channel_separation, 0.0)).r;
-	float blue = texture(screen_texture, shifted_uv - vec2(channel_separation, 0.0)).b;
-	vec2 ghost_uv = shifted_uv + vec2(max(1.0, distortion * 3.5) / max(1.0, screen_size.x * pixel_scale), -1.0 / max(1.0, screen_size.y * pixel_scale));
-	vec3 ghost = texture(screen_texture, ghost_uv).rgb;
 	float exposure = 1.0 + 0.08 * distortion * sin(time_seconds * 25.0);
 	float double_exposure = distortion * 0.28;
-	vec3 color = mix(vec3(red, source.g, blue), ghost, double_exposure) * exposure;
+	vec3 color = source.rgb;
+	if (channel_separation > 0.0) {
+		float red = texture(screen_texture, shifted_uv + vec2(channel_separation, 0.0)).r;
+		float blue = texture(screen_texture, shifted_uv - vec2(channel_separation, 0.0)).b;
+		color = vec3(red, source.g, blue);
+	}
+	if (double_exposure > 0.0) {
+		vec2 ghost_uv = shifted_uv + vec2(max(1.0, distortion * 3.5) / max(1.0, screen_size.x * pixel_scale), -1.0 / max(1.0, screen_size.y * pixel_scale));
+		vec3 ghost = texture(screen_texture, ghost_uv).rgb;
+		color = mix(color, ghost, double_exposure);
+	}
+	color *= exposure;
 	color.r *= 1.0 + 0.025 * monster_perception;
 	color.b *= 1.0 + 0.045 * monster_perception;
 	COLOR = vec4(color, source.a);

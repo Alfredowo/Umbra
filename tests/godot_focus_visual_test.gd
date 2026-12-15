@@ -6,6 +6,7 @@ func _initialize() -> void:
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
+	scene.fullscreen_effects_enabled = true
 	scene._start_game()
 	var player = scene.player
 	scene.focus_active = true

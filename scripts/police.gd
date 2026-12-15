@@ -65,6 +65,19 @@ var contact_timer := 0.0
 var animation_time := 0.0
 var moving := false
 
+func _ready() -> void:
+	set_notify_local_transform(true)
+	if game != null:
+		game.register_actor_spatial_index(self)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and game != null and is_inside_tree():
+		game.update_actor_spatial_index(self)
+
+func _exit_tree() -> void:
+	if game != null:
+		game.unregister_actor_spatial_index(self)
+
 static func actor_sprite_size(actor_kind: String, selected_rank: String) -> Vector2:
 	if selected_rank == "soldier":
 		return Vector2(26, 32)
@@ -229,6 +242,7 @@ func take_damage(amount: int) -> bool:
 	if spawn_protection > 0.0:
 		return false
 	health = maxi(0, health - amount)
+	queue_redraw()
 	return health == 0
 
 func can_be_auto_aimed() -> bool:
@@ -238,6 +252,8 @@ func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
 	delta = game.get_world_delta(delta)
+	var previous_frame := _redraw_frame()
+	var previous_angle := vehicle_angle
 	animation_time += delta * 1000.0
 	contact_timer = maxf(0.0, contact_timer - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
@@ -253,7 +269,8 @@ func _physics_process(delta: float) -> void:
 			if player.take_hit(contact_damage):
 				game.on_player_hit()
 			contact_timer = 1.1
-		queue_redraw()
+		if emerging > 0.0 or _redraw_frame() != previous_frame:
+			queue_redraw()
 		return
 	if alerted:
 		if pursuing and distance_to_player > RETURN_DISTANCE:
@@ -316,7 +333,9 @@ func _physics_process(delta: float) -> void:
 			else:
 				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
 			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
-	queue_redraw()
+	var angle_changed := absf(wrapf(vehicle_angle - previous_angle, -PI, PI)) > 0.001
+	if _redraw_frame() != previous_frame or angle_changed or laser_windup > 0.0 or spawn_protection > 0.0:
+		queue_redraw()
 
 func _process_mech_attack(delta: float, distance_to_player: float) -> void:
 	if distance_to_player < 52.0 and fire_cooldown <= 0.0:
@@ -425,8 +444,11 @@ func _choose_patrol_target() -> void:
 			return
 	patrol_target = block_origin + Vector2(66, 66)
 
+func _redraw_frame() -> int:
+	return int(animation_time / 125.0) % 4 if moving or vehicle_type in ["helicopter", "ufo"] else 0
+
 func _draw() -> void:
-	var frame := int(animation_time / 125.0) % 4 if moving else 0
+	var frame := _redraw_frame()
 	var shadow_cell := UI.get_size() / 4
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	if rank_id == "specter":

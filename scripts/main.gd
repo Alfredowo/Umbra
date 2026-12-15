@@ -36,6 +36,7 @@ const FOCUS_DRAIN_RATE := 8.0
 const FOCUS_TIME_SCALE := 0.35
 const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
+const ACTOR_INDEX_CELL_SIZE := 128.0
 const HUD_SCALE := 1.25
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
@@ -63,6 +64,7 @@ var specter_spawn_count := 0
 var ufo_respawn_timer := 0.0
 var police: Array[Node2D] = []
 var kids: Array[Node2D] = []
+var actor_spatial_index: Dictionary = {}
 var lamp_posts: Array[Node2D] = []
 var gameplay_hud: Array[CanvasItem] = []
 var world_brightness: CanvasModulate
@@ -87,6 +89,8 @@ var menu_button: Button
 var settings_button: Button
 var settings_screen: ColorRect
 var settings_sliders: Dictionary = {}
+var offscreen_indicators_enabled := true
+var fullscreen_effects_enabled := true
 var test_room_button: Button
 var test_panel: PanelContainer
 var test_enemy_select: OptionButton
@@ -187,6 +191,8 @@ func _ready() -> void:
 	rng.randomize()
 	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
+	offscreen_indicators_enabled = audio_manager.get_display_option("offscreen_indicators")
+	fullscreen_effects_enabled = audio_manager.get_display_option("fullscreen_effects")
 	_create_interface()
 	_spawn_menu_preview_kids()
 
@@ -213,6 +219,64 @@ func _sync_world_depths() -> void:
 	for actor in preview_kids:
 		if is_instance_valid(actor):
 			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
+
+func _actor_index_cell(position: Vector2) -> Vector2i:
+	return Vector2i((position / ACTOR_INDEX_CELL_SIZE).floor())
+
+func register_actor_spatial_index(actor: Node2D) -> void:
+	var cell := _actor_index_cell(actor.global_position)
+	actor.set_meta("actor_index_cell", cell)
+	var actors: Array = actor_spatial_index.get(cell, [])
+	actors.append(actor)
+	actor_spatial_index[cell] = actors
+
+func update_actor_spatial_index(actor: Node2D) -> void:
+	if not actor.has_meta("actor_index_cell"):
+		return
+	var previous: Vector2i = actor.get_meta("actor_index_cell")
+	var current := _actor_index_cell(actor.global_position)
+	if current == previous:
+		return
+	var previous_actors: Array = actor_spatial_index.get(previous, [])
+	previous_actors.erase(actor)
+	if previous_actors.is_empty():
+		actor_spatial_index.erase(previous)
+	else:
+		actor_spatial_index[previous] = previous_actors
+	var current_actors: Array = actor_spatial_index.get(current, [])
+	current_actors.append(actor)
+	actor_spatial_index[current] = current_actors
+	actor.set_meta("actor_index_cell", current)
+
+func unregister_actor_spatial_index(actor: Node2D) -> void:
+	if not actor.has_meta("actor_index_cell"):
+		return
+	var cell: Vector2i = actor.get_meta("actor_index_cell")
+	var actors: Array = actor_spatial_index.get(cell, [])
+	actors.erase(actor)
+	if actors.is_empty():
+		actor_spatial_index.erase(cell)
+	else:
+		actor_spatial_index[cell] = actors
+	actor.remove_meta("actor_index_cell")
+
+func actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
+	var first := _actor_index_cell(bounds.position)
+	var last := _actor_index_cell(bounds.end)
+	var actors: Array[Node2D] = []
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			for actor in actor_spatial_index.get(Vector2i(x, y), []):
+				if is_instance_valid(actor) and not actor.is_queued_for_deletion():
+					actors.append(actor)
+	actors.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		var a_is_police := a is PoliceScript
+		var b_is_police := b is PoliceScript
+		if a_is_police != b_is_police:
+			return a_is_police
+		return a.get_instance_id() < b.get_instance_id()
+	)
+	return actors
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
@@ -347,6 +411,7 @@ func _create_interface() -> void:
 	offscreen_indicators = OffscreenIndicatorsScript.new()
 	offscreen_indicators.name = "OffscreenIndicators"
 	offscreen_indicators.configure(self)
+	offscreen_indicators.visible = offscreen_indicators_enabled
 	layer.add_child(offscreen_indicators)
 	reality_flash_effect = ColorRect.new()
 	reality_flash_effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -615,7 +680,7 @@ func _sync_boost_visuals() -> void:
 	if boost_glow == null or energy_bar == null:
 		return
 	var active: bool = started and not paused and not over and player.boost_timer > 0.0
-	boost_glow.visible = active
+	boost_glow.visible = fullscreen_effects_enabled and active
 	var fill := energy_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if fill != null:
 		fill.bg_color = Color("dfbd7f") * (1.45 if active else 1.0)
@@ -821,6 +886,8 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_volume_slider(content, "MÚSICA", "music")
 	_add_volume_slider(content, "EFECTOS", "effects")
 	_add_volume_slider(content, "VOLUMEN GENERAL", "master")
+	_add_settings_toggle(content, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
+	_add_settings_toggle(content, "Efectos visuales", "fullscreen_effects", fullscreen_effects_enabled)
 	var keys := Label.new()
 	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · P / Esc pausa"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -857,6 +924,33 @@ func _open_settings() -> void:
 func _close_settings() -> void:
 	settings_screen.hide()
 
+func _add_settings_toggle(parent: VBoxContainer, title: String, option: String, enabled: bool) -> void:
+	var toggle := CheckButton.new()
+	toggle.text = title
+	toggle.button_pressed = enabled
+	toggle.toggled.connect(func(value: bool) -> void: _set_display_option(option, value))
+	parent.add_child(toggle)
+
+func _set_display_option(option: String, enabled: bool) -> void:
+	audio_manager.set_display_option(option, enabled)
+	match option:
+		"offscreen_indicators":
+			offscreen_indicators_enabled = enabled
+			offscreen_indicators.visible = enabled
+		"fullscreen_effects":
+			fullscreen_effects_enabled = enabled
+			_sync_fullscreen_effect_visibility()
+
+func _sync_fullscreen_effect_visibility() -> void:
+	if focus_glow != null:
+		focus_glow.visible = fullscreen_effects_enabled and player.focus_active
+	if boost_glow != null:
+		boost_glow.visible = fullscreen_effects_enabled and started and not paused and not over and player.boost_timer > 0.0
+	if reality_flash_effect != null:
+		reality_flash_effect.visible = fullscreen_effects_enabled and reality_flash_active and started and not over
+	if not fullscreen_effects_enabled:
+		_clear_reality_flash_kids()
+
 func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 	var background := StyleBoxFlat.new()
 	background.bg_color = Color(0.08, 0.07, 0.11, 0.92)
@@ -871,8 +965,8 @@ func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 
 func _sync_focus_visuals() -> void:
 	player.focus_active = started and not paused and not over and focus_active and player.focus_charge > 0.0
-	focus_glow.visible = player.focus_active
-	reality_flash_effect.visible = reality_flash_active and started and not over
+	focus_glow.visible = fullscreen_effects_enabled and player.focus_active
+	reality_flash_effect.visible = fullscreen_effects_enabled and reality_flash_active and started and not over
 	if not reality_flash_effect.visible:
 		_clear_reality_flash_kids()
 		return
@@ -1566,12 +1660,10 @@ func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 		if blocked:
 			continue
 		var clearance := INF
-		for other in police:
-			if is_instance_valid(other):
-				clearance = minf(clearance, candidate.distance_to(other.global_position) - actor.actor_radius - other.actor_radius - 28.0)
-		for kid in kids:
-			if is_instance_valid(kid):
-				clearance = minf(clearance, candidate.distance_to(kid.global_position) - actor.actor_radius - 12.0 - 28.0)
+		var search_radius: float = actor.actor_radius + 80.0
+		for other in actors_in_bounds(Rect2(candidate - Vector2.ONE * search_radius, Vector2.ONE * search_radius * 2.0)):
+			var other_radius: float = other.actor_radius if other is PoliceScript else 12.0
+			clearance = minf(clearance, candidate.distance_to(other.global_position) - actor.actor_radius - other_radius - 28.0)
 		if clearance > best_clearance:
 			best_point = candidate
 			best_clearance = clearance
@@ -1656,8 +1748,9 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 		if blocked:
 			continue
 		var clearance := candidate.distance_to(player.position) - 520.0
-		for other in police:
-			if is_instance_valid(other) and other.is_patrol:
+		var search_radius: float = actor_radius + 32.0 + 260.0
+		for other in actors_in_bounds(Rect2(candidate - Vector2.ONE * search_radius, Vector2.ONE * search_radius * 2.0)):
+			if other is PoliceScript and other.is_patrol:
 				clearance = minf(clearance, candidate.distance_to(other.position) - actor_radius - other.actor_radius - 260.0)
 		if clearance > best_clearance:
 			best_position = candidate
@@ -2131,7 +2224,9 @@ func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> 
 		else:
 			remove_projectile(projectile)
 		return
-	for target in police + kids:
+	var path_min := start.min(finish)
+	var path_size := start.max(finish) - path_min
+	for target in actors_in_bounds(Rect2(path_min, path_size).grow(20.0)):
 		if not is_instance_valid(target) or target.health <= 0:
 			continue
 		if target.get("intangible") == true:
@@ -2151,7 +2246,7 @@ func detonate_projectile(projectile: Node2D, at_position: Vector2) -> void:
 	if not projectiles.has(projectile):
 		return
 	audio_manager.play_event("playerExplosion")
-	for target in police + kids:
+	for target in actors_in_bounds(Rect2(at_position - Vector2.ONE * projectile.explosion_radius, Vector2.ONE * projectile.explosion_radius * 2.0)):
 		if not is_instance_valid(target) or target.health <= 0 or target.get("intangible") == true:
 			continue
 		var distance := target.global_position.distance_to(at_position)

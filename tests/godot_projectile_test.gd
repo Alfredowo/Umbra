@@ -10,6 +10,13 @@ func _initialize() -> void:
 	root.add_child(scene)
 	await process_frame
 	scene._start_game()
+	var indexed_kid: Node2D = scene.kids[0]
+	var initial_bounds := Rect2(indexed_kid.position - Vector2.ONE * 4.0, Vector2.ONE * 8.0)
+	assert(scene.actors_in_bounds(initial_bounds).has(indexed_kid))
+	indexed_kid.position += Vector2(256.0, 0.0)
+	assert(not scene.actors_in_bounds(initial_bounds).has(indexed_kid))
+	var moved_bounds := Rect2(indexed_kid.position - Vector2.ONE * 4.0, Vector2.ONE * 8.0)
+	assert(scene.actors_in_bounds(moved_bounds).has(indexed_kid))
 	assert(not scene.player.select_weapon(2))
 	var pickup = PickupScript.new()
 	pickup.configure(scene, 2, false, 8)
