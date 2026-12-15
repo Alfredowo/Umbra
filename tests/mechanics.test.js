@@ -28,11 +28,14 @@ test('regular police do not hurt the player by touching them', () => {
   state.enemies = [{
     kind: 'cop', rankId: 'officer', x: p.x + 25, y: p.y, hp: 3, maxHp: 3, speed: 58,
     points: 250, weaponIndex: 2, fireRate: 1.45, shotSpeed: 255, shotDamage: 1,
-    contactDamage: officerRank.contactDamage, vehicleType: null, airborne: false,
+    contactDamage: officerRank.contactDamage, contactCool: 0, vehicleType: null, airborne: false,
     intangible: false, isPatrol: false, pursuing: true, cool: 0.01, windup: 0
   }];
   stepGame(state, {}, .01);
   assert.equal(p.hp, 5);
+  assert.equal(state.shots.filter(shot => shot.owner === 'cop').length, 1);
+  assert.equal(state.enemies[0].contactCool, .85);
+  assert.ok(state.enemies[0].cool >= 1.45 && state.enemies[0].cool <= 1.70);
 });
 
 test('the documented weapon table keeps its costs, damage, range and cadence', () => {

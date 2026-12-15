@@ -61,6 +61,7 @@ var collision_radius := COLLISION_RADIUS
 var vehicle_angle := PI / 2.0
 var alerted := false
 var pursuing := false
+var contact_timer := 0.0
 var animation_time := 0.0
 var moving := false
 
@@ -238,6 +239,7 @@ func _physics_process(delta: float) -> void:
 		return
 	delta = game.get_world_delta(delta)
 	animation_time += delta * 1000.0
+	contact_timer = maxf(0.0, contact_timer - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	spawn_protection = maxf(0.0, spawn_protection - delta)
 	var to_player: Vector2 = player.global_position - global_position
@@ -247,10 +249,10 @@ func _physics_process(delta: float) -> void:
 		moving = emerging <= 0.0 and distance_to_player > 24.0
 		if moving:
 			global_position += to_player.normalized() * movement_speed * delta
-		if emerging <= 0.0 and distance_to_player < 35.0 and fire_cooldown <= 0.0:
+		if emerging <= 0.0 and distance_to_player < 35.0 and contact_timer <= 0.0:
 			if player.take_hit(contact_damage):
 				game.on_player_hit()
-			fire_cooldown = 1.1
+			contact_timer = 1.1
 		queue_redraw()
 		return
 	if alerted:
@@ -286,10 +288,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			_choose_patrol_target()
 	var contact_distance := 35.0 if airborne else CONTACT_DISTANCE
-	if rank_id != "alienTroop" and vehicle_type not in ["mech", "ufo"] and not airborne and distance_to_player < contact_distance and fire_cooldown <= 0.0:
-		if player.take_hit(contact_damage):
+	if rank_id != "alienTroop" and vehicle_type not in ["mech", "ufo"] and not airborne and distance_to_player < contact_distance and contact_timer <= 0.0:
+		if contact_damage > 0 and player.take_hit(contact_damage):
 			game.on_player_hit()
-		fire_cooldown = CONTACT_COOLDOWN
+		contact_timer = CONTACT_COOLDOWN
 	if vehicle_type == "ufo":
 		_process_ufo_attack(delta, distance_to_player)
 	elif airborne:
@@ -298,7 +300,7 @@ func _physics_process(delta: float) -> void:
 		_process_mech_attack(delta, distance_to_player)
 	elif rank_id == "alienTroop":
 		_process_alien_troop_attack(to_player, distance_to_player)
-	elif distance_to_player >= CONTACT_DISTANCE and distance_to_player < weapon_range and fire_cooldown <= 0.0:
+	elif distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		var direction := to_player.normalized()
 		if weapon_index == 3:
 			for pellet_index in 5:

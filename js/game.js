@@ -116,7 +116,7 @@ function makeEnemy(player, world, score = 0, viewport, rankOverride = null, spaw
   return {
     kind: rank.kind || 'cop', x: p.x, y: p.y, rankId: rank.id, rankLabel: rank.label, points: rank.points,
     tier: ALL_ENEMY_RANKS.indexOf(rank), weaponIndex: rank.weaponIndex, uniform: rank.uniform, hp: rank.hp, maxHp: rank.hp, speed: rank.speed, vehicleType: rank.vehicleType || null, airborne: Boolean(rank.airborne), intangible: Boolean(rank.intangible),
-    fireRate: rank.fireRate, shotSpeed: rank.shotSpeed, shotDamage: rank.shotDamage, contactDamage: rank.contactDamage, isPatrol, pursuing: !isPatrol, patrolTarget: null, patrolWait: 0, dashing: false, dashTimer: .25 + Math.random() * .3,
+    fireRate: rank.fireRate, shotSpeed: rank.shotSpeed, shotDamage: rank.shotDamage, contactDamage: rank.contactDamage, contactCool: 0, isPatrol, pursuing: !isPatrol, patrolTarget: null, patrolWait: 0, dashing: false, dashTimer: .25 + Math.random() * .3,
     angle: Math.atan2(player.y - p.y, player.x - p.x), cool: rank.id === 'specter' ? 0 : .4 + Math.random(), windup: 0, hide: 0, emerging: rank.intangible ? .9 : 0, helicopterShotCount: 0
   };
 }
@@ -125,7 +125,7 @@ function releaseAlienTroops(s, ufo) {
     const angle = Math.PI * 2 * i / ALIEN_TROOP_COUNT, x = clamp(ufo.x + Math.cos(angle) * 38, 20, WALK_BOUNDS.width - 20), y = clamp(ufo.y + Math.sin(angle) * 38, 20, WALK_BOUNDS.height - 20);
     s.enemies.push({
       kind: 'alien', rankId: 'alienTroop', rankLabel: 'Tropa alienígena', x, y, hp: 6, maxHp: 6, speed: 70, points: 500, weaponIndex: null, airborne: false, hide: 0,
-      fireRate: 1.1, shotSpeed: PLAYER_WALK_SPEED, shotDamage: 1, contactDamage: 0, angle: Math.atan2(s.player.y - y, s.player.x - x), cool: ALIEN_TROOP_SPAWN_PROTECTION, spawnProtection: ALIEN_TROOP_SPAWN_PROTECTION, windup: 0
+      fireRate: 1.1, shotSpeed: PLAYER_WALK_SPEED, shotDamage: 1, contactDamage: 0, contactCool: 0, angle: Math.atan2(s.player.y - y, s.player.x - x), cool: ALIEN_TROOP_SPAWN_PROTECTION, spawnProtection: ALIEN_TROOP_SPAWN_PROTECTION, windup: 0
     });
   }
 }
@@ -894,7 +894,7 @@ export function stepGame(s, input, dt) {
   const pressure = s.testMode ? 1 : 1 + Math.min(.25, Math.log1p(s.elapsed / 120) * .06 + p.score / 90000);
   for (const e of [...s.enemies]) {
     if (e.spawnProtection > 0) e.spawnProtection = Math.max(0, e.spawnProtection - worldDt);
-    const d = distance(e, p) || 1, dx = (p.x - e.x) / d, dy = (p.y - e.y) / d, enemySpeed = e.kind === 'cop' || e.kind === 'alien' ? e.speed * pressure : e.speed; e.cool -= worldDt;
+    const d = distance(e, p) || 1, dx = (p.x - e.x) / d, dy = (p.y - e.y) / d, enemySpeed = e.kind === 'cop' || e.kind === 'alien' ? e.speed * pressure : e.speed; e.cool -= worldDt; e.contactCool = Math.max(0, (e.contactCool ?? 0) - worldDt);
     if (e.kind === 'cop' && s.alerted) {
       const pursuing = shouldPursuePolice(e.pursuing, d);
       if (e.pursuing && !pursuing && !e.isPatrol) assignPatrolBlock(s, e);
@@ -958,7 +958,7 @@ export function stepGame(s, input, dt) {
       e.emerging = Math.max(0, e.emerging - worldDt);
       if (e.emerging <= 0) {
         if (d > 24) moveActor(s, e, dx, dy, e.speed, worldDt, 13);
-        if (d < 35 && e.cool <= 0) { hurtPlayer(s, e.contactDamage); e.cool = 1.1 }
+        if (d < 35 && e.contactCool <= 0) { hurtPlayer(s, e.contactDamage); e.contactCool = 1.1 }
       }
     } else if (e.isPatrol && !e.pursuing) {
       if (!e.patrolTarget || distance(e, e.patrolTarget) < 48 || e.patrolWait > 1.5) { e.patrolTarget = patrolWaypoint(s, e); e.patrolWait = 0 }
@@ -1002,13 +1002,13 @@ export function stepGame(s, input, dt) {
             e.cool = e.fireRate / pressure; s.events.push('laserShot');
           }
         } else if (d >= 70 && d < 900 && e.cool <= 0) { e.targetX = p.x; e.targetY = p.y; e.windup = .9; s.events.push('laserCharge') }
-        if (d < 52 && e.cool <= 0) { hurtPlayer(s, e.contactDamage); e.cool = .85 }
+        if (d < 52 && e.contactCool <= 0) { hurtPlayer(s, e.contactDamage); e.contactCool = .85 }
       } else {
         const r = e.vehicleType === 'tank' ? 27 : e.vehicleType ? 21 : 12;
         const weaponRange = e.weaponIndex === 2 ? 340 : e.weaponIndex === 3 ? 195 : e.weaponIndex === 6 ? 420 : e.weaponIndex === 8 ? 155 : 430;
         if (d > 36 || actorsNear(s, e.x, e.y, MAX_ACTOR_COLLISION_DISTANCE).some(other => other !== e && actorsCrowded(e, other))) moveActorToward(s, e, p.x, p.y, enemySpeed, worldDt, r);
-        if (d < 52 && e.cool <= 0) { hurtPlayer(s, e.contactDamage); e.cool = .85 }
-        if (d >= 52 && d < weaponRange && e.cool <= 0) fireEnemyWeapon(s, e, dx, dy, pressure);
+        if (d < 52 && e.contactCool <= 0) { hurtPlayer(s, e.contactDamage); e.contactCool = .85 }
+        if (d < weaponRange && e.cool <= 0) fireEnemyWeapon(s, e, dx, dy, pressure);
       }
     }
   }
