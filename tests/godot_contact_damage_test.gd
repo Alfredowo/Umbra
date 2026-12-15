@@ -12,9 +12,17 @@ func _initialize() -> void:
 	var officer = scene.police[0]
 	officer.configure_rank("officer")
 	officer.position = scene.player.position + Vector2(30.0, 0.0)
+	officer.alerted = false
+	officer.pursuing = false
+	officer.fire_cooldown = 0.0
+	scene.player.health = 5
+	officer._physics_process(0.01)
+	assert(scene.enemy_projectiles.is_empty())
+	officer.position = scene.player.position + Vector2(30.0, 0.0)
 	officer.alerted = true
 	officer.pursuing = true
 	officer.fire_cooldown = 0.0
+	officer.contact_timer = 0.0
 	scene.player.health = 5
 	scene.player.invulnerability_timer = 0.0
 	officer._physics_process(0.01)

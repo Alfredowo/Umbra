@@ -590,7 +590,7 @@ function useCandy(s) {
 }
 function useUfoWave(s) {
   const p = s.player;
-  if (p.ufoWaves <= 0) { tell(s, 'NO TIENES ONDAS OVNI'); return }
+  if (p.ufoWaves <= 0) return
   p.ufoWaves--;
   const maxRadius = Math.max(Math.hypot(p.x, p.y), Math.hypot(WALK_BOUNDS.width - p.x, p.y), Math.hypot(p.x, WALK_BOUNDS.height - p.y), Math.hypot(WALK_BOUNDS.width - p.x, WALK_BOUNDS.height - p.y));
   s.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, owner: 'player', projectileType: 'ufoWave', damage: 3, radius: 0, maxRadius, expansionSpeed: 620, hitEnemies: new Set() });
@@ -611,8 +611,8 @@ function hurtPlayer(s, damage = 1) {
   const p = s.player; if (p.invuln > 0 || p.dash > 0) return;
   if (damage <= 0) return;
   p.invuln = 1.1;
-  if (p.armor > 0) { p.armor--; s.events.push('armorHit'); tell(s, 'EL CHALECO ABSORBIÓ EL IMPACTO'); return }
-  p.hp = Math.max(0, p.hp - damage); s.events.push('playerHit'); tell(s, '¡TE HAN LOCALIZADO!');
+  if (p.armor > 0) { p.armor--; s.events.push('armorHit'); return }
+  p.hp = Math.max(0, p.hp - damage); s.events.push('playerHit');
   if (p.hp <= 0) { p.armor = 0; s.over = true; s.active = false }
 }
 function healPlayer(s, amount) {
@@ -1126,7 +1126,7 @@ export function stepGame(s, input, dt) {
       }
       else if (d.type === 'medkit') { p.heals++; s.events.push('medkitPickup'); tell(s, 'CURACIÓN GUARDADA · +2 CORAZONES') }
       else if (d.type === 'vest') { p.armor = VEST_DURABILITY; s.events.push('vestPickup'); tell(s, 'CHALECO RECOGIDO · 3 IMPACTOS PROTEGIDOS') }
-      else if (d.type === 'ammo') { p.ammo[d.weaponIndex] += d.amount; s.events.push('ammoPickup'); tell(s, 'MUNICIÓN +' + d.amount + ' · ' + WEAPONS[d.weaponIndex].name.toUpperCase()) }
+      else if (d.type === 'ammo') { p.ammo[d.weaponIndex] += d.amount; s.events.push('ammoPickup') }
       else {
         const index = ({ knife: 1, pistol: 2, shotgun: 3, bazooka: 4, grenade: 5, machinegun: 6, laser: LASER_WEAPON_INDEX, flamethrower: 8 })[d.type] ?? 3;
         const amount = d.amount ?? [0, 0, 8, 5, 3, 2, 30, LASER_WEAPON_AMMO, FLAMETHROWER_AMMO_AMOUNT][index]; p.owned[index] = true; p.ammo[index] += amount; s.events.push('weaponPickup');

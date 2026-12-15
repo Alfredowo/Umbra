@@ -557,6 +557,7 @@ test('a vest absorbs one hit and invulnerability blocks an immediate second hit'
   assert.equal(p.armor, 0);
   assert.equal(p.hp, 5);
   assert.ok(state.events.includes('armorHit'));
+  assert.equal(state.toast, '');
 
   addHit(); stepGame(state, {}, .01);
   assert.equal(p.hp, 5);
@@ -582,6 +583,7 @@ test('vests absorb full hits until no charges remain, then health can be lost', 
   p.invuln = 0; addHit(); stepGame(state, {}, .01);
   assert.equal(p.hp, 0);
   assert.equal(state.over, true);
+  assert.equal(state.toast, '');
 });
 
 test('a full armor pickup stays on the ground and requests one shake per contact', () => {
