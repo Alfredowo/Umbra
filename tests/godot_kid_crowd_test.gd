@@ -13,6 +13,8 @@ func _initialize() -> void:
  # A head-on crowd contact assigns the kids opposite sidesteps without pushing them instantly.
  a.position = Vector2(100, 300)
  b.position = Vector2(100, 300)
+ a.waiting_at_house = false
+ b.waiting_at_house = false
  var a_before_collision: Vector2 = a.position
  var b_before_collision: Vector2 = b.position
  a._handle_crowd_collision(b)
@@ -29,6 +31,10 @@ func _initialize() -> void:
  assert(b._advance_crowd_sidestep(1.0))
  assert(a.crowd_sidestep_remaining == 0.0)
  assert(b.crowd_sidestep_remaining == 0.0)
+ a.waiting_at_house = true
+ a._handle_crowd_collision(b)
+ assert(a.crowd_sidestep_remaining == 0.0)
+ a.waiting_at_house = false
  var route_target := Vector2(160, 300)
  var distance_before_route: float = a.position.distance_to(route_target)
  a._move_toward(route_target, 1.0)
@@ -67,6 +73,8 @@ func _initialize() -> void:
  var d = Kid.new()
  c.position = Vector2(1000, 1000)
  d.position = c.position
+ c.waiting_at_house = false
+ d.waiting_at_house = false
  root.add_child(c)
  root.add_child(d)
  await physics_frame

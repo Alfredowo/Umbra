@@ -27,8 +27,8 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 4: niños y rutina de Halloween
 
-- Al iniciar, cada cuadra genera entre 1 y 3 grupos de niños (50%, 35% y 15%); cada grupo contiene 1, 2 o 3 niños (3%, 42% y 55%), con separación radial y variantes de monstruo. La población inicial conserva la distribución de la versión web.
-- Los niños visitan hasta 6 casas cercanas, esperan de 2 a 5 segundos y, con la alerta, vuelven a su casa asignada.
+- Al iniciar, cada cuadra genera entre 1 y 3 grupos de niños (50%, 35% y 15%); cada grupo contiene 1, 2 o 3 niños (3%, 42% y 55%), alineados frente a la puerta, y conserva las variantes de monstruo. La población inicial conserva la distribución de la versión web.
+- Los niños de un mismo grupo comparten el edificio siguiente y caminan juntos entre puertas. Al atacar a un niño, solo los niños dentro de la vista huyen a casa; evitan al jugador, llegan a la puerta y se desvanecen durante 0.48 segundos. Los niños fuera de la vista conservan su rutina hasta que el jugador ataque a un niño cerca de ellos.
 - Conserva los sprites de monstruo y anima su aparición; las colisiones del mapa consultan solo las cuadras vecinas para sostener la población inicial.
 - Los puños pueden derrotar niños por 50 puntos y la agresión activa la alerta policial.
 

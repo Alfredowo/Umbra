@@ -155,6 +155,12 @@ static func camera_limit_rect(view_world_size: Vector2) -> Rect2i:
 	var start := Vector2i(-margin)
 	return Rect2i(start, Vector2i(CityWorld.MAP_SIZE + margin) - start)
 
+static func initial_kid_group_count(roll: float) -> int:
+	return 1 if roll < 0.5 else (2 if roll < 0.85 else 3)
+
+static func initial_kid_group_size(roll: float) -> int:
+	return 1 if roll < 0.03 else (2 if roll < 0.45 else 3)
+
 func _apply_hud_scale() -> void:
 	if hud_root == null:
 		return
@@ -1462,19 +1468,20 @@ func _spawn_initial_kids() -> void:
 			var block_buildings: Array = city.buildings_by_block[Vector2i(column, row)]
 			var first_building := rng.randi_range(0, block_buildings.size() - 1)
 			var group_roll := rng.randf()
-			var group_count := 1 if group_roll < 0.5 else (2 if group_roll < 0.85 else 3)
+			var group_count := initial_kid_group_count(group_roll)
 			for group_index in group_count:
 				var visit_building: Dictionary = block_buildings[(first_building + group_index) % block_buildings.size()]
 				var home_building: Dictionary = KidScript.choose_home_building(city.buildings, visit_building, rng)
 				var size_roll := rng.randf()
-				var group_size := 1 if size_roll < 0.03 else (2 if size_roll < 0.45 else 3)
+				var group_size := initial_kid_group_size(size_roll)
 				var variants := _random_kid_variants(group_size)
 				var rotation := rng.randf_range(0.0, TAU)
+				var group_state := {"visit_building": visit_building, "previous_building": {}, "members": [], "phase": "walking"}
 				for index in group_size:
 					var angle := rotation + float(index) * TAU / float(group_size)
 					var offset := Vector2(cos(angle), sin(angle)) * 14.0
 					var kid = KidScript.new()
-					kid.configure(city, self, visit_building, home_building, offset, variants[index], rng)
+					kid.configure(city, self, visit_building, home_building, offset, variants[index], rng, group_state, index, group_size, index == 0)
 					add_child(kid)
 					kids.append(kid)
 
@@ -2060,6 +2067,8 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	if not alerted:
 		audio_manager.play_event("alert")
 	alerted = true
+	if target.get("kind") == "kid":
+		_scare_visible_kids()
 	for officer in police:
 		officer.alerted = true
 	audio_manager.play_event("enemyHit")
@@ -2125,6 +2134,24 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 		else:
 			police.erase(target)
 		target.queue_free()
+
+func _scare_visible_kids() -> void:
+	var camera := get_viewport().get_camera_2d()
+	if camera == null:
+		return
+	var center := camera.get_screen_center_position()
+	var view_size := get_viewport().get_visible_rect().size / camera.zoom
+	for kid in kids:
+		if is_instance_valid(kid) and KidScript.is_inside_view(kid.global_position, center, view_size):
+			kid.fleeing_home = true
+			kid.waiting_at_house = false
+			kid.crowd_sidestep_remaining = 0.0
+			kid.crowd_sidestep_direction = Vector2.ZERO
+			if not kid.group_state.is_empty():
+				var members: Array = kid.group_state.get("members", [])
+				members.erase(kid)
+				kid.group_state["members"] = members
+				kid.group_state = {}
 
 func remove_projectile(projectile: Node2D) -> void:
 	projectiles.erase(projectile)
