@@ -15,8 +15,11 @@ func _initialize() -> void:
 	var samples: Array[Vector2] = [Vector2.ZERO, Vector2(2560, 1920), Vector2(5119, 3839), Vector2(5121, 1920)]
 	for entry in city.buildings:
 		var collision: Rect2 = CityScript.building_collision_rect(entry["rect"])
+		var pedestrian_collision: Rect2 = CityScript.pedestrian_building_collision_rect(entry["rect"])
 		samples.append(collision.get_center() - Vector2(0, 12))
 		samples.append(collision.position - Vector2(0, 12))
+		samples.append(pedestrian_collision.get_center() - Vector2(0, 12))
+		samples.append(pedestrian_collision.position - Vector2(0, 12))
 	for lamp in city.lamps:
 		samples.append(lamp + Vector2(0, 21 - 12))
 	var rng := RandomNumberGenerator.new()
@@ -25,11 +28,11 @@ func _initialize() -> void:
 		samples.append(Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850)))
 	for point in samples:
 		assert(city.is_position_blocked(point) == _reference_blocked(city, point), "Collision differs at %s" % point)
-		assert(kid._blocked(point) == city.is_position_blocked(point), "Child collision differs from player at %s" % point)
-		assert(police._is_position_blocked(point) == city.is_position_blocked(point), "Walking police collision differs from player at %s" % point)
+		assert(kid._blocked(point) == city.is_pedestrian_position_blocked(point), "Child collision differs from pedestrian at %s" % point)
+		assert(police._is_position_blocked(point) == city.is_pedestrian_position_blocked(point), "Walking police collision differs from pedestrian at %s" % point)
 	# The player-sized gap between this lamp and the house must remain traversable.
 	var lamp_house_gap := Vector2(205, 270)
-	assert(not city.is_position_blocked(lamp_house_gap))
+	assert(not city.is_pedestrian_position_blocked(lamp_house_gap))
 	assert(not kid._blocked(lamp_house_gap))
 	assert(not police._is_position_blocked(lamp_house_gap))
 	assert(kid._direct_path_is_clear(Vector2(205, 220), Vector2(205, 310)), "Child navigation should fit through the lamp and house gap")

@@ -17,8 +17,10 @@ const EXTERIOR_FLOOR_TILE := 150.0
 const EXTERIOR_COLOR := Color("151622")
 const STREET_OVERLAY_COLOR := Color("1b1a2c82")
 const EXTERIOR_STREET_COLOR := STREET_OVERLAY_COLOR
-const ROOF_OCCLUSION_HEIGHT := 24.0
+const ROOF_OCCLUSION_HEIGHT := 32.0
+const ROOF_OCCLUSION_TOP_OFFSET := 0.0
 const ACTOR_FOOT_OVERLAP_START := 10.0
+const PEDESTRIAN_HOUSE_COLLISION_TOP_OFFSET := 20.0
 const ROOF_OCCLUSION_Z := 4000
 const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
 const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
@@ -71,6 +73,13 @@ static func building_rect(block_x: int, block_y: int, placement_index: int) -> R
 static func building_collision_rect(building: Rect2) -> Rect2:
 	return Rect2(building.position + Vector2(1, 32), building.size - Vector2(9, 40))
 
+static func pedestrian_building_collision_rect(building: Rect2) -> Rect2:
+	var bounds := building_collision_rect(building)
+	var bottom_y := bounds.end.y
+	bounds.position.y = building.position.y + PEDESTRIAN_HOUSE_COLLISION_TOP_OFFSET
+	bounds.size.y = bottom_y - bounds.position.y
+	return bounds
+
 static func exterior_ground_rect() -> Rect2:
 	return Rect2(Vector2(-EXTERIOR_MARGIN, -EXTERIOR_MARGIN), MAP_SIZE + Vector2(EXTERIOR_MARGIN, EXTERIOR_MARGIN) * 2.0)
 
@@ -87,11 +96,12 @@ static func sidewalk_piece_is_inside_map(piece: Rect2) -> bool:
 	return piece.intersects(Rect2(Vector2.ZERO, MAP_SIZE))
 
 static func roof_occlusion_rect(building: Rect2) -> Rect2:
-	return Rect2(building.position, Vector2(building.size.x, ROOF_OCCLUSION_HEIGHT))
+	return Rect2(building.position + Vector2(0, ROOF_OCCLUSION_TOP_OFFSET), Vector2(building.size.x, ROOF_OCCLUSION_HEIGHT))
 
-static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2) -> bool:
-	var collision := building_collision_rect(building)
-	return foot_y >= building.position.y + ACTOR_FOOT_OVERLAP_START and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
+static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2, pedestrian := false) -> bool:
+	var collision := pedestrian_building_collision_rect(building) if pedestrian else building_collision_rect(building)
+	var overlap_start := ROOF_OCCLUSION_TOP_OFFSET if pedestrian else ACTOR_FOOT_OVERLAP_START
+	return foot_y >= building.position.y + overlap_start and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
 
 static func sidewalk_band_rect(road_index: int, block_index: int, horizontal: bool, side: int) -> Rect2:
 	var road_start := float(road_index) * BLOCK_SIZE
@@ -203,11 +213,14 @@ func update_roof_occlusion(actors: Array) -> void:
 			continue
 		actor_occlusion_state[actor_id] = current_state
 		var half_width := VEHICLE_OCCLUSION_HALF_WIDTH if vehicle_type != null and vehicle_type != "" and vehicle_type != "specter" else PEDESTRIAN_OCCLUSION_HALF_WIDTH
+		var actor_kind: Variant = actor.get("kind")
+		var rank_id: Variant = actor.get("rank_id")
+		var is_pedestrian: bool = actor_kind == "kid" or (rank_id != null and (vehicle_type == "" or vehicle_type == "specter"))
 		var foot_y: float = position.y + PLAYER_FOOT_OFFSET
 		var key := Vector2i(clampi(floori(position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(position.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
 		var actor_occluding: Array = []
 		for entry in buildings_by_block.get(key, []):
-			if building_occludes_actor(foot_y, position.x, half_width, entry["rect"]):
+			if building_occludes_actor(foot_y, position.x, half_width, entry["rect"], is_pedestrian):
 				actor_occluding.append(entry)
 				if not occluding.has(entry):
 					occluding.append(entry)
@@ -224,6 +237,12 @@ func update_roof_occlusion(actors: Array) -> void:
 	occluding_buildings = occluding
 
 func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
+	return _is_position_blocked(position, radius, foot_offset, false)
+
+func is_pedestrian_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
+	return _is_position_blocked(position, radius, foot_offset, true)
+
+func _is_position_blocked(position: Vector2, radius: float, foot_offset: float, pedestrian: bool) -> bool:
 	if position.x < 0 or position.y < 0 or position.x > MAP_SIZE.x or position.y > MAP_SIZE.y:
 		return true
 	var foot := position + Vector2(0, foot_offset)
@@ -236,7 +255,7 @@ func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, f
 		for column in range(min_column, max_column + 1):
 			var key := Vector2i(column, row)
 			for entry in buildings_by_block.get(key, []):
-				var bounds: Rect2 = building_collision_rect(entry["rect"])
+				var bounds: Rect2 = pedestrian_building_collision_rect(entry["rect"]) if pedestrian else building_collision_rect(entry["rect"])
 				if circle_intersects_rect(foot, radius, bounds):
 					return true
 			for lamp in lamps_by_block.get(key, []):
