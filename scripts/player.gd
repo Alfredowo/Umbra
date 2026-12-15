@@ -361,11 +361,14 @@ static func punch_arc_point(t: float) -> Vector2:
 
 func draw_afterimages(canvas: CanvasItem) -> void:
 	var cell := HERO.get_size() / 4
+	var parent := get_parent()
+	var reduce_effects: bool = parent != null and parent.has_method("is_reduced_effects_enabled") and parent.is_reduced_effects_enabled()
+	var alpha_scale := 0.55 if reduce_effects else 1.0
 	for image in afterimages:
 		var image_source := Rect2(Vector2(int(image["frame"]), int(image["row"])) * cell, cell)
 		var image_offset: Vector2 = image["position"] - global_position
 		var image_color: Color = image["color"]
-		image_color.a = FOCUS_AFTERIMAGE_ALPHA * float(image["remaining"]) / FOCUS_AFTERIMAGE_LIFETIME
+		image_color.a = FOCUS_AFTERIMAGE_ALPHA * alpha_scale * float(image["remaining"]) / FOCUS_AFTERIMAGE_LIFETIME
 		canvas.draw_texture_rect_region(HERO, Rect2(image_offset.x - 24.0, image_offset.y - 26.0, 48.0, 48.0), image_source, image_color)
 
 func _physics_process(delta: float) -> void:

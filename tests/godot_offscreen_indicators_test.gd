@@ -18,9 +18,15 @@ func _initialize() -> void:
 	assert(not groups[0].has("count"))
 	assert(groups[0]["position"].is_equal_approx(Vector2(640, 692)))
 	assert(is_equal_approx(groups[0]["angle"], PI / 2.0))
+	var low_resolution_groups := IndicatorScript.group_offscreen_targets(targets, center, viewport * 0.75, 1.7 * 0.75, 0.75)
+	assert(low_resolution_groups.size() == groups.size())
+	assert(low_resolution_groups[0]["position"].is_equal_approx(groups[0]["position"] * 0.75))
+	assert(is_equal_approx(low_resolution_groups[0]["angle"], groups[0]["angle"]))
 	var scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	scene.audio_manager.settings_path = ""
+	scene._set_graphics_setting("resolution_scale", 1.0)
 	assert(scene.preview_kids.size() == 6)
 	for kid in scene.preview_kids:
 		var exit: Vector2 = KidScript.building_exit(kid.visit_building)

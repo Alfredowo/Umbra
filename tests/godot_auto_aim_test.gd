@@ -10,6 +10,8 @@ func _initialize() -> void:
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
+	scene.audio_manager.settings_path = ""
+	scene._set_graphics_setting("resolution_scale", 1.0)
 	scene._start_game()
 	var player = scene.player
 	player.auto_aim_active = true
@@ -46,6 +48,12 @@ func _initialize() -> void:
 	scene._sync_aim_cursor()
 	var expected_cursor_position: Vector2 = scene.get_viewport().get_canvas_transform() * near.global_position - scene.aim_cursor.size / 2.0
 	assert(scene.aim_cursor.position.is_equal_approx(expected_cursor_position), "The aim cursor should follow the auto-aim target")
+	scene._set_graphics_setting("resolution_scale", 0.75)
+	scene._sync_aim_cursor()
+	var scaled_expected_cursor_position: Vector2 = scene.get_viewport().get_canvas_transform() * near.global_position - scene.aim_cursor.size * 0.75 / 2.0
+	assert(scene.aim_cursor.scale.is_equal_approx(Vector2.ONE * 0.75))
+	assert(scene.aim_cursor.position.is_equal_approx(scaled_expected_cursor_position))
+	scene._set_graphics_setting("resolution_scale", 1.0)
 	var near_health: int = near.health
 	var attack := InputEventMouseButton.new()
 	attack.button_index = MOUSE_BUTTON_LEFT

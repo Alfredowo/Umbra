@@ -8,9 +8,11 @@ var game: Node
 func configure(owner) -> void:
 	game = owner
 
-static func group_offscreen_targets(targets: Array[Dictionary], view_center: Vector2, viewport_size: Vector2, zoom: float) -> Array[Dictionary]:
-	var half_width := maxf(1.0, viewport_size.x * 0.5 - INDICATOR_MARGIN)
-	var half_height := maxf(1.0, viewport_size.y * 0.5 - INDICATOR_MARGIN)
+static func group_offscreen_targets(targets: Array[Dictionary], view_center: Vector2, viewport_size: Vector2, zoom: float, display_scale := 1.0) -> Array[Dictionary]:
+	var indicator_margin := INDICATOR_MARGIN * display_scale
+	var group_size := GROUP_SIZE * display_scale
+	var half_width := maxf(1.0, viewport_size.x * 0.5 - indicator_margin)
+	var half_height := maxf(1.0, viewport_size.y * 0.5 - indicator_margin)
 	var grouped: Dictionary = {}
 	for target in targets:
 		var offset: Vector2 = (target["position"] - view_center) * zoom
@@ -18,7 +20,7 @@ static func group_offscreen_targets(targets: Array[Dictionary], view_center: Vec
 			continue
 		var scale := minf(half_width / maxf(1.0, absf(offset.x)), half_height / maxf(1.0, absf(offset.y)))
 		var screen_position := viewport_size * 0.5 + offset * scale
-		var key := "%d:%d" % [roundi(screen_position.x / GROUP_SIZE), roundi(screen_position.y / GROUP_SIZE)]
+		var key := "%d:%d" % [roundi(screen_position.x / group_size), roundi(screen_position.y / group_size)]
 		var group: Dictionary = grouped.get(key, {
 			"position_sum": Vector2.ZERO,
 			"offset_sum": Vector2.ZERO,
@@ -63,7 +65,7 @@ func _draw() -> void:
 			"position": actor.global_position,
 			"distance": actor.global_position.distance_to(game.player.global_position),
 		})
-	for group in group_offscreen_targets(targets, view_center, viewport_size, zoom):
+	for group in group_offscreen_targets(targets, view_center, viewport_size, zoom, game.resolution_scale):
 		_draw_group(group)
 
 func _draw_group(group: Dictionary) -> void:
@@ -72,6 +74,6 @@ func _draw_group(group: Dictionary) -> void:
 		return
 	var position: Vector2 = group["position"]
 	var angle: float = group["angle"]
-	draw_set_transform(position, angle, Vector2.ONE)
+	draw_set_transform(position, angle, Vector2.ONE * game.resolution_scale)
 	draw_colored_polygon(PackedVector2Array([Vector2(9, 0), Vector2(-5, -5), Vector2(-3, 0), Vector2(-5, 5)]), Color(INDICATOR_COLOR, alpha))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

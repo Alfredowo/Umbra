@@ -1,6 +1,7 @@
 extends SceneTree
 
 const AudioManagerScript := preload("res://scripts/audio_manager.gd")
+const MainScript := preload("res://scripts/main.gd")
 const MainScene := preload("res://scenes/main.tscn")
 
 func _initialize() -> void:
@@ -13,6 +14,8 @@ func _initialize() -> void:
 	assert(is_equal_approx(audio_manager.get_volume("music"), 0.7))
 	assert(is_equal_approx(audio_manager.get_volume("effects"), 0.8))
 	assert(is_equal_approx(audio_manager.get_volume("master"), 0.8))
+	assert(is_equal_approx(audio_manager.get_graphics_setting("resolution_scale"), 1.0))
+	assert(int(audio_manager.get_graphics_setting("fps_limit")) == 0)
 	assert(audio_manager.music_player.stream is AudioStreamMP3)
 	assert(audio_manager.reality_flash_stream is AudioStreamMP3)
 	assert(audio_manager._build_sound([420.0, 0.1, "sine", 0.04, -100.0, 0.2]).data.size() > 0)
@@ -24,6 +27,9 @@ func _initialize() -> void:
 	assert(is_zero_approx(audio_manager.get_volume("effects")))
 	audio_manager.set_display_option("offscreen_indicators", false)
 	audio_manager.set_display_option("fullscreen_effects", false)
+	audio_manager.set_display_option("reduced_effects", true)
+	audio_manager.set_graphics_setting("resolution_scale", 0.75)
+	audio_manager.set_graphics_setting("fps_limit", 60)
 	var reloaded_audio := AudioManagerScript.new()
 	reloaded_audio.settings_path = test_settings_path
 	root.add_child(reloaded_audio)
@@ -32,6 +38,9 @@ func _initialize() -> void:
 	assert(is_zero_approx(reloaded_audio.get_volume("effects")))
 	assert(not reloaded_audio.get_display_option("offscreen_indicators"))
 	assert(not reloaded_audio.get_display_option("fullscreen_effects"))
+	assert(reloaded_audio.get_display_option("reduced_effects"))
+	assert(is_equal_approx(reloaded_audio.get_graphics_setting("resolution_scale"), 0.75))
+	assert(int(reloaded_audio.get_graphics_setting("fps_limit")) == 60)
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -43,13 +52,44 @@ func _initialize() -> void:
 	for toggle in scene.settings_screen.find_children("", "CheckButton", true, false):
 		display_labels.append(toggle.text)
 	assert("Efectos visuales" in display_labels)
+	assert("Reducir brillos y transparencias" in display_labels)
+	assert(scene.graphics_selectors["resolution_scale"].item_count == 3)
+	assert(scene.graphics_selectors["fps_limit"].item_count == 6)
 	scene.audio_manager.settings_path = test_settings_path
+	scene._set_display_option("reduced_effects", true)
+	assert(scene.city.reduced_glow_transparency)
+	scene._set_graphics_setting("fps_limit", 60)
+	assert(Engine.max_fps == 60)
+	scene._set_graphics_setting("fps_limit", 0)
+	assert(Engine.max_fps == 0)
+	scene._set_graphics_setting("fps_limit", 75)
+	assert(Engine.max_fps == 0)
+	scene._set_graphics_setting("resolution_scale", 1.0)
+	var base_viewport_size: Vector2 = scene.get_viewport_rect().size
+	var camera: Camera2D = scene.player.get_node("Camera2D")
+	var base_camera_zoom: Vector2 = scene.base_camera_zoom
+	var base_world_view_size: Vector2 = base_viewport_size / base_camera_zoom
+	scene._set_graphics_setting("resolution_scale", 0.75)
+	assert(is_equal_approx(scene.resolution_scale, 0.75))
+	assert(scene.get_window().content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT)
+	assert(is_equal_approx(scene.get_window().content_scale_factor, MainScript.ui_scale_for_window(scene.get_window().size) / 0.75))
+	var scaled_viewport_size: Vector2 = scene.get_viewport_rect().size
+	assert(scaled_viewport_size.x < base_viewport_size.x and scaled_viewport_size.y < base_viewport_size.y)
+	assert(camera.zoom.is_equal_approx(base_camera_zoom * 0.75))
+	assert((scaled_viewport_size / camera.zoom).is_equal_approx(base_world_view_size))
+	scene._set_graphics_setting("resolution_scale", 0.6)
+	assert(is_equal_approx(scene.resolution_scale, 0.75))
+	scene._set_graphics_setting("resolution_scale", 1.0)
+	assert(scene.get_window().content_scale_mode == Window.CONTENT_SCALE_MODE_DISABLED)
+	assert(scene.get_viewport_rect().size == base_viewport_size)
+	assert(camera.zoom.is_equal_approx(base_camera_zoom))
 	scene._set_display_option("offscreen_indicators", false)
 	assert(not scene.offscreen_indicators.visible)
 	scene._set_display_option("fullscreen_effects", false)
 	assert(not scene.focus_glow.visible)
 	scene._set_display_option("offscreen_indicators", true)
 	scene._set_display_option("fullscreen_effects", true)
+	scene._set_display_option("reduced_effects", false)
 	scene._open_settings()
 	assert(scene.settings_screen.visible)
 	scene._close_settings()

@@ -57,6 +57,21 @@ var lamps: Array[Vector2] = []
 var lamps_by_block: Dictionary = {}
 var decorations: Array[Dictionary] = []
 var lamp_glow: GradientTexture2D
+var reduced_glow_transparency := false
+var drawn_sector_bounds := Rect2i()
+
+static func visible_sector_bounds(view_rect: Rect2) -> Rect2i:
+	if view_rect.size.x <= 0.0 or view_rect.size.y <= 0.0:
+		return Rect2i()
+	var first := Vector2i(floori(view_rect.position.x / BLOCK_SIZE), floori(view_rect.position.y / BLOCK_SIZE))
+	var last := Vector2i(ceili(view_rect.end.x / BLOCK_SIZE) - 1, ceili(view_rect.end.y / BLOCK_SIZE) - 1)
+	return Rect2i(first, last - first + Vector2i.ONE)
+
+static func city_sector_bounds(view_rect: Rect2) -> Rect2i:
+	var bounds := visible_sector_bounds(view_rect)
+	var first := bounds.position.max(Vector2i.ZERO)
+	var last := bounds.end.min(Vector2i(CITY_COLUMNS, CITY_ROWS))
+	return Rect2i(first, (last - first).max(Vector2i.ZERO))
 
 static func block_count() -> int:
 	return CITY_COLUMNS * CITY_ROWS
@@ -138,6 +153,34 @@ func _ready() -> void:
 	_build_city()
 	_build_lamp_glow()
 	queue_redraw()
+
+func _process(_delta: float) -> void:
+	var next_bounds := visible_sector_bounds(_visible_world_rect().grow(BLOCK_SIZE))
+	if next_bounds != drawn_sector_bounds:
+		drawn_sector_bounds = next_bounds
+		queue_redraw()
+
+func set_reduced_glow_transparency(enabled: bool) -> void:
+	if reduced_glow_transparency == enabled:
+		return
+	reduced_glow_transparency = enabled
+	queue_redraw()
+
+func _visible_world_rect() -> Rect2:
+	var viewport_rect := get_viewport_rect()
+	var to_local := global_transform.affine_inverse() * get_viewport().get_canvas_transform().affine_inverse()
+	var corners: Array[Vector2] = [
+		to_local * viewport_rect.position,
+		to_local * Vector2(viewport_rect.end.x, viewport_rect.position.y),
+		to_local * viewport_rect.end,
+		to_local * Vector2(viewport_rect.position.x, viewport_rect.end.y),
+	]
+	var minimum := corners[0]
+	var maximum := corners[0]
+	for corner in corners:
+		minimum = minimum.min(corner)
+		maximum = maximum.max(corner)
+	return Rect2(minimum, maximum - minimum)
 
 func _build_city() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -324,55 +367,113 @@ static func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect
 	return true
 
 func _draw() -> void:
-	var ground := exterior_ground_rect()
-	draw_rect(ground, EXTERIOR_COLOR)
-	_draw_repeating_tile(EXTERIOR_FLOOR, ground, Vector2(EXTERIOR_FLOOR_TILE, EXTERIOR_FLOOR_TILE))
-	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("191827"))
-	_draw_repeating_tile(ASPHALT, asphalt_rect(), Vector2(256, 256))
-	for x in range(0, int(MAP_SIZE.x), int(BLOCK_SIZE)):
-		draw_rect(Rect2(x, 0, STREET_WIDTH, MAP_SIZE.y), STREET_OVERLAY_COLOR)
-	for y in range(0, int(MAP_SIZE.y), int(BLOCK_SIZE)):
-		draw_rect(Rect2(0, y, MAP_SIZE.x, STREET_WIDTH), STREET_OVERLAY_COLOR)
-	_draw_sidewalks()
-	_draw_gardens()
-	_draw_block_tint()
-	_draw_lights()
-	_draw_houses_and_decorations()
-	_draw_exterior_street()
-	_draw_map_boundary()
+	var covered_bounds := Rect2(drawn_sector_bounds.position * int(BLOCK_SIZE), drawn_sector_bounds.size * int(BLOCK_SIZE))
+	var exterior := covered_bounds.intersection(exterior_ground_rect())
+	if not exterior.has_area():
+		return
+	draw_rect(exterior, EXTERIOR_COLOR)
+	_draw_repeating_tile(EXTERIOR_FLOOR, exterior, Vector2(EXTERIOR_FLOOR_TILE, EXTERIOR_FLOOR_TILE))
+	var city_view := covered_bounds.intersection(Rect2(Vector2.ZERO, MAP_SIZE))
+	if city_view.has_area():
+		var sectors := city_sector_bounds(city_view)
+		for x in range(sectors.position.x, sectors.end.x):
+			for y in range(sectors.position.y, sectors.end.y):
+				_draw_sector_surface(Vector2i(x, y))
+		for strip in [
+			Rect2(MAP_SIZE.x, 0.0, STREET_WIDTH, MAP_SIZE.y + STREET_WIDTH),
+			Rect2(0.0, MAP_SIZE.y, MAP_SIZE.x, STREET_WIDTH),
+		]:
+			var visible_strip: Rect2 = strip.intersection(covered_bounds).intersection(asphalt_rect())
+			if visible_strip.has_area():
+				_draw_repeating_tile(ASPHALT, visible_strip, Vector2(256, 256))
+		for x in range(sectors.position.x, sectors.end.x):
+			for y in range(sectors.position.y, sectors.end.y):
+				_draw_sector_streets(Vector2i(x, y))
+		_draw_sidewalks(covered_bounds)
+		_draw_gardens(covered_bounds)
+		_draw_block_tint(sectors)
+		_draw_lights(covered_bounds)
+		_draw_houses_and_decorations(covered_bounds)
+	_draw_exterior_street(covered_bounds)
+	_draw_map_boundary(covered_bounds)
 
-func _draw_block_tint() -> void:
-	for column in CITY_COLUMNS:
-		for row in CITY_ROWS:
+func _draw_sector_surface(sector: Vector2i) -> void:
+	var rect := Rect2(Vector2(sector) * BLOCK_SIZE, Vector2.ONE * BLOCK_SIZE)
+	draw_rect(rect, Color("191827"))
+	var asphalt := rect.intersection(asphalt_rect())
+	if asphalt.has_area():
+		_draw_repeating_tile(ASPHALT, asphalt, Vector2(256, 256))
+
+func _draw_sector_streets(sector: Vector2i) -> void:
+	var rect := Rect2(Vector2(sector) * BLOCK_SIZE, Vector2.ONE * BLOCK_SIZE)
+	var vertical := Rect2(float(sector.x) * BLOCK_SIZE, 0.0, STREET_WIDTH, MAP_SIZE.y).intersection(rect)
+	var horizontal := Rect2(0.0, float(sector.y) * BLOCK_SIZE, MAP_SIZE.x, STREET_WIDTH).intersection(rect)
+	if vertical.has_area():
+		draw_rect(vertical, STREET_OVERLAY_COLOR)
+	if horizontal.has_area():
+		draw_rect(horizontal, STREET_OVERLAY_COLOR)
+
+func _draw_block_tint(sectors: Rect2i) -> void:
+	for column in range(sectors.position.x, sectors.end.x):
+		for row in range(sectors.position.y, sectors.end.y):
 			var origin := Vector2(column, row) * BLOCK_SIZE
 			var inset := Vector2(STREET_WIDTH + 9.0, STREET_WIDTH + 10.0)
 			draw_rect(Rect2(origin + inset, Vector2.ONE * (BLOCK_SIZE - STREET_WIDTH - 20.0)), Color("62604a20"))
 
-func _draw_exterior_street() -> void:
+func _draw_exterior_street(visible_rect: Rect2) -> void:
 	var edge := Color("8b74645c")
 	var shadow := Color("1117229c")
 	var width := MAP_SIZE.x
 	var height := MAP_SIZE.y
 	for rect in exterior_street_rects():
-		draw_rect(rect, EXTERIOR_STREET_COLOR)
-	draw_rect(Rect2(0, height + STREET_WIDTH - 3, width + STREET_WIDTH, 3), edge)
-	draw_rect(Rect2(0, height + STREET_WIDTH - 8, width + STREET_WIDTH, 2), shadow)
-	draw_rect(Rect2(width + STREET_WIDTH - 3, 0, 3, height + STREET_WIDTH), edge)
-	draw_rect(Rect2(width + STREET_WIDTH - 8, 0, 2, height + STREET_WIDTH), shadow)
+		if rect.intersects(visible_rect):
+			draw_rect(rect, EXTERIOR_STREET_COLOR)
+	var edge_and_shadow := [
+		{"rect": Rect2(0, height + STREET_WIDTH - 3, width + STREET_WIDTH, 3), "color": edge},
+		{"rect": Rect2(0, height + STREET_WIDTH - 8, width + STREET_WIDTH, 2), "color": shadow},
+		{"rect": Rect2(width + STREET_WIDTH - 3, 0, 3, height + STREET_WIDTH), "color": edge},
+		{"rect": Rect2(width + STREET_WIDTH - 8, 0, 2, height + STREET_WIDTH), "color": shadow},
+	]
+	for item in edge_and_shadow:
+		var rect: Rect2 = item["rect"]
+		if rect.intersects(visible_rect):
+			draw_rect(rect, item["color"])
 
-func _draw_map_boundary() -> void:
-	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("77726d"), false, 5.0)
+func _draw_map_boundary(visible_rect: Rect2) -> void:
+	var top := Rect2(Vector2.ZERO, Vector2(MAP_SIZE.x, 5.0))
+	var bottom := Rect2(Vector2(0.0, MAP_SIZE.y - 5.0), Vector2(MAP_SIZE.x, 5.0))
+	var left := Rect2(Vector2.ZERO, Vector2(5.0, MAP_SIZE.y))
+	var right := Rect2(Vector2(MAP_SIZE.x - 5.0, 0.0), Vector2(5.0, MAP_SIZE.y))
+	for edge in [top, right, bottom, left]:
+		if edge.intersects(visible_rect):
+			var clipped: Rect2 = edge.intersection(visible_rect)
+			if clipped.has_area():
+				draw_rect(clipped, Color("77726d"))
 	var amber := Color("d4a44c")
-	var left := 3.0
-	var top := 3.0
-	var right := MAP_SIZE.x - 3.0
-	var bottom := MAP_SIZE.y - 3.0
-	_draw_dashed_edge(Vector2(left, top), Vector2(right, top), amber)
-	_draw_dashed_edge(Vector2(right, top), Vector2(right, bottom), amber)
-	_draw_dashed_edge(Vector2(right, bottom), Vector2(left, bottom), amber)
-	_draw_dashed_edge(Vector2(left, bottom), Vector2(left, top), amber)
+	_draw_dashed_edge(Vector2(3.0, 3.0), Vector2(MAP_SIZE.x - 3.0, 3.0), amber, visible_rect)
+	_draw_dashed_edge(Vector2(MAP_SIZE.x - 3.0, 3.0), Vector2(MAP_SIZE.x - 3.0, MAP_SIZE.y - 3.0), amber, visible_rect)
+	_draw_dashed_edge(Vector2(MAP_SIZE.x - 3.0, MAP_SIZE.y - 3.0), Vector2(3.0, MAP_SIZE.y - 3.0), amber, visible_rect)
+	_draw_dashed_edge(Vector2(3.0, MAP_SIZE.y - 3.0), Vector2(3.0, 3.0), amber, visible_rect)
 
-func _draw_dashed_edge(from: Vector2, to: Vector2, color: Color) -> void:
+func _draw_dashed_edge(from: Vector2, to: Vector2, color: Color, visible_rect: Rect2) -> void:
+	if is_equal_approx(from.y, to.y):
+		if from.y < visible_rect.position.y or from.y > visible_rect.end.y:
+			return
+		var start_x := maxf(minf(from.x, to.x), visible_rect.position.x)
+		var end_x := minf(maxf(from.x, to.x), visible_rect.end.x)
+		if start_x >= end_x:
+			return
+		from.x = start_x
+		to.x = end_x
+	else:
+		if from.x < visible_rect.position.x or from.x > visible_rect.end.x:
+			return
+		var start_y := maxf(minf(from.y, to.y), visible_rect.position.y)
+		var end_y := minf(maxf(from.y, to.y), visible_rect.end.y)
+		if start_y >= end_y:
+			return
+		from.y = start_y
+		to.y = end_y
 	var length := from.distance_to(to)
 	var direction := from.direction_to(to)
 	var travelled := 0.0
@@ -380,32 +481,37 @@ func _draw_dashed_edge(from: Vector2, to: Vector2, color: Color) -> void:
 		draw_line(from + direction * travelled, from + direction * minf(travelled + 20.0, length), color, 2.0)
 		travelled += 54.0
 
-func _draw_sidewalks() -> void:
+func _draw_sidewalks(visible_rect: Rect2) -> void:
 	var tile_size := Vector2(64, 64)
 	for column in range(CITY_COLUMNS + 1):
 		for row in CITY_ROWS:
 			for side in 2:
 				var band := sidewalk_band_rect(column, row, false, side)
-				if not sidewalk_piece_is_inside_map(band):
+				if not sidewalk_piece_is_inside_map(band) or not band.intersects(visible_rect):
 					continue
-				_draw_repeating_tile(SIDEWALK, band, tile_size)
-				draw_rect(Rect2(band.end.x - 3.0 if side == 0 else band.position.x, band.position.y, 3.0, band.size.y), Color(0.63, 0.57, 0.50, 0.44))
+				_draw_repeating_tile(SIDEWALK, band.intersection(visible_rect), tile_size)
+				var edge := Rect2(band.end.x - 3.0 if side == 0 else band.position.x, band.position.y, 3.0, band.size.y)
+				if edge.intersects(visible_rect):
+					draw_rect(edge.intersection(visible_rect), Color(0.63, 0.57, 0.50, 0.44))
 	for row in range(CITY_ROWS + 1):
 		for column in CITY_COLUMNS:
 			for side in 2:
 				var band := sidewalk_band_rect(row, column, true, side)
-				if not sidewalk_piece_is_inside_map(band):
+				if not sidewalk_piece_is_inside_map(band) or not band.intersects(visible_rect):
 					continue
-				_draw_repeating_tile(SIDEWALK, band, tile_size)
-				draw_rect(Rect2(band.position.x, band.end.y - 3.0 if side == 0 else band.position.y, band.size.x, 3.0), Color(0.63, 0.57, 0.50, 0.44))
+				_draw_repeating_tile(SIDEWALK, band.intersection(visible_rect), tile_size)
+				var edge := Rect2(band.position.x, band.end.y - 3.0 if side == 0 else band.position.y, band.size.x, 3.0)
+				if edge.intersects(visible_rect):
+					draw_rect(edge.intersection(visible_rect), Color(0.63, 0.57, 0.50, 0.44))
 	for column in range(CITY_COLUMNS + 1):
 		for row in range(CITY_ROWS + 1):
 			for corner in sidewalk_corner_tiles(column, row):
 				var position: Vector2 = corner["position"]
 				var index: int = int(corner["index"])
-				if not sidewalk_piece_is_inside_map(Rect2(position, Vector2(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE))):
+				var corner_rect := Rect2(position, Vector2(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE))
+				if not sidewalk_piece_is_inside_map(corner_rect) or not corner_rect.intersects(visible_rect):
 					continue
-				draw_texture_rect_region(SIDEWALK_CORNERS, Rect2(position, Vector2(SIDEWALK_CORNER_SIZE, SIDEWALK_CORNER_SIZE)), sidewalk_corner_atlas_region(index))
+				draw_texture_rect_region(SIDEWALK_CORNERS, corner_rect, sidewalk_corner_atlas_region(index))
 
 func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -> void:
 	var start_x := floori(area.position.x / tile_size.x) * int(tile_size.x)
@@ -418,24 +524,34 @@ func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -
 				var source_rect := Rect2(visible_rect.position - tile_rect.position, visible_rect.size)
 				draw_texture_rect_region(texture, visible_rect, source_rect)
 
-func _draw_gardens() -> void:
+func _draw_gardens(visible_rect: Rect2) -> void:
 	for garden in gardens:
-		draw_texture_rect(GARDEN_GRASS, garden, false, Color(0.72, 0.78, 0.72, 1))
+		if garden.intersects(visible_rect):
+			draw_texture_rect(GARDEN_GRASS, garden, false, Color(0.72, 0.78, 0.72, 1))
 
-func _draw_lights() -> void:
+func _draw_lights(visible_rect: Rect2) -> void:
 	for lamp in lamps:
-		draw_texture_rect(lamp_glow, Rect2(lamp - Vector2(82, 82), Vector2(164, 164)), false)
+		var glow_size := Vector2(116, 116) if reduced_glow_transparency else Vector2(164, 164)
+		var glow_rect := Rect2(lamp - glow_size / 2.0, glow_size)
+		if glow_rect.intersects(visible_rect):
+			var glow_color := Color(1, 1, 1, 0.5) if reduced_glow_transparency else Color.WHITE
+			draw_texture_rect(lamp_glow, glow_rect, false, glow_color)
 
-func _draw_houses_and_decorations() -> void:
+func _draw_houses_and_decorations(visible_rect: Rect2) -> void:
 	for entry in buildings:
+		if not entry["rect"].intersects(visible_rect):
+			continue
 		var facade: int = entry["facade"]
 		var source := SpriteFit.atlas_region(HOUSES, 2, 2, facade)
 		_draw_atlas_fit(HOUSES, source, entry["rect"])
 	for decoration in decorations:
+		var decoration_position: Vector2 = decoration["position"]
+		if not visible_rect.has_point(decoration_position):
+			continue
 		var index := 2 if decoration["kind"] == "pumpkin" else 3
 		var source := SpriteFit.atlas_region(PROPS, 2, 2, index)
 		var size := Vector2(42, 34) if index == 2 else Vector2(46, 36)
-		_draw_atlas_fit(PROPS, source, Rect2(decoration["position"] - size / 2, size))
+		_draw_atlas_fit(PROPS, source, Rect2(decoration_position - size / 2, size))
 
 func _draw_atlas_fit(texture: Texture2D, atlas_region: Rect2i, destination: Rect2) -> void:
 	var bounds := SpriteFit.opaque_bounds(texture, atlas_region)
