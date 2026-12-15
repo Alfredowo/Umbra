@@ -209,7 +209,7 @@ func _sync_world_depths() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_F3:
+	if event.keycode in [KEY_F3, KEY_O]:
 		fps_overlay_visible = not fps_overlay_visible
 		fps_label.visible = fps_overlay_visible
 		fps_refresh_timer = 0.0
@@ -703,7 +703,7 @@ func _create_inventory_hud(layer: Control) -> void:
 	fps_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.04, 0.07, 0.9))
 	fps_label.add_theme_constant_override("shadow_offset_x", 1)
 	fps_label.add_theme_constant_override("shadow_offset_y", 1)
-	fps_label.tooltip_text = "Fotogramas por segundo · F3"
+	fps_label.tooltip_text = "Fotogramas por segundo · F3 / O"
 	fps_label.visible = false
 	layer.add_child(fps_label)
 	controls_label = Label.new()
