@@ -10,6 +10,14 @@ const COLLISION_RADIUS := 26.0
 const FOOT_OFFSET := 14.0
 const BLOCK_SIZE := 640.0
 
+const SPACING := 30.0
+var navigation: AStarGrid2D
+var route := PackedVector2Array()
+var route_target := Vector2.INF
+
+func _ready() -> void:
+	add_to_group("walking_kids")
+
 var kind := "kid"
 var city_world: CityWorld
 var game
@@ -118,17 +126,74 @@ func _physics_process(delta: float) -> void:
 		else:
 			moving = true
 			_move_toward(visit_position, WALK_SPEED * delta)
+	_separate_neighbors(WALK_SPEED * delta)
 	queue_redraw()
 
+func _blocked(point: Vector2) -> bool:
+	return city_world.is_actor_position_blocked(point, FOOT_OFFSET, COLLISION_RADIUS, 12.0, 14.0, 35.0)
+
+func _separate_neighbors(step: float) -> void:
+	for other in get_tree().get_nodes_in_group("walking_kids"):
+		if other == self or other.health <= 0:
+			continue
+		var away: Vector2 = global_position - other.global_position
+		var distance := away.length()
+		if distance >= SPACING:
+			continue
+		if distance < 0.001:
+			away = Vector2.RIGHT if get_instance_id() < other.get_instance_id() else Vector2.LEFT
+		var candidate := global_position + away.normalized() * minf(step, (SPACING - distance) * 0.5)
+		if not _blocked(candidate):
+			global_position = candidate
+
 func _move_toward(target: Vector2, max_step: float) -> void:
-	var offset := target - global_position
-	var step := offset.normalized() * minf(max_step, offset.length())
-	var next_position := global_position + Vector2(step.x, 0)
-	if not city_world.is_actor_position_blocked(next_position, FOOT_OFFSET, COLLISION_RADIUS, 12.0, 14.0, 35.0):
-		global_position = next_position
-	next_position = global_position + Vector2(0, step.y)
-	if not city_world.is_actor_position_blocked(next_position, FOOT_OFFSET, COLLISION_RADIUS, 12.0, 14.0, 35.0):
-		global_position = next_position
+	if navigation == null:
+		# Share the static collision grid between children in the same city.
+		if city_world.has_meta("kid_navigation"):
+			navigation = city_world.get_meta("kid_navigation")
+		else:
+			navigation = AStarGrid2D.new()
+			navigation.region = Rect2i(0, 0, 320, 240)
+			navigation.cell_size = Vector2(16, 16)
+			navigation.offset = Vector2(8, 8)
+			navigation.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+			navigation.update()
+			for x in range(320):
+				for y in range(240):
+					navigation.set_point_solid(Vector2i(x, y), _blocked(Vector2(x * 16 + 8, y * 16 + 8)))
+			city_world.set_meta("kid_navigation", navigation)
+	if route_target != target:
+		route_target = target
+		route = navigation.get_point_path(Vector2i(global_position / 16.0), Vector2i(target / 16.0))
+	while not route.is_empty() and global_position.distance_to(route[0]) < 3.0:
+		route.remove_at(0)
+	var waypoint := target if route.is_empty() else route[0]
+	var direct_clear := true
+	var direct_distance := global_position.distance_to(target)
+	for sample in range(1, ceili(direct_distance / 8.0) + 1):
+		if _blocked(global_position.lerp(target, minf(1.0, sample * 8.0 / maxf(1.0, direct_distance)))):
+			direct_clear = false
+			break
+	if direct_clear:
+		waypoint = target
+	var offset := waypoint - global_position
+	var direction := offset.normalized()
+	# All walkers pass on their right; opposing traffic chooses opposite world sides.
+	for other in get_tree().get_nodes_in_group("walking_kids"):
+		if other == self or other.health <= 0:
+			continue
+		var relative: Vector2 = other.global_position - global_position
+		if relative.length() < SPACING + 16.0 and relative.dot(direction) > 0.0:
+			direction = (direction + direction.rotated(PI / 2.0) * 1.5).normalized()
+			break
+	var candidate := global_position + direction * minf(max_step, offset.length())
+	var allowed := not _blocked(candidate)
+	for other in get_tree().get_nodes_in_group("walking_kids"):
+		if other != self and other.health > 0 and candidate.distance_to(other.global_position) < SPACING and candidate.distance_to(other.global_position) < global_position.distance_to(other.global_position):
+			allowed = false
+	if allowed:
+		global_position = candidate
+	_separate_neighbors(max_step)
 
 func _draw() -> void:
 	var frame := int(animation_time / 125.0) % 4 if moving else 0

@@ -111,3 +111,7 @@ Los proyectiles comunes del jugador chocan con un enemigo cuando sus centros que
 - El reloj de la interfaz inicia a las **23:47** del **31 de octubre**.
 - Avanza **un minuto de juego por cada segundo del tiempo de mundo**: `total = 47 + floor(elapsed)`, `minuto = total mod 60`, `hora = (23 + floor(total / 60)) mod 24`. El tiempo de mundo se ralentiza al **35%** mientras Ultra Instinto estÃ¡ activo.
 - El ciclo de actualizaciÃ³n limita cada `Î”t` a **0.04 s**: `Î”t = min(0.04, (ahora - anterior) / 1000)`. Si un cuadro tarda mÃ¡s de 40 ms, el tiempo excedente no se aÃ±ade a esa actualizaciÃ³n.
+
+### Separación y recorridos de los niños (Godot)
+
+Los niños mantienen 30 píxeles entre centros: sus sprites pueden solaparse parcialmente, pero no ocupar la misma posición. Los grupos que aparecen juntos se separan progresivamente, también mientras esperan. Al cruzarse se desvían por su derecha. Comparten una cuadrícula de navegación de 16 píxeles basada en las colisiones de edificios y farolas, y usan el recorrido directo cuando está despejado. El orden visual existente por coordenada vertical coloca delante al que está más abajo.
