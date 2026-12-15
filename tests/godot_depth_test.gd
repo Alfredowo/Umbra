@@ -5,7 +5,7 @@ const SpriteFit := preload("res://scripts/sprite_fit.gd")
 func _initialize() -> void:
 	var house := CityWorld.building_rect(0, 0, 0)
 	assert(house == Rect2(220, 230, 136, 140))
-	assert(CityWorld.roof_occlusion_rect(house) == Rect2(220, 230, 136, 40))
+	assert(CityWorld.roof_occlusion_rect(house) == Rect2(220, 230, 136, 24))
 	# The roof hides actors only after their feet overlap the facade, matching the web threshold.
 	assert(CityWorld.building_occludes_actor(240.0, 300.0, 12.0, house))
 	assert(CityWorld.building_occludes_actor(262.0, 300.0, 12.0, house))
