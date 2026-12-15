@@ -279,6 +279,8 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 Este procedimiento no es un criterio de término de la migración.
 
+Los niños siguen caminando en toda la ciudad. Las áreas de colisión gestionan el contacto entre ellos y aplican un impulso de 4 unidades para que sigan caminando. La cuadrícula compartida marca las celdas que pueden contener obstáculos. Para elegir un recorrido directo se conservan las comprobaciones de colisión cada 8 unidades y se omiten los tramos que no pueden tocar obstáculos.
+
 1. Ejecutar `builds/Umbra.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3 u O.
 2. Tras 15 segundos de juego, anotar los FPS del HUD y el porcentaje de **3D** en Administrador de tareas → Rendimiento → GPU.
 3. Repetir la lectura durante un combate con más enemigos, después de unos minutos de partida.

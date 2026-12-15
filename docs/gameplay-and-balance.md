@@ -114,4 +114,4 @@ Los proyectiles comunes del jugador chocan con un enemigo cuando sus centros que
 
 ### Separación y recorridos de los niños (Godot)
 
-Los niños mantienen 30 píxeles entre centros: sus sprites pueden solaparse parcialmente, pero no ocupar la misma posición. Los grupos que aparecen juntos se separan progresivamente, también mientras esperan. Al cruzarse se desvían por su derecha. Comparten una cuadrícula de navegación de 16 píxeles basada en las colisiones de edificios y farolas, y usan el recorrido directo cuando está despejado. El orden visual existente por coordenada vertical coloca delante al que está más abajo.
+Los niños pueden chocar y pasar unos sobre otros. Ya no buscan a otros niños para ajustar sus recorridos. Al tocarse, cada uno recibe un pequeño impulso de 4 unidades para separarse y puede continuar caminando. Mantienen una cuadrícula de navegación de 16 píxeles basada en las colisiones de edificios y farolas, y usan el recorrido directo cuando está despejado. El orden visual existente por coordenada vertical coloca delante al que está más abajo.
