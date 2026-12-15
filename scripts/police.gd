@@ -431,7 +431,7 @@ func _is_position_blocked(candidate: Vector2) -> bool:
 		return false
 	if vehicle_type != "":
 		return city_world.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0)
-	return city_world.is_actor_position_blocked(candidate, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, 14.0, 35.0)
+	return city_world.is_position_blocked(candidate, CityWorld.PLAYER_COLLISION_RADIUS, CityWorld.PLAYER_FOOT_OFFSET)
 
 func _choose_patrol_target() -> void:
 	var rng := RandomNumberGenerator.new()

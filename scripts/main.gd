@@ -1124,7 +1124,7 @@ func _spawn_menu_preview_kids() -> void:
 		var exit := KidScript.building_exit(building)
 		var home_position := exit - Vector2(0, 12)
 		var distance := home_position.distance_to(player.global_position)
-		if distance > 90.0 and distance < 420.0 and not city.is_position_blocked(exit, 10.0, 0.0):
+		if distance > 90.0 and distance < 420.0 and not city.is_position_blocked(exit):
 			candidates.append(building)
 	for _index in 6:
 		var visit: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
@@ -1194,7 +1194,7 @@ func _spawn_test_kid() -> bool:
 	for building in city.buildings:
 		var exit_position: Vector2 = KidScript.building_exit(building)
 		var distance := exit_position.distance_to(player.global_position)
-		if distance < 80.0 or distance > max_distance or city.is_position_blocked(exit_position, 10.0, 0.0):
+		if distance < 80.0 or distance > max_distance or city.is_position_blocked(exit_position):
 			continue
 		var crowded := false
 		for other in police:
@@ -1231,7 +1231,7 @@ func _test_enemy_spawn_position(actor: Node2D) -> Vector2:
 		if candidate.x < radius + 20.0 or candidate.y < radius + 20.0 or candidate.x > CityWorld.MAP_SIZE.x - radius - 20.0 or candidate.y > CityWorld.MAP_SIZE.y - radius - 20.0:
 			continue
 		if not actor.airborne and actor.rank_id != "specter":
-			var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, actor.collision_radius, actor.collision_radius, 0.0, 0.0) if actor.vehicle_type in ["patrol", "van", "tank", "exosuit", "mech"] else city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+			var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, actor.collision_radius, actor.collision_radius, 0.0, 0.0) if actor.vehicle_type in ["patrol", "van", "tank", "exosuit", "mech"] else city.is_position_blocked(candidate)
 			if blocked:
 				continue
 		var crowded := false
@@ -1460,7 +1460,7 @@ func _spawn_initial_police() -> void:
 		var spawn := block_origin + Vector2(320, 320)
 		for attempt in 80:
 			var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
-			if player.position.distance_to(candidate) >= 520.0 and not city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0):
+			if player.position.distance_to(candidate) >= 520.0 and not city.is_position_blocked(candidate):
 				spawn = candidate
 				break
 		var officer = PoliceScript.new()
@@ -1515,7 +1515,7 @@ func _spawn_kid() -> void:
 	for building in city.buildings:
 		var exit_position: Vector2 = KidScript.building_exit(building)
 		var distance := exit_position.distance_to(player.position)
-		if distance >= 150.0 and distance <= 720.0 and not city.is_position_blocked(exit_position, 10.0, 0.0):
+		if distance >= 150.0 and distance <= 720.0 and not city.is_position_blocked(exit_position):
 			candidates.append(building)
 	if candidates.is_empty():
 		candidates = city.buildings.duplicate()
@@ -1656,7 +1656,7 @@ func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 				var radius: float = actor.collision_radius
 				blocked = city.is_actor_position_blocked(candidate, 0.0, radius, radius, 0.0, 0.0)
 			else:
-				blocked = city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+				blocked = city.is_position_blocked(candidate)
 		if blocked:
 			continue
 		var clearance := INF
@@ -1744,7 +1744,7 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 	var best_clearance := -INF
 	for attempt in 80:
 		var candidate := block_origin + Vector2(rng.randf_range(40.0, 600.0), rng.randf_range(40.0, 600.0))
-		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0) if is_vehicle else city.is_actor_position_blocked(candidate, 14.0, 29.0, 15.0, 14.0, 35.0)
+		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0) if is_vehicle else city.is_position_blocked(candidate)
 		if blocked:
 			continue
 		var clearance := candidate.distance_to(player.position) - 520.0

@@ -1,11 +1,17 @@
 extends SceneTree
 
 const CityScript := preload("res://scripts/city_world.gd")
+const KidScript := preload("res://scripts/trick_or_treater.gd")
+const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
 	var city = CityScript.new()
 	root.add_child(city)
 	await process_frame
+	var kid = KidScript.new()
+	kid.city_world = city
+	var police = PoliceScript.new()
+	police.city_world = city
 	var samples: Array[Vector2] = [Vector2.ZERO, Vector2(2560, 1920), Vector2(5119, 3839), Vector2(5121, 1920)]
 	for entry in city.buildings:
 		var collision: Rect2 = CityScript.building_collision_rect(entry["rect"])
@@ -19,8 +25,20 @@ func _initialize() -> void:
 		samples.append(Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850)))
 	for point in samples:
 		assert(city.is_position_blocked(point) == _reference_blocked(city, point), "Collision differs at %s" % point)
-		assert(city.is_actor_position_blocked(point, 14.0, 26.0, 12.0, 14.0, 35.0) == _reference_actor_blocked(city, point, 14.0, 26.0, 12.0, 14.0, 35.0), "Pedestrian collision differs at %s" % point)
-		assert(city.is_actor_position_blocked(point, 14.0, 29.0, 15.0, 14.0, 35.0) == _reference_actor_blocked(city, point, 14.0, 29.0, 15.0, 14.0, 35.0), "Police collision differs at %s" % point)
+		assert(kid._blocked(point) == city.is_position_blocked(point), "Child collision differs from player at %s" % point)
+		assert(police._is_position_blocked(point) == city.is_position_blocked(point), "Walking police collision differs from player at %s" % point)
+	# The player-sized gap between this lamp and the house must remain traversable.
+	var lamp_house_gap := Vector2(205, 270)
+	assert(not city.is_position_blocked(lamp_house_gap))
+	assert(not kid._blocked(lamp_house_gap))
+	assert(not police._is_position_blocked(lamp_house_gap))
+	assert(kid._direct_path_is_clear(Vector2(205, 220), Vector2(205, 310)), "Child navigation should fit through the lamp and house gap")
+	kid.position = Vector2(215, 263)
+	var crowd_neighbor := Node2D.new()
+	crowd_neighbor.position = Vector2(205, 263)
+	kid._handle_crowd_collision(crowd_neighbor)
+	assert(kid.position == Vector2(215, 263), "Crowd separation must not push a child into a house")
+	crowd_neighbor.free()
 	var segments := [
 		[Vector2(0, 0), Vector2(5120, 3840)],
 		[Vector2(0, 0), Vector2(200, 100)],
@@ -32,6 +50,8 @@ func _initialize() -> void:
 		segments.append([Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850)), Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850))])
 	for segment in segments:
 		assert(city.segment_intersects_building(segment[0], segment[1], 2.0) == _reference_segment_blocked(city, segment[0], segment[1], 2.0), "Segment collision differs from %s to %s" % [segment[0], segment[1]])
+	kid.free()
+	police.free()
 	city.free()
 	print("Godot city collision tests passed (%d points, %d segments)" % [samples.size(), segments.size()])
 	quit()
@@ -48,20 +68,6 @@ func _reference_blocked(city, position: Vector2) -> bool:
 		var center: Vector2 = lamp + Vector2(0, 21)
 		var bounds := Rect2(center - Vector2(11, 11), Vector2(22, 22))
 		if bounds.has_point(foot):
-			return true
-	return false
-
-func _reference_actor_blocked(city, position: Vector2, foot_offset: float, collision_radius: float, edge_radius: float, lamp_padding_x: float, lamp_padding_y: float) -> bool:
-	if position.x < edge_radius or position.y < edge_radius or position.x > 5120 - edge_radius or position.y > 3840 - edge_radius:
-		return true
-	var foot := position + Vector2(0, foot_offset)
-	for entry in city.buildings:
-		var bounds: Rect2 = CityScript.building_collision_rect(entry["rect"])
-		if CityScript.circle_intersects_rect(foot, collision_radius, bounds):
-			return true
-	for lamp in city.lamps:
-		var center: Vector2 = lamp + Vector2(0, 21)
-		if absf(foot.x - center.x) < 11 + lamp_padding_x and absf(foot.y - center.y) < 11 + lamp_padding_y:
 			return true
 	return false
 

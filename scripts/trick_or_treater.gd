@@ -6,8 +6,8 @@ const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const ActorVisuals := preload("res://scripts/actor_visuals.gd")
 
 const WALK_SPEED := 34.0
-const COLLISION_RADIUS := 26.0
-const FOOT_OFFSET := 14.0
+const COLLISION_RADIUS := CityWorld.PLAYER_COLLISION_RADIUS
+const FOOT_OFFSET := CityWorld.PLAYER_FOOT_OFFSET
 const BLOCK_SIZE := 640.0
 
 const SPACING := 30.0
@@ -15,8 +15,7 @@ const CROWD_COLLISION_LAYER := 8
 const COLLISION_NUDGE := 4.0
 const NAV_CELL_SIZE := 16.0
 const PATH_SAMPLE_STEP := 8.0
-const MAP_EDGE_RADIUS := 12.0
-const LAMP_PADDING := Vector2(14, 35)
+const MAP_EDGE_RADIUS := 0.0
 const FOOT := Vector2(0, FOOT_OFFSET)
 var navigation: AStarGrid2D
 var route := PackedVector2Array()
@@ -58,7 +57,9 @@ func _handle_crowd_collision(other: Node2D) -> void:
 	var away := global_position - other.global_position
 	if away.length_squared() < 0.001:
 		away = Vector2.RIGHT if get_instance_id() < other.get_instance_id() else Vector2.LEFT
-	global_position += away.normalized() * COLLISION_NUDGE
+	var candidate := global_position + away.normalized() * COLLISION_NUDGE
+	if city_world == null or not _blocked(candidate):
+		global_position = candidate
 
 var kind := "kid"
 var city_world: CityWorld
@@ -175,10 +176,10 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 func _blocked(point: Vector2) -> bool:
-	return city_world.is_actor_position_blocked(point, FOOT_OFFSET, COLLISION_RADIUS, MAP_EDGE_RADIUS, LAMP_PADDING.x, LAMP_PADDING.y)
+	return city_world.is_position_blocked(point, COLLISION_RADIUS, FOOT_OFFSET)
 
 static func _lamp_bounds(lamp: Vector2) -> Rect2:
-	var half_size := CityWorld.LAMP_COLLISION_HALF_SIZE + LAMP_PADDING
+	var half_size := CityWorld.LAMP_COLLISION_HALF_SIZE
 	return Rect2(lamp + Vector2(0, CityWorld.LAMP_BASE_OFFSET) - half_size, half_size * 2.0)
 
 func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
@@ -241,8 +242,7 @@ static func _find_blocked_sample(start: Vector2, target: Vector2, distance: floa
 static func _obstacle_contains_foot(bounds: Rect2, radius: float, foot: Vector2) -> bool:
 	if radius > 0.0:
 		return CityWorld.circle_intersects_rect(foot, radius, bounds)
-	var offset := (foot - bounds.get_center()).abs()
-	return offset.x < bounds.size.x * 0.5 and offset.y < bounds.size.y * 0.5
+	return bounds.has_point(foot)
 
 func _build_navigation() -> AStarGrid2D:
 	var grid := AStarGrid2D.new()
