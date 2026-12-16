@@ -2,7 +2,7 @@
 
 ## Estado
 
-Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y exportación para Windows. La lista de «Pendientes de paridad visual» está resuelta; una revisión posterior encontró una diferencia de comportamiento en la separación entre enemigos, registrada abajo. Las diferencias visuales conocidas están en su propia sección. El prototipo web se conserva como referencia. Las pruebas automatizadas cubren la lógica y las métricas visuales (tamaños, anclas, recortes), pero la equivalencia pixel a pixel no está certificada. La medición de rendimiento en hardware específico queda fuera de esta migración.
+Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y exportación para Windows. La revisión de paridad visual principal está cerrada; los pendientes restantes de migración están en [ROADMAP.md](../ROADMAP.md). Una revisión posterior encontró una diferencia de comportamiento en la separación entre enemigos, registrada abajo. El prototipo web se conserva como referencia. Las pruebas automatizadas cubren la lógica y las métricas visuales (tamaños, anclas, recortes), pero la equivalencia pixel a pixel no está certificada. La medición de rendimiento en hardware específico queda fuera de esta migración.
 
 ### Hito 1: base de escritorio
 
@@ -259,26 +259,6 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - Las 47 pruebas de Godot y las 120 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
 - El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual se hizo con capturas a 1280 × 720 de la partida, la sala de pruebas y todas las familias de enemigos; `builds/Umbra.exe` se regeneró tras la revisión de colisiones entre enemigos sin errores, pero no se abrió a mano.
-
-### Pendientes de paridad visual
-
-- [x] **Pantalla completa:** eliminar las franjas negras laterales sin deformar la imagen; conservar una escala y encuadre adecuados en distintas proporciones de pantalla.
-- [x] **Sprite del soldado:** incorporar y mostrar el sprite correcto del soldado en juego, HUD de armas si aplica y sala de pruebas.
-- [x] **Densidad inicial de NPCs:** comparar al iniciar la partida normal cuántos NPCs quedan visibles, cómo se reparten y qué tipos aparecen en pantalla frente a la versión web; ajustar la escena inicial hasta que deje de sentirse vacía. El conteo total de NPCs en toda la ciudad no basta para cerrar este punto.
-- [x] **Auditoría exhaustiva de sprites:** revisar todos los personajes, animaciones, armas, proyectiles, pickups, vehículos, OVNI y efectos contra la versión web, con la misma resolución y encuadre. Corregir proporción, tamaño en pantalla, recorte, orientación y filtrado. Los proyectiles y balas casi invisibles, el tanque alargado y los vehículos y OVNI deformes son ejemplos; revisar también las demás familias sin esperar nuevos reportes.
-- [x] **Colisiones:** contrastar las áreas de colisión y daño con la silueta, ancla y escala visual de cada personaje, vehículo, proyectil y pickup; corregir las discrepancias en todas las familias.
-- [x] **Profundidad de casas:** ordenar el dibujo por posición vertical para que el jugador quede detrás de las casas cuando está al norte y delante cuando pasa al sur.
-- [x] **Fondo fuera del mapa:** dibujar un entorno de fondo más allá de todos los límites del mapa, de modo que la cámara no muestre vacío o franjas al acercarse a los bordes.
-- [x] **HUD izquierdo:** subir los indicadores para reducir el espacio vacío superior y verificar que no se empalmen entre sí ni con la guía de controles.
-- [x] **Estelas de Ultra Instinto:** aumentar su luminosidad y contraste para que las sombras de colores se distingan claramente durante el movimiento.
-- [x] **Revisión global adicional:** inspeccionar menú, ajustes, partida, sala de pruebas, pausa, derrota, HUD, cámara, fondos, luces y efectos contra la versión web; registrar y resolver las discrepancias adicionales encontradas.
-
-#### Diferencias conocidas
-
-- No se portaron las hojas de otoño dispersas en el suelo ni la niebla de los bordes del mapa de la versión web.
-- La explosión conserva su sprite expandido en lugar de las 22 partículas del prototipo.
-- Las anclas de los pickups de carga de onda se centran en su punto de recogida; la web los dibujaba desplazados.
-- No se compararon pixel a pixel el menú, los ajustes ni la pantalla de derrota con el prototipo.
 
 ### Medición de rendimiento posterior a la migración
 
