@@ -6,6 +6,16 @@ const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8')
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const main = await readFile(new URL('../js/main.js', import.meta.url), 'utf8');
 
+test('main menu uses larger controls and preserves a compact test-room panel', () => {
+  assert.match(styles, /\.menu-actions\s*\{[^}]*width:\s*min\(320px,\s*90vw\)/s);
+  assert.match(styles, /\.start-screen \.start-button,\s*\.start-screen \.menu-button\s*\{[^}]*min-height:\s*58px/s);
+  assert.match(styles, /\.test-tools\s*\{[^}]*width:\s*min\(280px,\s*calc\(100vw - 36px\)\)/s);
+});
+
+test('test-room generation releases keyboard focus after activating Generate', () => {
+  assert.match(main, /function generateTestEnemies\(\)\s*\{[^}]*ui\.spawnTest\.blur\(\)/s);
+});
+
 test('consumable counters use icons in the top HUD instead of text labels in the lower inventory', () => {
   const vitals = html.match(/<section class="vitals">([\s\S]*?)<\/section>/)?.[1];
   const inventory = html.match(/<section class="inventory">([\s\S]*?)<\/section>/)?.[1];

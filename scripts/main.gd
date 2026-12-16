@@ -572,13 +572,13 @@ func _create_interface() -> void:
 	menu_center.resized.connect(_apply_resolution_ui_scale)
 	overlay.add_child(menu_center)
 	var layout := VBoxContainer.new()
-	layout.custom_minimum_size = Vector2(620, 0)
-	layout.add_theme_constant_override("separation", 18)
+	layout.custom_minimum_size = Vector2(760, 0)
+	layout.add_theme_constant_override("separation", 22)
 	menu_center.add_child(layout)
 	title_label = Label.new()
 	title_label.text = "UMBRA"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.add_theme_font_size_override("font_size", 56)
+	title_label.add_theme_font_size_override("font_size", 72)
 	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
 	layout.add_child(title_label)
 	help_label = Label.new()
@@ -596,35 +596,40 @@ func _create_interface() -> void:
 	layout.add_child(final_score_label)
 	action_button = Button.new()
 	action_button.text = "INICIAR"
-	action_button.custom_minimum_size = Vector2(220, 50)
+	action_button.custom_minimum_size = Vector2(300, 62)
 	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	action_button.add_theme_font_size_override("font_size", 22)
 	action_button.pressed.connect(_on_action_pressed)
 	layout.add_child(action_button)
 	pause_restart_button = Button.new()
 	pause_restart_button.text = "REINICIAR PARTIDA"
-	pause_restart_button.custom_minimum_size = Vector2(220, 42)
+	pause_restart_button.custom_minimum_size = Vector2(300, 52)
 	pause_restart_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pause_restart_button.add_theme_font_size_override("font_size", 18)
 	pause_restart_button.visible = false
 	pause_restart_button.pressed.connect(_restart_current_run)
 	layout.add_child(pause_restart_button)
 	menu_button = Button.new()
 	menu_button.text = "MENÚ PRINCIPAL"
-	menu_button.custom_minimum_size = Vector2(220, 42)
+	menu_button.custom_minimum_size = Vector2(300, 52)
 	menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	menu_button.add_theme_font_size_override("font_size", 18)
 	menu_button.visible = false
 	menu_button.pressed.connect(_return_to_menu)
 	layout.add_child(menu_button)
 	test_room_button = Button.new()
 	test_room_button.text = "SALA DE PRUEBAS"
-	test_room_button.custom_minimum_size = Vector2(220, 42)
+	test_room_button.custom_minimum_size = Vector2(300, 52)
 	test_room_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	test_room_button.add_theme_font_size_override("font_size", 18)
 	test_room_button.visible = true
 	test_room_button.pressed.connect(_start_test_room)
 	layout.add_child(test_room_button)
 	settings_button = Button.new()
 	settings_button.text = "AJUSTES"
-	settings_button.custom_minimum_size = Vector2(220, 42)
+	settings_button.custom_minimum_size = Vector2(300, 52)
 	settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	settings_button.add_theme_font_size_override("font_size", 18)
 	settings_button.pressed.connect(_open_settings)
 	layout.add_child(settings_button)
 	hud_root = Control.new()
@@ -960,7 +965,7 @@ func _create_test_room_panel(layer: Control) -> void:
 	content.add_child(test_count_input)
 	var spawn_button := Button.new()
 	spawn_button.text = "GENERAR"
-	spawn_button.pressed.connect(_on_test_spawn_pressed)
+	spawn_button.pressed.connect(_on_test_spawn_pressed.bind(spawn_button))
 	content.add_child(spawn_button)
 	var reset_button := Button.new()
 	reset_button.text = "REINICIAR SALA"
@@ -1303,7 +1308,7 @@ func _clear_menu_preview_kids() -> void:
 static func clamp_test_spawn_count(count: int) -> int:
 	return clampi(count, 1, 8)
 
-func _on_test_spawn_pressed() -> void:
+func _on_test_spawn_pressed(spawn_button: Button) -> void:
 	var rank_id: String = str(test_enemy_select.get_item_metadata(test_enemy_select.selected))
 	var count := clamp_test_spawn_count(roundi(test_count_input.value))
 	test_count_input.value = count
@@ -1312,6 +1317,7 @@ func _on_test_spawn_pressed() -> void:
 		test_status_label.text = "Generados: %d" % spawned
 	else:
 		test_status_label.text = "Generados: %d. No hubo espacio para más." % spawned
+	spawn_button.release_focus()
 
 func spawn_test_enemies(enemy_id: String, count: int = 1) -> int:
 	if not test_mode or not started or over or not TEST_ENEMY_IDS.has(enemy_id):
