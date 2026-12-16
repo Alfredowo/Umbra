@@ -23,9 +23,7 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 9. **Enemigos contra niños:** hacer que los enemigos maten a los niños cuando se crucen en su camino.
 10. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
 11. **Configuración de teclas:** habilitar la configuración de teclas.
-12. **Zoom del fondo:** bajar el zoom del fondo más allá del límite del mapa.
-13. **Zoom de banquetas y esquinas:** corregir el zoom de banquetas y esquinas.
-14. **Intersecciones de calles:** corregir el cuadro diferente que aparece en las intersecciones.
+12. **Sprites y animaciones:** mejorar de forma general los sprites y las animaciones de todo el juego.
 
 ## Criterio para cerrar un pendiente
 

@@ -110,6 +110,22 @@ static func exterior_street_rects() -> Array[Rect2]:
 static func sidewalk_piece_is_inside_map(piece: Rect2) -> bool:
 	return piece.intersects(Rect2(Vector2.ZERO, MAP_SIZE))
 
+static func sector_street_overlay_rects(sector: Vector2i) -> Array[Rect2]:
+	var sector_rect := Rect2(Vector2(sector) * BLOCK_SIZE, Vector2.ONE * BLOCK_SIZE)
+	var vertical := Rect2(float(sector.x) * BLOCK_SIZE, 0.0, STREET_WIDTH, MAP_SIZE.y).intersection(sector_rect)
+	var horizontal := Rect2(0.0, float(sector.y) * BLOCK_SIZE, MAP_SIZE.x, STREET_WIDTH).intersection(sector_rect)
+	var rects: Array[Rect2] = []
+	if vertical.has_area():
+		rects.append(vertical)
+	if horizontal.has_area():
+		if vertical.has_area():
+			var horizontal_end_x := horizontal.end.x
+			horizontal.position.x = maxf(horizontal.position.x, vertical.end.x)
+			horizontal.size.x = maxf(0.0, horizontal_end_x - horizontal.position.x)
+		if horizontal.has_area():
+			rects.append(horizontal)
+	return rects
+
 static func roof_occlusion_rect(building: Rect2) -> Rect2:
 	return Rect2(building.position + Vector2(0, ROOF_OCCLUSION_TOP_OFFSET), Vector2(building.size.x, ROOF_OCCLUSION_HEIGHT))
 
@@ -143,6 +159,14 @@ static func sidewalk_corner_atlas_region(index: int) -> Rect2:
 		return Rect2()
 	var cell_size: Vector2i = SIDEWALK_CORNERS.get_size() / 2
 	return Rect2(Vector2(index % 2, index / 2) * Vector2(cell_size), Vector2(cell_size))
+
+static func repeating_tile_source_rect(texture_size: Vector2, tile_rect: Rect2, visible_rect: Rect2) -> Rect2:
+	var clipped := tile_rect.intersection(visible_rect)
+	if not clipped.has_area() or tile_rect.size.x <= 0.0 or tile_rect.size.y <= 0.0:
+		return Rect2()
+	var source_position := (clipped.position - tile_rect.position) / tile_rect.size * texture_size
+	var source_size := clipped.size / tile_rect.size * texture_size
+	return Rect2(source_position, source_size)
 
 static func circle_intersects_rect(center: Vector2, radius: float, rect: Rect2) -> bool:
 	var nearest := Vector2(clampf(center.x, rect.position.x, rect.end.x), clampf(center.y, rect.position.y, rect.end.y))
@@ -405,13 +429,8 @@ func _draw_sector_surface(sector: Vector2i) -> void:
 		_draw_repeating_tile(ASPHALT, asphalt, Vector2(256, 256))
 
 func _draw_sector_streets(sector: Vector2i) -> void:
-	var rect := Rect2(Vector2(sector) * BLOCK_SIZE, Vector2.ONE * BLOCK_SIZE)
-	var vertical := Rect2(float(sector.x) * BLOCK_SIZE, 0.0, STREET_WIDTH, MAP_SIZE.y).intersection(rect)
-	var horizontal := Rect2(0.0, float(sector.y) * BLOCK_SIZE, MAP_SIZE.x, STREET_WIDTH).intersection(rect)
-	if vertical.has_area():
-		draw_rect(vertical, STREET_OVERLAY_COLOR)
-	if horizontal.has_area():
-		draw_rect(horizontal, STREET_OVERLAY_COLOR)
+	for street_rect in sector_street_overlay_rects(sector):
+		draw_rect(street_rect, STREET_OVERLAY_COLOR)
 
 func _draw_block_tint(sectors: Rect2i) -> void:
 	for column in range(sectors.position.x, sectors.end.x):
@@ -521,7 +540,7 @@ func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -
 			var tile_rect := Rect2(x, y, tile_size.x, tile_size.y)
 			if area.intersects(tile_rect):
 				var visible_rect := tile_rect.intersection(area)
-				var source_rect := Rect2(visible_rect.position - tile_rect.position, visible_rect.size)
+				var source_rect := repeating_tile_source_rect(Vector2(texture.get_size()), tile_rect, visible_rect)
 				draw_texture_rect_region(texture, visible_rect, source_rect)
 
 func _draw_gardens(visible_rect: Rect2) -> void:
