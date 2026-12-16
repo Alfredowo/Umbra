@@ -17,6 +17,14 @@ func _initialize() -> void:
 	assert(CityWorld.city_sector_bounds(Rect2(-640, -640, 200, 200)).size == Vector2i.ZERO)
 	assert(CityWorld.sidewalk_band_rect(1, 2, false, 0) == Rect2(608, 1444, 32, 444))
 	assert(CityWorld.sidewalk_band_rect(3, 2, true, 1) == Rect2(1444, 2052, 444, 32))
+	var intersection_streets := CityWorld.sector_street_overlay_rects(Vector2i(2, 3))
+	var intersection_area := 0.0
+	for rect in intersection_streets:
+		intersection_area += rect.get_area()
+	for first_index in intersection_streets.size():
+		for second_index in range(first_index + 1, intersection_streets.size()):
+			assert(not intersection_streets[first_index].intersects(intersection_streets[second_index]))
+	assert(is_equal_approx(intersection_area, 2.0 * CityWorld.STREET_WIDTH * CityWorld.BLOCK_SIZE - pow(CityWorld.STREET_WIDTH, 2)))
 	var corners := CityWorld.sidewalk_corner_tiles(2, 3)
 	assert(corners.size() == 4)
 	assert(corners[0].position == Vector2(1248, 1888))
@@ -25,6 +33,9 @@ func _initialize() -> void:
 	for index in 4:
 		var expected_region := Rect2(Vector2(index % 2, index / 2) * corner_cell, corner_cell)
 		assert(CityWorld.sidewalk_corner_atlas_region(index) == expected_region)
+	assert(CityWorld.repeating_tile_source_rect(Vector2(256, 256), Rect2(0, 0, 64, 64), Rect2(0, 0, 64, 64)) == Rect2(0, 0, 256, 256))
+	assert(CityWorld.repeating_tile_source_rect(Vector2(256, 256), Rect2(0, 0, 64, 64), Rect2(32, 0, 32, 64)) == Rect2(128, 0, 128, 256))
+	assert(CityWorld.repeating_tile_source_rect(Vector2(256, 256), Rect2(0, 0, 150, 150), Rect2(0, 0, 150, 150)) == Rect2(0, 0, 256, 256))
 	assert(CityWorld.LAMP_POST_SIZE == Vector2(40, 52))
 
 	var shop := CityWorld.building_rect(1, 2, 3)
