@@ -22,7 +22,7 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 8. **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
 9. **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
 10. **Configuración de teclas:** habilitar la configuración de teclas.
-11. **Zoom del fondo:** permitir bajar el zoom del fondo más allá del límite del mapa.
+11. **Zoom del fondo:** bajar el zoom del fondo más allá del límite del mapa.
 12. **Zoom de banquetas y esquinas:** corregir el zoom de banquetas y esquinas.
 13. **Intersecciones de calles:** corregir el cuadro diferente que aparece en las intersecciones.
 

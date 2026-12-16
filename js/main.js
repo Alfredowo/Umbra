@@ -85,6 +85,7 @@ function begin({ testMode = false } = {}) {
   gameElement.classList.add('playing'); aimCursor.style.left = pointer.x + 'px'; aimCursor.style.top = pointer.y + 'px';
 }
 function generateTestEnemies() {
+  ui.spawnTest.blur();
   const count = Math.max(1, Math.min(8, Math.floor(Number(ui.testCount.value) || 1)));
   ui.testCount.value = String(count);
   state.events.length = 0;
