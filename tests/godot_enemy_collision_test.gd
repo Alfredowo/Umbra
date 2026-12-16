@@ -28,10 +28,12 @@ func _initialize() -> void:
 	scene.add_child(kid)
 	scene.kids.append(kid)
 	var specter = _spawn_enemy(scene, "specter", kid.global_position + Vector2(40.0, 0.0))
+	assert(specter.intangible)
+	assert(not scene.enemy_actors_are_crowded(specter))
+	assert(not scene._enemy_position_is_blocked(specter, ground_origin))
 	var specter_position_before: Vector2 = specter.global_position
-	specter._move_actor(Vector2.LEFT * 20.0)
-	assert(specter.global_position != specter_position_before)
-	assert(kid.global_position.distance_to(specter.global_position) >= kid.actor_radius + specter.actor_radius)
+	specter._move_actor(Vector2.LEFT * 80.0)
+	assert(specter.global_position == specter_position_before + Vector2.LEFT * 80.0)
 
 	var air_origin := Vector2(2200.0, 2200.0)
 	var air_a = _spawn_enemy(scene, "helicopter", air_origin)

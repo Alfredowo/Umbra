@@ -4,10 +4,10 @@ const MainScript := preload("res://scripts/main.gd")
 const PICKUP := preload("res://assets/sprites/pickup-atlas.webp")
 
 func _initialize() -> void:
-	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1280, 720), 1.0), 0.85))
-	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1600, 900), 1.0), 0.925))
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1280, 720), 1.0), 1.0))
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1600, 900), 1.0), 1.0))
 	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1920, 1080), 1.0), 1.0))
-	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1280, 720), 0.75), 0.6375))
+	assert(is_equal_approx(MainScript.menu_scale_for_window(Vector2i(1280, 720), 0.75), 0.75))
 	var scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -42,8 +42,8 @@ func _initialize() -> void:
 	assert(scene.waves_item.get_child(0) is Control)
 	assert(scene.waves_item.get_child(0).has_method("draw_wave_icon"))
 
-	# Every gameplay HUD element lives in a root scaled up from the base layout.
-	assert(MainScript.HUD_SCALE >= 1.2)
+	# Gameplay HUD elements use native control scale to keep text sharp.
+	assert(is_equal_approx(MainScript.HUD_SCALE, 1.0))
 	assert(scene.hud_root.scale == Vector2(MainScript.HUD_SCALE, MainScript.HUD_SCALE))
 	var expected_menu_scale := MainScript.menu_scale_for_window(scene.get_window().size, 1.0)
 	assert(scene.menu_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
@@ -56,10 +56,10 @@ func _initialize() -> void:
 	assert(scene.hud_root.is_ancestor_of(scene.test_panel))
 	assert(scene.hud_root.get_global_rect().size.is_equal_approx(view))
 
-	# Lower internal resolution must not enlarge the HUD or cursor on the window.
+	# Lower internal resolution must not shrink the HUD or cursor on the window.
 	scene._set_graphics_setting("resolution_scale", 0.75)
 	var scaled_view: Vector2 = scene.get_viewport_rect().size
-	var scaled_hud_factor := MainScript.HUD_SCALE * 0.75
+	var scaled_hud_factor := MainScript.HUD_SCALE
 	expected_menu_scale = MainScript.menu_scale_for_window(scene.get_window().size, 0.75)
 	assert(scene.menu_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
 	assert(scene.settings_center.scale.is_equal_approx(Vector2.ONE * expected_menu_scale))
