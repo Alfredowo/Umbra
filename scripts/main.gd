@@ -36,10 +36,9 @@ const FOCUS_DRAIN_RATE := 8.0
 const FOCUS_TIME_SCALE := 0.35
 const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
-const MIN_MENU_WINDOW_SCALE := 0.85
 const ACTOR_INDEX_CELL_SIZE := 128.0
 const MAX_ACTOR_COLLISION_DISTANCE := 76.0
-const HUD_SCALE := 1.25
+const HUD_SCALE := 1.0
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
 const LEFT_HUD_TOP := 20.0
@@ -157,9 +156,7 @@ static func ui_scale_for_window(window_size: Vector2i) -> float:
 	return maxf(1.0, floorf(ratio * 4.0) / 4.0)
 
 static func menu_scale_for_window(window_size: Vector2i, render_scale: float) -> float:
-	var ratio := minf(float(window_size.x) / REFERENCE_WINDOW_SIZE.x, float(window_size.y) / REFERENCE_WINDOW_SIZE.y)
-	var responsive_ratio := clampf((ratio - 2.0 / 3.0) * 3.0, 0.0, 1.0)
-	return lerpf(MIN_MENU_WINDOW_SCALE, 1.0, responsive_ratio) * render_scale
+	return render_scale
 
 static func toggled_window_mode(mode: int) -> int:
 	return DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -178,7 +175,7 @@ static func initial_kid_group_size(roll: float) -> int:
 func _apply_hud_scale() -> void:
 	if hud_root == null:
 		return
-	var hud_scale := HUD_SCALE * resolution_scale
+	var hud_scale := HUD_SCALE
 	hud_root.scale = Vector2.ONE * hud_scale
 	hud_root.position = Vector2.ZERO
 	hud_root.size = get_viewport_rect().size / hud_scale
@@ -326,7 +323,7 @@ func actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
 	return actors
 
 func _actors_share_collision_group(first: Node2D, second: Node2D) -> bool:
-	return (first.get("airborne") == true) == (second.get("airborne") == true)
+	return first.get("intangible") != true and second.get("intangible") != true and (first.get("airborne") == true) == (second.get("airborne") == true)
 
 func _actor_collision_radius(actor: Node2D) -> float:
 	var radius: Variant = actor.get("actor_radius")
@@ -354,7 +351,7 @@ func enemy_actors_are_crowded(actor: Node2D) -> bool:
 func enemy_group_position_is_crowded(position: Vector2, radius: float, airborne: bool, excluded_actor: Node2D = null) -> bool:
 	var search_bounds := Rect2(position - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0)
 	for other in actors_in_bounds(search_bounds):
-		if other == excluded_actor or (other.get("airborne") == true) != airborne or other.get("health") == null or other.health <= 0:
+		if other == excluded_actor or other.get("intangible") == true or (other.get("airborne") == true) != airborne or other.get("health") == null or other.health <= 0:
 			continue
 		if position.distance_to(other.global_position) < radius + _actor_collision_radius(other):
 			return true
@@ -531,6 +528,13 @@ static func _get_full_resource_pulse(remaining: float) -> float:
 	var wave := sin(progress * TAU * 2.0 + PI * 0.5)
 	return wave * wave * envelope
 
+func _style_opaque_menu_button(button: Button, base_color: Color) -> void:
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var button_style := StyleBoxFlat.new()
+		button_style.bg_color = base_color
+		button_style.set_corner_radius_all(8)
+		button.add_theme_stylebox_override(state_name, button_style)
+
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -599,6 +603,7 @@ func _create_interface() -> void:
 	action_button.custom_minimum_size = Vector2(300, 62)
 	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_button.add_theme_font_size_override("font_size", 22)
+	_style_opaque_menu_button(action_button, Color("77503d"))
 	action_button.pressed.connect(_on_action_pressed)
 	layout.add_child(action_button)
 	pause_restart_button = Button.new()
@@ -606,6 +611,7 @@ func _create_interface() -> void:
 	pause_restart_button.custom_minimum_size = Vector2(300, 52)
 	pause_restart_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pause_restart_button.add_theme_font_size_override("font_size", 18)
+	_style_opaque_menu_button(pause_restart_button, Color("202638"))
 	pause_restart_button.visible = false
 	pause_restart_button.pressed.connect(_restart_current_run)
 	layout.add_child(pause_restart_button)
@@ -614,6 +620,7 @@ func _create_interface() -> void:
 	menu_button.custom_minimum_size = Vector2(300, 52)
 	menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	menu_button.add_theme_font_size_override("font_size", 18)
+	_style_opaque_menu_button(menu_button, Color("202638"))
 	menu_button.visible = false
 	menu_button.pressed.connect(_return_to_menu)
 	layout.add_child(menu_button)
@@ -622,6 +629,7 @@ func _create_interface() -> void:
 	test_room_button.custom_minimum_size = Vector2(300, 52)
 	test_room_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	test_room_button.add_theme_font_size_override("font_size", 18)
+	_style_opaque_menu_button(test_room_button, Color("202638"))
 	test_room_button.visible = true
 	test_room_button.pressed.connect(_start_test_room)
 	layout.add_child(test_room_button)
@@ -630,6 +638,7 @@ func _create_interface() -> void:
 	settings_button.custom_minimum_size = Vector2(300, 52)
 	settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	settings_button.add_theme_font_size_override("font_size", 18)
+	_style_opaque_menu_button(settings_button, Color("202638"))
 	settings_button.pressed.connect(_open_settings)
 	layout.add_child(settings_button)
 	hud_root = Control.new()
@@ -2469,6 +2478,7 @@ func on_player_hit() -> void:
 		menu_button.show()
 		test_room_button.hide()
 		settings_button.hide()
+		overlay.color = Color(0.32, 0.035, 0.045, 0.26)
 		overlay.show()
 		_sync_boost_visuals()
 		_sync_aim_cursor()
@@ -2604,6 +2614,7 @@ func _set_paused(value: bool) -> void:
 		help_label.text = "La partida está en pausa."
 		help_label.show()
 		action_button.text = "REANUDAR"
+		overlay.color = Color(0.035, 0.04, 0.075, 0.26)
 		overlay.show()
 	else:
 		overlay.hide()

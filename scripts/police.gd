@@ -149,6 +149,7 @@ func configure_rank(selected_rank: String) -> void:
 		kind = "specter"
 		rank_label = "Espectro"
 		movement_speed = 34.0
+		actor_radius = 0.0
 		max_health = 1
 		health = max_health
 		score_value = 0
@@ -262,13 +263,9 @@ func _physics_process(delta: float) -> void:
 	var distance_to_player := to_player.length()
 	if rank_id == "specter":
 		emerging = maxf(0.0, emerging - delta)
-		var specter_crowded: bool = game.enemy_actors_are_crowded(self)
-		moving = emerging <= 0.0 and (distance_to_player > 24.0 or specter_crowded)
+		moving = emerging <= 0.0
 		if moving:
-			var specter_direction := to_player.normalized()
-			if specter_direction == Vector2.ZERO and specter_crowded:
-				specter_direction = game.enemy_separation_vector(self).normalized()
-			_move_actor(specter_direction * movement_speed * delta)
+			_move_actor(to_player.normalized() * movement_speed * delta)
 		if emerging <= 0.0 and distance_to_player < 35.0 and contact_timer <= 0.0:
 			if player.take_hit(contact_damage):
 				game.on_player_hit()
