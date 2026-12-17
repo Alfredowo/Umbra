@@ -43,19 +43,19 @@ func _initialize() -> void:
 	assert(occluder.z_index == CityWorld.ROOF_OCCLUSION_Z and not occluder.z_as_relative)
 	# North of the house: the player stands behind the roof.
 	scene.player.position = Vector2(occluder_rect.get_center().x, collision.position.y - 14.0 - 1.0)
-	scene._sync_world_depths()
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(occluder.visible)
 	assert(scene.player.z_index < occluder.z_index)
 	# Further north, the player's sprite stays fully visible until its feet overlap the facade.
 	scene.player.position.y = occluder_rect.position.y - 12.0 - 1.0
-	scene._sync_world_depths()
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(not occluder.visible)
 	scene.player.position.y = occluder_rect.position.y - 12.0 + 10.0
-	scene._sync_world_depths()
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(occluder.visible)
 	# South of the house: the player is in front and nothing covers them.
 	scene.player.position = Vector2(occluder_rect.get_center().x, occluder_rect.end.y + 30.0)
-	scene._sync_world_depths()
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(not occluder.visible)
 	# Kids and police are treated like the player.
 	scene.player.position = Vector2(100, 100)
@@ -68,10 +68,37 @@ func _initialize() -> void:
 	var roof_occlusion := CityWorld.roof_occlusion_rect(occluder_rect)
 	assert(officer.global_position.y + officer_sprite.position.y < roof_occlusion.position.y, "Officer's head should remain visible above the house")
 	assert(officer.global_position.y + officer_sprite.end.y <= roof_occlusion.end.y, "Officer's feet should remain behind the facade occlusion")
-	scene._sync_world_depths()
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(occluder.visible)
+	# A camera move alone must hide irrelevant roofs and re-evaluate them on return.
+	scene._sync_world_depths(Rect2(0, 0, 640, 480))
+	assert(not occluder.visible)
+	scene._sync_world_depths(Rect2(occluder_rect.end.x - 1.0, occluder_rect.position.y, 640, 480))
 	assert(occluder.visible)
 	officer.global_position = Vector2(100, 400)
-	scene._sync_world_depths()
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(not occluder.visible)
+	var old_depth: int = officer.z_index
+	officer.global_position = Vector2(3000, 2400)
+	scene._sync_world_depths(Rect2(0, 0, 640, 480))
+	assert(officer.z_index == old_depth)
+	scene._sync_world_depths(Rect2(2800, 2100, 640, 480))
+	assert(officer.z_index == 2412)
+	scene.actor_simulation_view = Rect2(0, 0, 640, 480)
+	var phase: int = Engine.get_physics_frames() % scene.DISTANT_ACTOR_TICK_INTERVAL
+	var other_phase: int = (phase + 1) % scene.DISTANT_ACTOR_TICK_INTERVAL
+	assert(not scene.should_defer_actor_physics(Vector2(100, 400), other_phase))
+	assert(scene.should_defer_actor_physics(Vector2(3000, 2400), other_phase))
+	assert(not scene.should_defer_actor_physics(Vector2(3000, 2400), phase))
+	officer.is_patrol = true
+	officer.alerted = false
+	officer.distant_physics_phase = other_phase
+	officer.global_position = Vector2(3000, 2400)
+	var before: float = officer.animation_time
+	officer._physics_process(0.01)
+	assert(officer.animation_time == before)
+	officer.global_position = Vector2(100, 400)
+	officer._physics_process(0.02)
+	assert(is_equal_approx(officer.animation_time - before, 30.0))
 	print("Godot depth tests passed")
 	quit()

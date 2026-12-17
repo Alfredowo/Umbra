@@ -20,18 +20,14 @@ static func group_offscreen_targets(targets: Array[Dictionary], view_center: Vec
 			continue
 		var scale := minf(half_width / maxf(1.0, absf(offset.x)), half_height / maxf(1.0, absf(offset.y)))
 		var screen_position := viewport_size * 0.5 + offset * scale
-		var key := "%d:%d" % [roundi(screen_position.x / group_size), roundi(screen_position.y / group_size)]
-		var group: Dictionary = grouped.get(key, {
-			"position_sum": Vector2.ZERO,
-			"offset_sum": Vector2.ZERO,
-			"distance_sum": 0.0,
-			"count": 0,
-		})
+		var key := Vector2i(roundi(screen_position.x / group_size), roundi(screen_position.y / group_size))
+		if not grouped.has(key):
+			grouped[key] = {"position_sum": Vector2.ZERO, "offset_sum": Vector2.ZERO, "distance_sum": 0.0, "count": 0}
+		var group: Dictionary = grouped[key]
 		group["position_sum"] += screen_position
 		group["offset_sum"] += offset
 		group["distance_sum"] += float(target["distance"])
 		group["count"] += 1
-		grouped[key] = group
 	var result: Array[Dictionary] = []
 	for group in grouped.values():
 		var count: int = group["count"]

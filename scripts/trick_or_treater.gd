@@ -42,12 +42,15 @@ var retreating_from_player := false
 var retreat_target := Vector2.ZERO
 var waiting_for_player_to_clear_home := false
 var blocked_home_target := Vector2.ZERO
+var pending_physics_delta := 0.0
+var distant_physics_phase := 0
 
 func _ready() -> void:
 	add_to_group("walking_kids")
 	set_notify_local_transform(true)
 	if game != null:
 		game.register_actor_spatial_index(self)
+		distant_physics_phase = get_instance_id() % game.DISTANT_ACTOR_TICK_INTERVAL
 	crowd_area = Area2D.new()
 	crowd_area.name = "CrowdCollision"
 	crowd_area.collision_layer = CROWD_COLLISION_LAYER
@@ -209,7 +212,11 @@ func can_be_auto_aimed() -> bool:
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
-	delta = game.get_world_delta(delta)
+	pending_physics_delta += game.get_world_delta(delta)
+	if not fleeing_home and game.should_defer_actor_physics(global_position, distant_physics_phase):
+		return
+	delta = pending_physics_delta
+	pending_physics_delta = 0.0
 	var previous_frame := _animation_frame()
 	var was_emerging := emerging_timer > 0.0
 	animation_time += delta * 1000.0
@@ -314,10 +321,6 @@ func _advance_crowd_sidestep(delta: float) -> bool:
 func _blocked(point: Vector2) -> bool:
 	return city_world.is_pedestrian_position_blocked(point, COLLISION_RADIUS, FOOT_OFFSET)
 
-static func _lamp_bounds(lamp: Vector2) -> Rect2:
-	var half_size := CityWorld.LAMP_COLLISION_HALF_SIZE
-	return Rect2(lamp + Vector2(0, CityWorld.LAMP_BASE_OFFSET) - half_size, half_size * 2.0)
-
 func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
 	var distance := start.distance_to(target)
 	if distance == 0.0:
@@ -342,13 +345,12 @@ func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
 	for y in range(maxi(0, floori(low.y)), mini(CityWorld.CITY_ROWS - 1, floori(high.y)) + 1):
 		for x in range(maxi(0, floori(low.x)), mini(CityWorld.CITY_COLUMNS - 1, floori(high.x)) + 1):
 			var key := Vector2i(x, y)
-			for entry in city_world.buildings_by_block.get(key, []):
-				var bounds := CityWorld.pedestrian_building_collision_rect(entry["rect"])
+			for bounds: Rect2 in city_world.pedestrian_bounds_by_block[key]:
 				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, bounds, COLLISION_RADIUS)
 				if path_blocked_sample > 0:
 					return false
-			for lamp in city_world.lamps_by_block.get(key, []):
-				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, _lamp_bounds(lamp), 0.0)
+			for bounds: Rect2 in city_world.lamp_bounds_by_block[key]:
+				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, bounds, 0.0)
 				if path_blocked_sample > 0:
 					return false
 	return true
@@ -397,7 +399,7 @@ func _build_navigation() -> AStarGrid2D:
 	for entry in city_world.buildings:
 		_mark_navigation_cells(grid, CityWorld.pedestrian_building_collision_rect(entry["rect"]), COLLISION_RADIUS)
 	for lamp in city_world.lamps:
-		_mark_navigation_cells(grid, _lamp_bounds(lamp), 0.0)
+		_mark_navigation_cells(grid, CityWorld.lamp_collision_rect(lamp), 0.0)
 	return grid
 
 static func _mark_navigation_cells(grid: AStarGrid2D, bounds: Rect2, radius: float) -> void:

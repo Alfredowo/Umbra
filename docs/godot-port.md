@@ -268,9 +268,11 @@ Los niños siguen caminando en toda la ciudad. Las áreas de colisión gestionan
 
 Los ajustes permiten ocultar los indicadores fuera de cámara y los efectos visuales, reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
 
-La ciudad dibuja el terreno en sectores de 640 × 640 unidades dentro del área visible, con un sector adicional alrededor para anticipar el movimiento de cámara. Actualiza esos sectores cuando la cámara entra en otro grupo; jardines, farolas, fachadas y aceras fuera del área cubierta no generan instrucciones de dibujo.
+La ciudad dibuja los sectores de 640 × 640 unidades que tocan el área visible más un margen de 128 unidades. Actualiza el conjunto cuando cambia la cobertura de la cámara. Jardines, farolas, fachadas y aceras fuera de los sectores cubiertos quedan fuera del dibujo.
 
-Los indicadores agrupan actores sin etiquetas numéricas ni sombras. Los proyectiles y explosiones consultan una cuadrícula espacial de actores, y la oclusión de edificios reutiliza el resultado mientras el actor no se mueva.
+Los indicadores agrupan actores sin etiquetas numéricas ni sombras. Las colisiones, los proyectiles y las explosiones consultan una cuadrícula espacial de actores. Las áreas de colisión estáticas de casas y farolas se calculan al crear la ciudad. Solo se comprueba la oclusión de los techos que intersectan la vista.
+
+Los niños que siguen su rutina y las patrullas sin alerta se actualizan cada cinco pasos de física cuando están a más de 320 unidades del borde de la vista. Cada actor acumula el tiempo transcurrido y tiene asignado uno de los cinco turnos. Al acercarse a la vista retoma la frecuencia normal.
 
 1. Ejecutar `builds/Umbra.exe` a su resolución predeterminada de 1280 × 720, iniciar una partida normal y pulsar F3 u O.
 2. Tras 15 segundos de juego, anotar los FPS del HUD y el porcentaje de **3D** en Administrador de tareas → Rendimiento → GPU.
