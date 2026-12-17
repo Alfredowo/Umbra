@@ -7,6 +7,7 @@ func _initialize() -> void:
 	root.add_child(world)
 	await process_frame
 	assert(world.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR)
+	assert(world.drawn_sector_bounds == CityWorld.render_sector_bounds(world.visible_world_rect()))
 	world.free()
 
 	assert(CityWorld.MAP_SIZE == Vector2(5120, 3840))
@@ -14,6 +15,7 @@ func _initialize() -> void:
 	assert(CityWorld.building_count() == 192)
 	assert(CityWorld.visible_sector_bounds(Rect2(640, 640, 640, 640)) == Rect2i(1, 1, 1, 1))
 	assert(CityWorld.visible_sector_bounds(Rect2(630, 100, 30, 100)) == Rect2i(0, 0, 2, 1))
+	assert(CityWorld.render_sector_bounds(Rect2(2000, 1400, 700, 420)) == Rect2i(2, 1, 3, 3))
 	assert(CityWorld.city_sector_bounds(Rect2(-640, -640, 200, 200)).size == Vector2i.ZERO)
 	assert(CityWorld.sidewalk_band_rect(1, 2, false, 0) == Rect2(608, 1444, 32, 444))
 	assert(CityWorld.sidewalk_band_rect(3, 2, true, 1) == Rect2(1444, 2052, 444, 32))

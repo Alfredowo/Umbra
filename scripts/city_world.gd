@@ -4,6 +4,7 @@ class_name CityWorld
 const MAP_SIZE := Vector2(5120, 3840)
 const STREET_WIDTH := 132.0
 const BLOCK_SIZE := 640.0
+const RENDER_MARGIN := 128.0
 const CITY_COLUMNS := 8
 const CITY_ROWS := 6
 const PLAYER_FOOT_OFFSET := 12.0
@@ -24,6 +25,7 @@ const PEDESTRIAN_HOUSE_COLLISION_TOP_OFFSET := 20.0
 const ROOF_OCCLUSION_Z := 4000
 const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
 const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
+const BUILDING_SIZE := Vector2(136, 140)
 
 const EXTERIOR_FLOOR := preload("res://assets/sprites/night-paving-tile.webp")
 const ASPHALT := preload("res://assets/sprites/autumn-asphalt-tile.webp")
@@ -48,10 +50,11 @@ class RoofOccluder extends Node2D:
 
 var roof_occluders: Dictionary = {}
 var occluding_buildings: Array = []
-var actor_occlusion_state: Dictionary = {}
-var actor_occluding_buildings: Dictionary = {}
 var buildings: Array[Dictionary] = []
 var buildings_by_block: Dictionary = {}
+var pedestrian_bounds_by_block: Dictionary[Vector2i, Array] = {}
+var building_bounds_by_block: Dictionary[Vector2i, Array] = {}
+var lamp_bounds_by_block: Dictionary[Vector2i, Array] = {}
 var gardens: Array[Rect2] = []
 var lamps: Array[Vector2] = []
 var lamps_by_block: Dictionary = {}
@@ -73,6 +76,9 @@ static func city_sector_bounds(view_rect: Rect2) -> Rect2i:
 	var last := bounds.end.min(Vector2i(CITY_COLUMNS, CITY_ROWS))
 	return Rect2i(first, (last - first).max(Vector2i.ZERO))
 
+static func render_sector_bounds(view_rect: Rect2) -> Rect2i:
+	return visible_sector_bounds(view_rect.grow(RENDER_MARGIN))
+
 static func block_count() -> int:
 	return CITY_COLUMNS * CITY_ROWS
 
@@ -83,7 +89,7 @@ static func building_rect(block_x: int, block_y: int, placement_index: int) -> R
 	var offsets := [Vector2(220, 230), Vector2(412, 230), Vector2(220, 420), Vector2(412, 420)]
 	if placement_index < 0 or placement_index >= offsets.size():
 		return Rect2()
-	return Rect2(Vector2(block_x, block_y) * BLOCK_SIZE + offsets[placement_index], Vector2(136, 140))
+	return Rect2(Vector2(block_x, block_y) * BLOCK_SIZE + offsets[placement_index], BUILDING_SIZE)
 
 static func building_collision_rect(building: Rect2) -> Rect2:
 	return Rect2(building.position + Vector2(1, 32), building.size - Vector2(9, 40))
@@ -176,10 +182,11 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_build_city()
 	_build_lamp_glow()
+	drawn_sector_bounds = render_sector_bounds(visible_world_rect())
 	queue_redraw()
 
 func _process(_delta: float) -> void:
-	var next_bounds := visible_sector_bounds(_visible_world_rect().grow(BLOCK_SIZE))
+	var next_bounds := render_sector_bounds(visible_world_rect())
 	if next_bounds != drawn_sector_bounds:
 		drawn_sector_bounds = next_bounds
 		queue_redraw()
@@ -190,7 +197,7 @@ func set_reduced_glow_transparency(enabled: bool) -> void:
 	reduced_glow_transparency = enabled
 	queue_redraw()
 
-func _visible_world_rect() -> Rect2:
+func visible_world_rect() -> Rect2:
 	var viewport_rect := get_viewport_rect()
 	var to_local := global_transform.affine_inverse() * get_viewport().get_canvas_transform().affine_inverse()
 	var corners: Array[Vector2] = [
@@ -213,6 +220,8 @@ func _build_city() -> void:
 		for column in CITY_COLUMNS:
 			var block_key := Vector2i(column, row)
 			var block_buildings: Array[Dictionary] = []
+			var block_bounds: Array[Rect2] = []
+			var block_pedestrian_bounds: Array[Rect2] = []
 			for index in 4:
 				var building := building_rect(column, row, index)
 				var shop := index == 3 and (column + row) % 3 == 0
@@ -227,17 +236,24 @@ func _build_city() -> void:
 				roof_occluders[entry] = occluder
 				buildings.append(entry)
 				block_buildings.append(entry)
+				block_bounds.append(building_collision_rect(building))
+				block_pedestrian_bounds.append(pedestrian_building_collision_rect(building))
 				var garden_x := column * BLOCK_SIZE + (STREET_WIDTH + 32 if index % 2 == 0 else BLOCK_SIZE / 2 + 66)
 				var garden_y := row * BLOCK_SIZE + (STREET_WIDTH + 32 if index < 2 else BLOCK_SIZE / 2 + 66)
 				gardens.append(Rect2(garden_x, garden_y, (BLOCK_SIZE - STREET_WIDTH - 64) / 2, (BLOCK_SIZE - STREET_WIDTH - 64) / 2))
 			buildings_by_block[block_key] = block_buildings
+			building_bounds_by_block[block_key] = block_bounds
+			pedestrian_bounds_by_block[block_key] = block_pedestrian_bounds
 			var block_origin := Vector2(column, row) * BLOCK_SIZE
 			var block_lamps: Array[Vector2] = []
+			var block_lamp_bounds: Array[Rect2] = []
 			for offset in [Vector2(184, 175), Vector2(588, 175), Vector2(184, 570), Vector2(588, 570)]:
 				var lamp: Vector2 = block_origin + offset
 				lamps.append(lamp)
 				block_lamps.append(lamp)
+				block_lamp_bounds.append(lamp_collision_rect(lamp))
 			lamps_by_block[block_key] = block_lamps
+			lamp_bounds_by_block[block_key] = block_lamp_bounds
 			var upper_row := rng.randf() < 0.5
 			var row_start := 250.0 if upper_row else 440.0
 			var left_kind := "pumpkin" if rng.randf() < 0.5 else "shrub"
@@ -260,47 +276,29 @@ func _build_lamp_glow() -> void:
 	lamp_glow.fill_from = Vector2(0.5, 0.5)
 	lamp_glow.fill_to = Vector2(1.0, 0.5)
 
-func update_roof_occlusion(actors: Array) -> void:
+func update_roof_occlusion(actors: Array[Node2D], view_rect: Rect2) -> void:
 	var occluding: Array = []
-	var active_actor_ids: Dictionary = {}
 	for actor in actors:
-		if not is_instance_valid(actor):
-			continue
-		var actor_id: int = actor.get_instance_id()
-		active_actor_ids[actor_id] = true
 		if actor.get("airborne") == true:
 			continue
-		var position: Vector2 = actor.global_position
+		var position := actor.global_position
 		var vehicle_type: Variant = actor.get("vehicle_type")
-		var current_state := {"position": position, "vehicle_type": vehicle_type}
-		if actor_occlusion_state.get(actor_id) == current_state:
-			for entry in actor_occluding_buildings.get(actor_id, []):
-				if not occluding.has(entry):
-					occluding.append(entry)
-			continue
-		actor_occlusion_state[actor_id] = current_state
 		var half_width := VEHICLE_OCCLUSION_HALF_WIDTH if vehicle_type != null and vehicle_type != "" and vehicle_type != "specter" else PEDESTRIAN_OCCLUSION_HALF_WIDTH
 		var actor_kind: Variant = actor.get("kind")
 		var rank_id: Variant = actor.get("rank_id")
 		var is_pedestrian: bool = actor_kind == "kid" or (rank_id != null and (vehicle_type == "" or vehicle_type == "specter"))
 		var foot_y: float = position.y + PLAYER_FOOT_OFFSET
 		var key := Vector2i(clampi(floori(position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(position.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
-		var actor_occluding: Array = []
 		for entry in buildings_by_block.get(key, []):
-			if building_occludes_actor(foot_y, position.x, half_width, entry["rect"], is_pedestrian):
-				actor_occluding.append(entry)
-				if not occluding.has(entry):
-					occluding.append(entry)
-		actor_occluding_buildings[actor_id] = actor_occluding
-	for actor_id in actor_occlusion_state.keys():
-		if not active_actor_ids.has(actor_id):
-			actor_occlusion_state.erase(actor_id)
-			actor_occluding_buildings.erase(actor_id)
+			var building: Rect2 = entry["rect"]
+			if view_rect.intersects(roof_occlusion_rect(building)) and building_occludes_actor(foot_y, position.x, half_width, building, is_pedestrian) and not occluding.has(entry):
+				occluding.append(entry)
 	for entry in occluding_buildings:
 		if not occluding.has(entry):
 			roof_occluders[entry].visible = false
 	for entry in occluding:
-		roof_occluders[entry].visible = true
+		if not occluding_buildings.has(entry):
+			roof_occluders[entry].visible = true
 	occluding_buildings = occluding
 
 func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
@@ -308,6 +306,9 @@ func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, f
 
 func is_pedestrian_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
 	return _is_position_blocked(position, radius, foot_offset, true)
+
+static func lamp_collision_rect(lamp: Vector2) -> Rect2:
+	return Rect2(lamp + Vector2(0, LAMP_BASE_OFFSET) - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2.0)
 
 func _is_position_blocked(position: Vector2, radius: float, foot_offset: float, pedestrian: bool) -> bool:
 	if position.x < 0 or position.y < 0 or position.x > MAP_SIZE.x or position.y > MAP_SIZE.y:
@@ -318,16 +319,14 @@ func _is_position_blocked(position: Vector2, radius: float, foot_offset: float, 
 	var max_column := mini(CITY_COLUMNS - 1, floori((foot.x + query_radius) / BLOCK_SIZE))
 	var min_row := maxi(0, floori((foot.y - query_radius) / BLOCK_SIZE))
 	var max_row := mini(CITY_ROWS - 1, floori((foot.y + query_radius) / BLOCK_SIZE))
+	var collision_bounds := pedestrian_bounds_by_block if pedestrian else building_bounds_by_block
 	for row in range(min_row, max_row + 1):
 		for column in range(min_column, max_column + 1):
 			var key := Vector2i(column, row)
-			for entry in buildings_by_block.get(key, []):
-				var bounds: Rect2 = pedestrian_building_collision_rect(entry["rect"]) if pedestrian else building_collision_rect(entry["rect"])
+			for bounds: Rect2 in collision_bounds[key]:
 				if circle_intersects_rect(foot, radius, bounds):
 					return true
-			for lamp in lamps_by_block.get(key, []):
-				var lamp_center: Vector2 = lamp + Vector2(0, LAMP_BASE_OFFSET)
-				var bounds := Rect2(lamp_center - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2)
+			for bounds: Rect2 in lamp_bounds_by_block[key]:
 				if bounds.has_point(foot):
 					return true
 	return false
@@ -345,8 +344,7 @@ func is_actor_position_blocked(position: Vector2, foot_offset: float, collision_
 	for row in range(min_row, max_row + 1):
 		for column in range(min_column, max_column + 1):
 			var key := Vector2i(column, row)
-			for entry in buildings_by_block.get(key, []):
-				var bounds: Rect2 = building_collision_rect(entry["rect"])
+			for bounds: Rect2 in building_bounds_by_block[key]:
 				if circle_intersects_rect(foot, collision_radius, bounds):
 					return true
 			for lamp in lamps_by_block.get(key, []):

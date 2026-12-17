@@ -37,7 +37,9 @@ const FOCUS_TIME_SCALE := 0.35
 const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
 const ACTOR_INDEX_CELL_SIZE := 128.0
-const MAX_ACTOR_COLLISION_DISTANCE := 76.0
+const MAX_ACTOR_RADIUS := PoliceScript.UFO_ACTOR_RADIUS
+const DISTANT_ACTOR_TICK_INTERVAL := 5
+const ACTOR_SIMULATION_MARGIN := 320.0
 const HUD_SCALE := 1.0
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
@@ -112,6 +114,8 @@ var fps_refresh_timer := 0.0
 var weapon_rows: Array[HBoxContainer] = []
 var weapon_name_labels: Array[Label] = []
 var weapon_ammo_labels: Array[Label] = []
+var highlighted_weapon_index := -1
+var actor_simulation_view := Rect2()
 var health_icons: Array[Label] = []
 var game_elapsed := 0.0
 var audio_manager: Node
@@ -247,22 +251,27 @@ func _create_lamp_posts() -> void:
 		add_child(post)
 		lamp_posts.append(post)
 
-func _sync_world_depths() -> void:
+func _sync_world_depths(view_rect: Rect2) -> void:
 	var ground_actors: Array = [player]
 	ground_actors.append_array(police)
 	ground_actors.append_array(kids)
 	ground_actors.append_array(preview_kids)
-	city.update_roof_occlusion(ground_actors)
-	player.z_index = clampi(floori(player.global_position.y + 12.0), 0, 4095)
-	for actor in police:
-		if is_instance_valid(actor):
-			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
-	for actor in kids:
-		if is_instance_valid(actor):
-			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
-	for actor in preview_kids:
-		if is_instance_valid(actor):
-			actor.z_index = clampi(floori(actor.global_position.y + 12.0), 0, 4095)
+	var nearby_bounds := view_rect.grow(ACTOR_SIMULATION_MARGIN)
+	var nearby_actors: Array[Node2D] = []
+	for actor: Node2D in ground_actors:
+		if not is_instance_valid(actor):
+			continue
+		var position := actor.global_position
+		if not nearby_bounds.has_point(position):
+			continue
+		nearby_actors.append(actor)
+		var depth := clampi(floori(position.y + 12.0), 0, 4095)
+		if actor.z_index != depth:
+			actor.z_index = depth
+	city.update_roof_occlusion(nearby_actors, view_rect)
+
+func should_defer_actor_physics(position: Vector2, phase: int) -> bool:
+	return Engine.get_physics_frames() % DISTANT_ACTOR_TICK_INTERVAL != phase and actor_simulation_view.has_area() and not actor_simulation_view.has_point(position)
 
 func _actor_index_cell(position: Vector2) -> Vector2i:
 	return Vector2i((position / ACTOR_INDEX_CELL_SIZE).floor())
@@ -305,14 +314,25 @@ func unregister_actor_spatial_index(actor: Node2D) -> void:
 	actor.remove_meta("actor_index_cell")
 
 func actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
+	var actors := _collect_actors_in_bounds(bounds)
+	_sort_actors(actors)
+	return actors
+
+func _collect_actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
 	var first := _actor_index_cell(bounds.position)
 	var last := _actor_index_cell(bounds.end)
 	var actors: Array[Node2D] = []
 	for y in range(first.y, last.y + 1):
 		for x in range(first.x, last.x + 1):
-			for actor in actor_spatial_index.get(Vector2i(x, y), []):
+			var cell := Vector2i(x, y)
+			if not actor_spatial_index.has(cell):
+				continue
+			for actor in actor_spatial_index[cell]:
 				if is_instance_valid(actor) and not actor.is_queued_for_deletion():
 					actors.append(actor)
+	return actors
+
+func _sort_actors(actors: Array[Node2D]) -> void:
 	actors.sort_custom(func(a: Node2D, b: Node2D) -> bool:
 		var a_is_police := a is PoliceScript
 		var b_is_police := b is PoliceScript
@@ -320,27 +340,38 @@ func actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
 			return a_is_police
 		return a.get_instance_id() < b.get_instance_id()
 	)
-	return actors
 
 func _actors_share_collision_group(first: Node2D, second: Node2D) -> bool:
 	return first.get("intangible") != true and second.get("intangible") != true and (first.get("airborne") == true) == (second.get("airborne") == true)
 
 func _actor_collision_radius(actor: Node2D) -> float:
+	if actor is KidScript:
+		return (actor as KidScript).actor_radius
+	if actor is PoliceScript:
+		return (actor as PoliceScript).actor_radius
 	var radius: Variant = actor.get("actor_radius")
 	return float(radius) if radius != null else 0.0
 
 func enemy_separation_vector(actor: Node2D) -> Vector2:
 	var separation := Vector2.ZERO
 	var actor_radius := _actor_collision_radius(actor)
-	var search_bounds := Rect2(actor.global_position - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0)
-	for other in actors_in_bounds(search_bounds):
-		if other == actor or not _actors_share_collision_group(actor, other) or other.get("health") == null or other.health <= 0:
+	var position := actor.global_position
+	var search_bounds := Rect2(position, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS)
+	var overlapping: Array[Node2D] = []
+	for other in _collect_actors_in_bounds(search_bounds):
+		if other == actor:
 			continue
-		var offset: Vector2 = actor.global_position - other.global_position
+		var minimum_distance := actor_radius + _actor_collision_radius(other)
+		if position.distance_squared_to(other.global_position) >= minimum_distance * minimum_distance:
+			continue
+		if _actors_share_collision_group(actor, other) and other.get("health") != null and other.health > 0:
+			overlapping.append(other)
+	if overlapping.size() > 1:
+		_sort_actors(overlapping)
+	for other in overlapping:
+		var offset := position - other.global_position
 		var distance := offset.length()
 		var minimum_distance := actor_radius + _actor_collision_radius(other)
-		if distance >= minimum_distance:
-			continue
 		var away := offset / distance if distance >= 1.0 else (Vector2.RIGHT if actor.get_instance_id() > other.get_instance_id() else Vector2.LEFT)
 		separation += away * (minimum_distance - distance) / minimum_distance
 	return separation
@@ -349,11 +380,14 @@ func enemy_actors_are_crowded(actor: Node2D) -> bool:
 	return enemy_group_position_is_crowded(actor.global_position, _actor_collision_radius(actor), actor.get("airborne") == true, actor)
 
 func enemy_group_position_is_crowded(position: Vector2, radius: float, airborne: bool, excluded_actor: Node2D = null) -> bool:
-	var search_bounds := Rect2(position - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0)
-	for other in actors_in_bounds(search_bounds):
-		if other == excluded_actor or other.get("intangible") == true or (other.get("airborne") == true) != airborne or other.get("health") == null or other.health <= 0:
+	var search_bounds := Rect2(position, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS)
+	for other in _collect_actors_in_bounds(search_bounds):
+		if other == excluded_actor:
 			continue
-		if position.distance_to(other.global_position) < radius + _actor_collision_radius(other):
+		var minimum_distance := radius + _actor_collision_radius(other)
+		if position.distance_squared_to(other.global_position) >= minimum_distance * minimum_distance:
+			continue
+		if other.get("intangible") != true and (other.get("airborne") == true) == airborne and other.get("health") != null and other.health > 0:
 			return true
 	return false
 
@@ -371,38 +405,48 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 	if step_length <= 0.0001:
 		return Vector2.ZERO
 	var direction := requested_step / step_length
+	var start_position := actor.global_position
+	var direct_candidate := start_position + direction.normalized() * step_length
+	if actor is PoliceScript and (actor as PoliceScript).intangible:
+		actor.global_position = direct_candidate
+		return direct_candidate - start_position
+	var separation := enemy_separation_vector(actor)
+	var actor_radius := _actor_collision_radius(actor)
+	if separation == Vector2.ZERO and _enemy_can_step(actor, actor_radius, start_position, direct_candidate):
+		actor.global_position = direct_candidate
+		return direct_candidate - start_position
 	var options: Array[Vector2] = [
 		direction, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
 		Vector2(0.707, 0.707), Vector2(-0.707, 0.707), Vector2(-0.707, -0.707), Vector2(0.707, -0.707)
 	]
 	options.sort_custom(func(first: Vector2, second: Vector2) -> bool: return first.dot(direction) > second.dot(direction))
-	var separation := enemy_separation_vector(actor)
 	if separation.length_squared() > 0.0:
 		options.push_front(separation)
-	var actor_radius := _actor_collision_radius(actor)
-	var start_position: Vector2 = actor.global_position
 	for option in options:
 		if option.length_squared() <= 0.0001:
 			continue
 		var candidate := start_position + option.normalized() * step_length
-		if _enemy_position_is_blocked(actor, candidate):
+		if separation == Vector2.ZERO and candidate == direct_candidate:
 			continue
-		var collides_with_enemy := false
-		var nearby := actors_in_bounds(Rect2(candidate - Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE, Vector2.ONE * MAX_ACTOR_COLLISION_DISTANCE * 2.0))
-		for other in nearby:
-			if other == actor or not _actors_share_collision_group(actor, other) or other.get("health") == null or other.health <= 0:
-				continue
-			var minimum_distance := actor_radius + _actor_collision_radius(other)
-			var old_distance: float = start_position.distance_to(other.global_position)
-			var new_distance: float = candidate.distance_to(other.global_position)
-			if new_distance < minimum_distance and new_distance <= old_distance:
-				collides_with_enemy = true
-				break
-		if collides_with_enemy:
-			continue
-		actor.global_position = candidate
-		return candidate - start_position
+		if _enemy_can_step(actor, actor_radius, start_position, candidate):
+			actor.global_position = candidate
+			return candidate - start_position
 	return Vector2.ZERO
+
+func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Vector2) -> bool:
+	if _enemy_position_is_blocked(actor, candidate):
+		return false
+	var search_bounds := Rect2(candidate, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS)
+	for other in _collect_actors_in_bounds(search_bounds):
+		if other == actor:
+			continue
+		var other_position := other.global_position
+		var distance := candidate.distance_squared_to(other_position)
+		var minimum_distance := radius + _actor_collision_radius(other)
+		if distance < minimum_distance * minimum_distance and distance <= start.distance_squared_to(other_position):
+			if _actors_share_collision_group(actor, other) and other.get("health") != null and other.health > 0:
+				return false
+	return true
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
@@ -464,7 +508,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_weapon(1)
 
 func _process(delta: float) -> void:
-	_sync_world_depths()
+	var view_rect: Rect2 = city.visible_world_rect()
+	actor_simulation_view = view_rect.grow(ACTOR_SIMULATION_MARGIN)
+	_sync_world_depths(view_rect)
 	if fps_overlay_visible:
 		fps_refresh_timer -= delta
 		if fps_refresh_timer <= 0.0:
@@ -487,11 +533,13 @@ func _process(delta: float) -> void:
 		clock_label.text = format_game_clock(game_elapsed)
 		for index in weapon_rows.size():
 			weapon_rows[index].visible = player.owns_weapons[index]
-			weapon_name_labels[index].text = WEAPON_NAMES[index]
 			weapon_ammo_labels[index].text = "" if index < 2 else str(player.ammo[index])
-			var color := Color("f0ca83") if index == player.weapon_index else Color("e7e4dc")
-			weapon_name_labels[index].add_theme_color_override("font_color", color)
-			weapon_ammo_labels[index].add_theme_color_override("font_color", color)
+		if highlighted_weapon_index != player.weapon_index:
+			highlighted_weapon_index = player.weapon_index
+			for index in weapon_rows.size():
+				var color := Color("f0ca83") if index == highlighted_weapon_index else Color("e7e4dc")
+				weapon_name_labels[index].add_theme_color_override("font_color", color)
+				weapon_ammo_labels[index].add_theme_color_override("font_color", color)
 		for index in health_icons.size():
 			health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
 		heals_label.text = "× %d" % player.heals

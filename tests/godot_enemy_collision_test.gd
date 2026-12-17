@@ -5,8 +5,16 @@ const PoliceScript := preload("res://scripts/police.gd")
 const CityWorld := preload("res://scripts/city_world.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
 
+class CollisionProbe extends "res://scripts/main.gd":
+	var ordered_queries := 0
+
+	func actors_in_bounds(bounds: Rect2) -> Array[Node2D]:
+		ordered_queries += 1
+		return super.actors_in_bounds(bounds)
+
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
+	scene.set_script(CollisionProbe)
 	root.add_child(scene)
 	await process_frame
 	scene._start_game(true)
@@ -15,10 +23,16 @@ func _initialize() -> void:
 
 	var ground_a = _spawn_enemy(scene, "officer", ground_origin)
 	var ground_b = _spawn_enemy(scene, "officer", ground_origin + Vector2(40.0, 0.0))
+	var ordered_queries: int = scene.ordered_queries
+	assert(scene.move_enemy_with_collision(ground_b, Vector2.RIGHT * 5.0).is_equal_approx(Vector2.RIGHT * 5.0))
+	assert(scene.ordered_queries == ordered_queries, "An unobstructed movement should avoid sorted actor queries")
 	var ground_position_before: Vector2 = ground_b.global_position
-	ground_b._move_actor(Vector2.LEFT * 20.0)
+	ground_b._move_actor(Vector2.LEFT * 25.0)
 	assert(ground_b.global_position != ground_position_before)
 	assert(ground_a.global_position.distance_to(ground_b.global_position) >= ground_a.actor_radius + ground_b.actor_radius)
+	ground_b.global_position = ground_a.global_position + Vector2.RIGHT * 20.0
+	assert(scene.enemy_actors_are_crowded(ground_b))
+	assert(scene.move_enemy_with_collision(ground_b, Vector2.LEFT * 5.0).is_equal_approx(Vector2.RIGHT * 5.0))
 
 	var kid = KidScript.new()
 	kid.city_world = scene.city
@@ -48,6 +62,12 @@ func _initialize() -> void:
 	var ground = _spawn_enemy(scene, "soldier", cross_group_position)
 	var air = _spawn_enemy(scene, "helicopter", cross_group_position)
 	assert(not scene.enemy_actors_are_crowded(ground))
+	# Large movements still test the destination cell, including other air units.
+	air.global_position = Vector2(2300, 2000)
+	var distant_air = _spawn_enemy(scene, "helicopter", Vector2(2600, 2000))
+	scene.move_enemy_with_collision(air, Vector2.RIGHT * 300.0)
+	assert(air.global_position.distance_to(distant_air.global_position) >= air.actor_radius + distant_air.actor_radius)
+	air.global_position = cross_group_position
 	var cross_group_position_before: Vector2 = air.global_position
 	air._move_actor(Vector2.RIGHT * 20.0)
 	assert(air.global_position == cross_group_position_before + Vector2.RIGHT * 20.0)

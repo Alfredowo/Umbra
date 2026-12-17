@@ -2,6 +2,8 @@
 
 La versión principal es el juego nativo de escritorio en Godot 4.7.2. El prototipo web Canvas se conserva como referencia para revisar reglas, arte y comportamiento durante la validación de paridad; se inicia por separado con `start-web-prototype.bat`.
 
+En Godot, las colisiones entre personajes consultan el índice espacial. Las comprobaciones de ocupación recorren los candidatos sin ordenarlos. La separación mantiene el orden de los personajes que se solapan y el movimiento solo ordena las direcciones alternativas cuando necesita resolver una obstrucción o un solapamiento.
+
 Esta tabla describe la arquitectura del prototipo web de referencia:
 
 | Archivo | Responsabilidad |

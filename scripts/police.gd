@@ -12,6 +12,7 @@ const SpriteFit := preload("res://scripts/sprite_fit.gd")
 const ActorVisuals := preload("res://scripts/actor_visuals.gd")
 
 const ACTOR_RADIUS := 15.0
+const UFO_ACTOR_RADIUS := 38.0
 const COLLISION_RADIUS := ACTOR_RADIUS + 14.0
 const MAP_EDGE_RADIUS := 15.0
 const FOOT_OFFSET := 14.0
@@ -64,11 +65,14 @@ var pursuing := false
 var contact_timer := 0.0
 var animation_time := 0.0
 var moving := false
+var pending_physics_delta := 0.0
+var distant_physics_phase := 0
 
 func _ready() -> void:
 	set_notify_local_transform(true)
 	if game != null:
 		game.register_actor_spatial_index(self)
+		distant_physics_phase = get_instance_id() % game.DISTANT_ACTOR_TICK_INTERVAL
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and game != null and is_inside_tree():
@@ -127,7 +131,7 @@ func configure_rank(selected_rank: String) -> void:
 		contact_damage = 2
 		weapon_range = 900.0
 		vehicle_type = "mech"
-		actor_radius = 38.0
+		actor_radius = UFO_ACTOR_RADIUS
 		collision_radius = 38.0
 	elif rank_id == "ufo":
 		kind = "alien"
@@ -252,7 +256,11 @@ func can_be_auto_aimed() -> bool:
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
-	delta = game.get_world_delta(delta)
+	pending_physics_delta += game.get_world_delta(delta)
+	if is_patrol and not alerted and game.should_defer_actor_physics(global_position, distant_physics_phase):
+		return
+	delta = pending_physics_delta
+	pending_physics_delta = 0.0
 	var previous_frame := _redraw_frame()
 	var previous_angle := vehicle_angle
 	animation_time += delta * 1000.0
