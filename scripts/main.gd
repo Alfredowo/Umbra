@@ -47,6 +47,9 @@ const LEFT_HUD_TOP := 20.0
 const LEFT_HUD_ENERGY_TOP := 72.0
 const LEFT_HUD_RESOURCES_TOP := 90.0
 const LEFT_HUD_WEAPONS_TOP := 132.0
+const MAX_POOLED_PLAYER_PROJECTILES := 256
+const MAX_POOLED_ENEMY_PROJECTILES := 512
+const MAX_POOLED_EXPLOSION_EFFECTS := 128
 
 @onready var city = $City
 @onready var player = $Player
@@ -79,6 +82,10 @@ var enemy_lasers: Array[Node2D] = []
 var enemy_waves: Array[Node2D] = []
 var alien_projectiles: Array[Node2D] = []
 var explosions: Array[Node2D] = []
+var pooled_player_projectiles: Array[Node2D] = []
+var pooled_enemy_projectiles: Array[Node2D] = []
+var pooled_explosion_effects: Array[Node2D] = []
+var object_pool_root: Node
 var player_laser: Node2D
 var player_flame: Node2D
 var rng := RandomNumberGenerator.new()
@@ -221,6 +228,10 @@ func _update_display_scale() -> void:
 	_apply_resolution_ui_scale()
 
 func _ready() -> void:
+	object_pool_root = Node.new()
+	object_pool_root.name = "ObjectPool"
+	object_pool_root.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(object_pool_root)
 	player.city_world = city
 	base_camera_zoom = (player.get_node("Camera2D") as Camera2D).zoom
 	get_window().size_changed.connect(_update_display_scale)
@@ -2103,7 +2114,7 @@ func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
 
 func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true) -> void:
 	audio_manager.play_event("enemyBazooka" if blast_radius > 0.0 else ("enemyMachinegun" if machine else ("enemyShotgun" if pellet else "enemyPistol")))
-	var projectile = EnemyProjectileScript.new()
+	var projectile = _acquire_pooled_node(pooled_enemy_projectiles, EnemyProjectileScript)
 	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision)
 	projectile.position = at_position
 	add_child(projectile)
@@ -2282,7 +2293,7 @@ func _attack_with_fists() -> void:
 				for pellet_index in pellet_count:
 					var spread_angle := (-0.28 + 0.14 * pellet_index) if selected_weapon == 3 else 0.0
 					var shot_direction: Vector2 = player.aim_direction.rotated(spread_angle)
-					var projectile = ProjectileScript.new()
+					var projectile = _acquire_pooled_node(pooled_player_projectiles, ProjectileScript)
 					var speed := 420.0 if selected_weapon == 4 else (360.0 if selected_weapon == 5 else (500.0 if selected_weapon == 3 else (610.0 if selected_weapon == 6 else 580.0)))
 					var damage := 9 if selected_weapon == 4 else (8 if selected_weapon == 5 else (1 if selected_weapon == 3 else 2))
 					var max_range := 520.0 if selected_weapon == 4 else (300.0 if selected_weapon == 5 else (195.0 if selected_weapon == 3 else -1.0))
@@ -2396,12 +2407,16 @@ func _scare_visible_kids(excluded_kid: Node2D = null) -> void:
 				kid.group_state = {}
 
 func remove_projectile(projectile: Node2D) -> void:
+	if not projectiles.has(projectile):
+		return
 	projectiles.erase(projectile)
-	projectile.queue_free()
+	_return_node_to_pool(projectile, pooled_player_projectiles, MAX_POOLED_PLAYER_PROJECTILES)
 
 func remove_enemy_projectile(projectile: Node2D) -> void:
+	if not enemy_projectiles.has(projectile):
+		return
 	enemy_projectiles.erase(projectile)
-	projectile.queue_free()
+	_return_node_to_pool(projectile, pooled_enemy_projectiles, MAX_POOLED_ENEMY_PROJECTILES)
 
 func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
 	if projectile.collides_with_buildings and city.segment_intersects_building(start, finish, 2.0):
@@ -2478,7 +2493,7 @@ func detonate_enemy_projectile(projectile: Node2D, at_position: Vector2) -> void
 	remove_enemy_projectile(projectile)
 
 func spawn_explosion_effect(at_position: Vector2, radius: float) -> void:
-	var effect = ExplosionEffectScript.new()
+	var effect = _acquire_pooled_node(pooled_explosion_effects, ExplosionEffectScript)
 	effect.configure(self, radius)
 	effect.position = at_position
 	add_child(effect)
@@ -2500,8 +2515,35 @@ func remove_player_flame(effect: Node2D) -> void:
 	effect.queue_free()
 
 func remove_explosion(effect: Node2D) -> void:
+	if not explosions.has(effect):
+		return
 	explosions.erase(effect)
-	effect.queue_free()
+	_return_node_to_pool(effect, pooled_explosion_effects, MAX_POOLED_EXPLOSION_EFFECTS)
+
+func _acquire_pooled_node(pool: Array[Node2D], object_script: Script) -> Node2D:
+	var instance: Node2D
+	if pool.is_empty():
+		instance = object_script.new()
+	else:
+		instance = pool.pop_back()
+		object_pool_root.remove_child(instance)
+	instance.set_process(true)
+	instance.set_physics_process(true)
+	instance.show()
+	return instance
+
+func _return_node_to_pool(instance: Node2D, pool: Array[Node2D], max_size: int) -> void:
+	if not is_instance_valid(instance) or instance.get_parent() != self:
+		return
+	instance.hide()
+	instance.set_process(false)
+	instance.set_physics_process(false)
+	if pool.size() >= max_size:
+		instance.queue_free()
+		return
+	remove_child(instance)
+	object_pool_root.add_child(instance)
+	pool.append(instance)
 
 func on_player_hit() -> void:
 	audio_manager.play_event("armorHit" if player.last_hit_absorbed else "playerHit")
@@ -2545,12 +2587,10 @@ func _reset_run() -> void:
 	for pickup in pickups:
 		pickup.queue_free()
 	pickups.clear()
-	for projectile in projectiles:
-		projectile.queue_free()
-	projectiles.clear()
-	for projectile in enemy_projectiles:
-		projectile.queue_free()
-	enemy_projectiles.clear()
+	for projectile in projectiles.duplicate():
+		remove_projectile(projectile)
+	for projectile in enemy_projectiles.duplicate():
+		remove_enemy_projectile(projectile)
 	for flame in enemy_flames:
 		flame.queue_free()
 	enemy_flames.clear()
@@ -2563,9 +2603,8 @@ func _reset_run() -> void:
 	for bolt in alien_projectiles:
 		bolt.queue_free()
 	alien_projectiles.clear()
-	for effect in explosions:
-		effect.queue_free()
-	explosions.clear()
+	for effect in explosions.duplicate():
+		remove_explosion(effect)
 	if player_laser != null:
 		player_laser.queue_free()
 		player_laser = null
