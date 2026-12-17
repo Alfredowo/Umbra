@@ -27,6 +27,21 @@ En una fase anterior, la partida inicial pasó de 52 a 60 FPS con 206 peatones y
 
 La prueba de rendimiento usa el ejecutable exportado, una partida simulada con población avanzada fija y cámara en movimiento. Una prueba separada de la versión de desarrollo tuvo resultados distintos. Comparar el mismo tipo de build es esencial.
 
+## Técnicas de optimización y estado en Umbral
+
+| Técnica | Estado actual | Evaluación para Umbral |
+| --- | --- | --- |
+| Object pooling | No se usa una reserva general para balas, enemigos ni efectos. | Considerarlo primero para proyectiles y efectos de vida corta si una captura del perfil muestra pausas al crearlos o eliminarlos. No reciclar enemigos automáticamente: sus tipos tienen estados y reglas distintas. |
+| Spatial hashing | Sí. El índice de actores agrupa posiciones en celdas de 128 unidades y limita las consultas a las celdas que intersectan cada zona de búsqueda. | Mantenerlo para colisiones, proyectiles y objetivos. Verificar que los radios y desplazamientos largos consulten suficientes celdas. No crear una segunda cuadrícula sin una necesidad medida. |
+| Culling | Parcial. La ciudad dibuja sectores cercanos a la cámara. La oclusión y la actualización de profundidad se limitan a actores cercanos. Peatones y patrullas sin alerta lejos de la vista reducen su frecuencia de actualización. | Mantener el recorte visual por cámara. La población distante todavía existe y participa en el índice y en otras interacciones. No eliminar actores ni desactivar interacciones globales solo por estar fuera de cámara. |
+| Actualización escalonada | Sí. Peatones y patrullas sin alerta a más de 320 unidades de la vista acumulan el delta y actualizan su rutina cada cinco pasos de física, distribuidos en cinco fases. | Mantener y medir al ajustar población o distancias. Los actores visibles, los que huyen y las patrullas alertadas conservan su frecuencia normal. Probar grupos, puertas, colisiones y transiciones al entrar en cámara. |
+| Texture atlases | Sí. Los personajes, objetos, interfaz y efectos reutilizan varias hojas de sprites. | Mantener los atlas existentes y preferirlos al añadir sprites relacionados. Un atlas reduce cambios de textura potenciales, pero por sí solo no garantiza batching ni reduce el costo de IA y colisiones. |
+| Collision Layers & Masks | Parcial. Las áreas de contacto entre peatones usan la capa y máscara 8. Las colisiones de actores, edificios y farolas se resuelven además con consultas espaciales y geometría propia. | Configurar capas y máscaras para áreas físicas nuevas cuando ayude a excluir categorías irrelevantes. No trasladar toda la lógica a cuerpos físicos sin medir el costo y revisar las reglas distintas de terrestres, aéreos, espectros y peatones. |
+| Simplificación de físicas | Sí, en parte. Actores y obstáculos usan radios, rectángulos y el índice espacial, en vez de simular cuerpos rígidos para cada enemigo. Los límites estáticos de casas y farolas se calculan al crear la ciudad. | Mantener la geometría simple donde represente fielmente las hitboxes. No simplificar alcances o daños para ganar rendimiento. Agregar pruebas de bordes, solapamientos y movimientos largos. |
+| Data-Oriented Design | No de forma general. Enemigos, niños y proyectiles siguen siendo nodos con datos y comportamiento por instancia. | No rehacer la arquitectura ahora. Para centenares de actores probados, primero medir el costo de nodos, scripts y animación. Considerar datos agrupados o APIs de servidor solo para una población concreta que resulte ser el cuello de botella, con una prueba A/B y cobertura de las mecánicas afectadas. |
+
+Las técnicas señaladas como parciales o ausentes no son tareas pendientes por sí mismas. Añadirlas solo cuando una medición indique que resolverían un costo real y sus pruebas confirmen que conservan el comportamiento.
+
 ## Contratos de juego que deben conservarse
 
 Los cambios de rendimiento deben mantener estos comportamientos salvo que se acuerde cambiar el diseño:
@@ -40,6 +55,29 @@ Los cambios de rendimiento deben mantener estos comportamientos salvo que se acu
 - Conservar proyectiles, selección automática de objetivo, indicadores y colisiones en toda la ciudad, aunque un actor esté fuera de cámara.
 - No eliminar actores simplemente por estar fuera de pantalla. La población y las interacciones fuera de cámara son parte de la simulación actual.
 - El límite de FPS en 0 significa «sin límite». No cambiarlo a 60 por defecto para esconder trabajo lento. Un límite reduce la carga del equipo cuando este ya puede sostener el valor elegido, pero no repara cuadros que tardan demasiado.
+
+## Ideas para futuros pendientes del roadmap
+
+Usar estas estrategias como opciones de diseño al implementar los pendientes de [ROADMAP.md](../ROADMAP.md). No implican aprobar ni cambiar las mecánicas pendientes. Elegir una técnica solo si el perfil de una escena representativa muestra que esa parte consume tiempo.
+
+| Pendiente | Posible costo | Estrategia para evaluar |
+| --- | --- | --- |
+| Segunda fase | Más enemigos, proyectiles y efectos en una misma pelea. | Fijar y medir una población máxima de referencia. Repartir la IA de enemigos distantes y usar el índice espacial compartido para colisiones y selección de objetivos. |
+| Explosiones, sangre y señal visual de Subidón | Muchos efectos breves creados durante el combate y transparencias que cubren la pantalla. | Preferir animaciones de sprites para efectos decorativos sencillos. Reutilizar nodos cuando el perfil muestre costo de creación, limitar efectos cosméticos simultáneos y mantener intactas las áreas que aplican daño. |
+| Enemigos contra niños | Interacciones entre dos poblaciones de actores. | Consultar los candidatos en celdas cercanas del índice espacial. Evitar comparar cada enemigo con cada niño. Añadir pruebas para grupos mixtos y medir una pelea concurrida. |
+| Hojas y niebla | Dibujo y mezcla de elementos decorativos en gran parte de la pantalla. | Dividir el efecto por sectores, evitar actualizar partículas estáticas y limitar densidad u opacidad con base en mediciones. |
+| Sprites y animaciones | Más cuadros de animación, cambios de textura y elementos dibujados. | Compartir atlas y materiales cuando sea viable. Mantener recorte por cámara y comparar el costo de dibujo antes y después. |
+| Audio y música | Puede aumentar el número de voces simultáneas o lecturas de recursos. | Reutilizar reproductores, limitar sonidos repetidos y no volver a cargar recursos en cada activación. Medir por separado del renderizado. |
+| HUD, controles y récords | Actualizaciones de interfaz o guardado frecuente. | Actualizar controles visuales cuando cambie su estado y guardar récords al terminar o cambiar el récord, no continuamente durante la partida. |
+
+Juegos que ofrecen referencias para estas decisiones:
+
+- *Noita* organiza una simulación de materiales compleja por regiones y actividad local. Consultar la [charla de GDC sobre su tecnología](https://gdcvault.com/play/1025695/Exploring-the-Tech-and-Design) al pensar en simulación y efectos divididos por sectores.
+- *Brotato* ha publicado optimizaciones específicas para explosiones, hitmarkers, curaciones y otros efectos. Revisar sus [notas de actualización](https://steamdb.info/patchnotes/16756967/) para los pendientes visuales.
+- *Enter the Gungeon* utilizó proyectiles visualmente más grandes en algunos patrones para comunicar mejor los ataques con menos balas. La explicación está en una [respuesta del equipo de desarrollo](https://steamcommunity.com/app/311690/discussions/0/412446292760718217/).
+- *DOOM* ilustra el valor de optimizar el cuello de botella con tecnología diseñada para su carga gráfica. Su motor y escala son distintos a Umbral, así que sirve como referencia de proceso, no como receta técnica. Véase [la explicación de Bethesda sobre id Tech 6](https://bethesda.net/en-US/news/powering-doom-with-id-tech-6).
+
+En Godot, evaluar primero las APIs habituales y los índices espaciales existentes. MultiMesh y las APIs de bajo nivel del RenderingServer pueden servir para grandes cantidades de objetos visuales simples. No son un reemplazo directo para enemigos con IA, colisiones, profundidad y comportamiento individual. La documentación también advierte que MultiMesh no recorta instancias individuales y que consultar datos de los servidores puede bloquear trabajo pendiente. Consultar la [guía de MultiMesh](https://docs.godotengine.org/en/stable/tutorials/performance/using_multimesh.html) y la [guía de servidores](https://docs.godotengine.org/en/stable/tutorials/performance/using_servers.html) antes de adoptarlos.
 
 ## Procedimiento para validar cambios
 
