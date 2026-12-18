@@ -43,14 +43,14 @@ func _initialize() -> void:
 	assert(kid.position == Vector2(215, 263), "Crowd separation must not push a child into a house")
 	crowd_neighbor.free()
 	var segments := [
-		[Vector2(0, 0), Vector2(5120, 3840)],
+		[Vector2(0, 0), CityScript.MAP_SIZE],
 		[Vector2(0, 0), Vector2(200, 100)],
 		[Vector2(2560, 1920), Vector2(2880, 1920)],
 		[Vector2(200, 300), Vector2(500, 300)],
 		[Vector2(500, 300), Vector2(200, 300)]
 	]
 	for _index in 250:
-		segments.append([Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850)), Vector2(rng.randf_range(-10, 5130), rng.randf_range(-10, 3850))])
+		segments.append([Vector2(rng.randf_range(-10, CityScript.MAP_SIZE.x + 10), rng.randf_range(-10, CityScript.MAP_SIZE.y + 10)), Vector2(rng.randf_range(-10, CityScript.MAP_SIZE.x + 10), rng.randf_range(-10, CityScript.MAP_SIZE.y + 10))])
 	for segment in segments:
 		assert(city.segment_intersects_building(segment[0], segment[1], 2.0) == _reference_segment_blocked(city, segment[0], segment[1], 2.0), "Segment collision differs from %s to %s" % [segment[0], segment[1]])
 	kid.free()
@@ -60,7 +60,7 @@ func _initialize() -> void:
 	quit()
 
 func _reference_blocked(city, position: Vector2) -> bool:
-	if position.x < 0 or position.y < 0 or position.x > 5120 or position.y > 3840:
+	if position.x < 0 or position.y < 0 or position.x > CityScript.MAP_SIZE.x or position.y > CityScript.MAP_SIZE.y:
 		return true
 	var foot := position + Vector2(0, 12)
 	for entry in city.buildings:

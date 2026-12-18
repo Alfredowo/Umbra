@@ -169,7 +169,7 @@ var flame_trigger_held := false
 
 static func ui_scale_for_window(window_size: Vector2i) -> float:
 	var ratio := minf(float(window_size.x) / REFERENCE_WINDOW_SIZE.x, float(window_size.y) / REFERENCE_WINDOW_SIZE.y)
-	return maxf(1.0, floorf(ratio * 4.0) / 4.0)
+	return clampf(floorf(ratio * 4.0) / 4.0, 0.5, 2.0)
 
 static func menu_scale_for_window(window_size: Vector2i, render_scale: float) -> float:
 	return render_scale
@@ -194,7 +194,7 @@ static func initial_kid_group_size(roll: float) -> int:
 func _apply_hud_scale() -> void:
 	if hud_root == null:
 		return
-	var hud_scale := HUD_SCALE
+	var hud_scale := HUD_SCALE * resolution_scale
 	hud_root.scale = Vector2.ONE * hud_scale
 	hud_root.position = Vector2.ZERO
 	hud_root.size = get_viewport_rect().size / hud_scale
