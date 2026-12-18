@@ -5,6 +5,7 @@ const MainScript := preload("res://scripts/main.gd")
 const MainScene := preload("res://scenes/main.tscn")
 
 func _initialize() -> void:
+	assert(ProjectSettings.get_setting("display/window/size/mode") == DisplayServer.WINDOW_MODE_FULLSCREEN)
 	assert(AudioManagerScript.volume_to_db(0.0) == -80.0)
 	assert(is_equal_approx(AudioManagerScript.volume_to_db(1.0), 0.0))
 	var audio_manager := AudioManagerScript.new()
@@ -52,7 +53,16 @@ func _initialize() -> void:
 	for toggle in scene.settings_screen.find_children("", "CheckButton", true, false):
 		display_labels.append(toggle.text)
 	assert("Efectos visuales" in display_labels)
+	assert("Pantalla completa" in display_labels)
 	assert("Reducir brillos y transparencias" in display_labels)
+	var fullscreen_toggle: CheckButton = scene.settings_screen.find_children("", "CheckButton", true, false).filter(func(toggle: CheckButton) -> bool: return toggle.text == "Pantalla completa")[0]
+	assert(fullscreen_toggle.button_pressed == (scene.get_window().mode == Window.MODE_FULLSCREEN))
+	fullscreen_toggle.button_pressed = false
+	fullscreen_toggle.toggled.emit(false)
+	assert(MainScript.window_mode_for_fullscreen(false) == Window.MODE_WINDOWED)
+	fullscreen_toggle.button_pressed = true
+	fullscreen_toggle.toggled.emit(true)
+	assert(MainScript.window_mode_for_fullscreen(true) == Window.MODE_FULLSCREEN)
 	assert(scene.graphics_selectors["resolution_scale"].item_count == 3)
 	assert(scene.graphics_selectors["fps_limit"].item_count == 6)
 	scene.audio_manager.settings_path = test_settings_path
