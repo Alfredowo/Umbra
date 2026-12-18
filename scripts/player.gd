@@ -215,11 +215,11 @@ func start_melee_attack(targets: Array) -> Node2D:
 	var damage := KNIFE_DAMAGE if use_knife else 1
 	var animation_duration := KNIFE_ANIMATION_DURATION if use_knife else FIST_ANIMATION_DURATION
 	var energy_cost := current_melee_energy_cost()
-	if attack_cooldown > 0.0 or energy < energy_cost:
+	if attack_cooldown > 0.0 or energy <= 0.0:
 		return null
-	energy -= energy_cost
+	energy = maxf(0.0, energy - energy_cost)
 	energy_spent_this_step = true
-	energy_regen_delay = 0.2
+	energy_regen_delay = 0.8 if energy <= 0.0 else 0.2
 	attack_cooldown = cooldown
 	attack_timer = animation_duration
 	attack_animation_duration = animation_duration

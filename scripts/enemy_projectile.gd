@@ -13,8 +13,9 @@ var machine := false
 var rocket := false
 var explosion_radius := 0.0
 var collides_with_buildings := true
+var source_actor: Node2D
 
-func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1, projectile_range := -1.0, is_pellet := false, is_machine := false, blast_radius := 0.0, building_collision := true) -> void:
+func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1, projectile_range := -1.0, is_pellet := false, is_machine := false, blast_radius := 0.0, building_collision := true, owner_actor: Node2D = null) -> void:
 	game = owner_game
 	velocity = projectile_velocity
 	damage = projectile_damage
@@ -25,6 +26,7 @@ func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1,
 	rocket = blast_radius > 0.0
 	explosion_radius = blast_radius
 	collides_with_buildings = building_collision
+	source_actor = owner_actor
 
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:

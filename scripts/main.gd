@@ -591,6 +591,8 @@ func _style_opaque_menu_button(button: Button, base_color: Color) -> void:
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var button_style := StyleBoxFlat.new()
 		button_style.bg_color = base_color
+		button_style.border_color = Color("9b8976")
+		button_style.set_border_width_all(1)
 		button_style.set_corner_radius_all(8)
 		button.add_theme_stylebox_override(state_name, button_style)
 
@@ -866,7 +868,7 @@ func _sync_aim_cursor() -> void:
 func _sync_boost_visuals() -> void:
 	if boost_glow == null or energy_bar == null:
 		return
-	var active: bool = started and not paused and not over and player.boost_timer > 0.0
+	var active: bool = started and not over and player.boost_timer > 0.0
 	boost_glow.visible = fullscreen_effects_enabled and active
 	var fill := energy_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if fill != null:
@@ -1196,7 +1198,7 @@ func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 
 func _sync_focus_visuals() -> void:
-	player.focus_active = started and not paused and not over and focus_active and player.focus_charge > 0.0
+	player.focus_active = started and not over and focus_active and player.focus_charge > 0.0
 	focus_glow.visible = fullscreen_effects_enabled and player.focus_active
 	reality_flash_effect.visible = fullscreen_effects_enabled and reality_flash_active and started and not over
 	if not reality_flash_effect.visible:
@@ -2112,10 +2114,10 @@ func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
 	add_child(pickup)
 	pickups.append(pickup)
 
-func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true) -> void:
+func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true, source_actor: Node2D = null) -> void:
 	audio_manager.play_event("enemyBazooka" if blast_radius > 0.0 else ("enemyMachinegun" if machine else ("enemyShotgun" if pellet else "enemyPistol")))
 	var projectile = _acquire_pooled_node(pooled_enemy_projectiles, EnemyProjectileScript)
-	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision)
+	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision, source_actor)
 	projectile.position = at_position
 	add_child(projectile)
 	enemy_projectiles.append(projectile)
@@ -2428,6 +2430,16 @@ func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector
 		else:
 			remove_enemy_projectile(projectile)
 		return
+	var path_min := start.min(finish)
+	var path_size := start.max(finish) - path_min
+	for target in actors_in_bounds(Rect2(path_min, path_size).grow(20.0)):
+		if not is_instance_valid(target) or target == projectile.source_actor or target.get("kind") != "kid" or target.health <= 0 or target.get("intangible") == true:
+			continue
+		var target_point := Geometry2D.get_closest_point_to_segment(target.global_position, start, finish)
+		if target.global_position.distance_to(target_point) < 20.0:
+			_apply_attack_damage(target, projectile.damage)
+			remove_enemy_projectile(projectile)
+			return
 	var closest_point := Geometry2D.get_closest_point_to_segment(player.global_position, start, finish)
 	var hit_distance := 30.0 if projectile.explosion_radius > 0.0 else 22.0
 	if player.global_position.distance_to(closest_point) < hit_distance:
