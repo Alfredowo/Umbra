@@ -59,8 +59,10 @@ var gardens: Array[Rect2] = []
 var lamps: Array[Vector2] = []
 var lamps_by_block: Dictionary = {}
 var decorations: Array[Dictionary] = []
+var leaf_clusters: Array[Dictionary] = []
 var lamp_glow: GradientTexture2D
 var reduced_glow_transparency := false
+var autumn_leaves_enabled := true
 var drawn_sector_bounds := Rect2i()
 
 static func visible_sector_bounds(view_rect: Rect2) -> Rect2i:
@@ -197,6 +199,12 @@ func set_reduced_glow_transparency(enabled: bool) -> void:
 	reduced_glow_transparency = enabled
 	queue_redraw()
 
+func set_autumn_leaves_enabled(enabled: bool) -> void:
+	if autumn_leaves_enabled == enabled:
+		return
+	autumn_leaves_enabled = enabled
+	queue_redraw()
+
 func visible_world_rect() -> Rect2:
 	var viewport_rect := get_viewport_rect()
 	var to_local := global_transform.affine_inverse() * get_viewport().get_canvas_transform().affine_inverse()
@@ -214,8 +222,6 @@ func visible_world_rect() -> Rect2:
 	return Rect2(minimum, maximum - minimum)
 
 func _build_city() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0x554D4252414C
 	for row in CITY_ROWS:
 		for column in CITY_COLUMNS:
 			var block_key := Vector2i(column, row)
@@ -254,12 +260,37 @@ func _build_city() -> void:
 				block_lamp_bounds.append(lamp_collision_rect(lamp))
 			lamps_by_block[block_key] = block_lamps
 			lamp_bounds_by_block[block_key] = block_lamp_bounds
-			var upper_row := rng.randf() < 0.5
-			var row_start := 250.0 if upper_row else 440.0
+	randomize_decorations()
+
+func randomize_decorations() -> void:
+	decorations.clear()
+	leaf_clusters.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for row in CITY_ROWS:
+		for column in CITY_COLUMNS:
+			var block_origin := Vector2(column, row) * BLOCK_SIZE
+			var row_start := 250.0 if rng.randf() < 0.5 else 440.0
 			var left_kind := "pumpkin" if rng.randf() < 0.5 else "shrub"
 			var right_kind := "shrub" if left_kind == "pumpkin" else "pumpkin"
 			decorations.append({"kind": left_kind, "position": block_origin + Vector2(188 + rng.randf_range(0, 8), row_start + rng.randf_range(0, 100))})
 			decorations.append({"kind": right_kind, "position": block_origin + Vector2(572 + rng.randf_range(0, 18), row_start + rng.randf_range(0, 100))})
+	var cell_size := 112.0
+	for column in ceili(MAP_SIZE.x / cell_size):
+		for row in ceili(MAP_SIZE.y / cell_size):
+			if rng.randf() >= 0.22:
+				continue
+			var center := Vector2(column, row) * cell_size + Vector2(rng.randf_range(0, cell_size), rng.randf_range(0, cell_size))
+			var leaves: Array[Dictionary] = []
+			for _leaf_index in rng.randi_range(2, 4):
+				leaves.append({
+					"offset": Vector2(rng.randf_range(-11, 11), rng.randf_range(-8, 8)),
+					"rotation": rng.randf_range(0, TAU),
+					"scale": rng.randf_range(0.62, 1.26),
+					"color": [Color("9a4d39"), Color("ad6540"), Color("87423a"), Color("a15d36"), Color("b27b43")][rng.randi_range(0, 4)]
+				})
+			leaf_clusters.append({"position": center, "leaves": leaves})
+	queue_redraw()
 
 func _build_lamp_glow() -> void:
 	var gradient := Gradient.new()
@@ -413,6 +444,7 @@ func _draw() -> void:
 				_draw_sector_streets(Vector2i(x, y))
 		_draw_sidewalks(covered_bounds)
 		_draw_gardens(covered_bounds)
+		_draw_autumn_leaves(covered_bounds)
 		_draw_block_tint(sectors)
 		_draw_lights(covered_bounds)
 		_draw_houses_and_decorations(covered_bounds)
@@ -545,6 +577,22 @@ func _draw_gardens(visible_rect: Rect2) -> void:
 	for garden in gardens:
 		if garden.intersects(visible_rect):
 			draw_texture_rect(GARDEN_GRASS, garden, false, Color(0.72, 0.78, 0.72, 1))
+
+func _draw_autumn_leaves(visible_rect: Rect2) -> void:
+	if not autumn_leaves_enabled:
+		return
+	var leaf_shape := PackedVector2Array([Vector2(0, -4.5), Vector2(3.5, -1.5), Vector2(4, 0), Vector2(2.5, 3.5), Vector2(0, 5), Vector2(-3.5, 2), Vector2(-1.5, -2.5)])
+	for cluster in leaf_clusters:
+		var cluster_position: Vector2 = cluster["position"]
+		if not visible_rect.grow(20.0).has_point(cluster_position):
+			continue
+		for leaf in cluster["leaves"]:
+			var leaf_position: Vector2 = cluster_position + leaf["offset"]
+			var leaf_scale: float = leaf["scale"]
+			draw_set_transform(leaf_position, leaf["rotation"], Vector2.ONE * leaf_scale)
+			draw_colored_polygon(leaf_shape, leaf["color"])
+			draw_line(Vector2(0, -3.5), Vector2(0, 4), Color(0.286, 0.176, 0.204, 0.33), 0.75, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_lights(visible_rect: Rect2) -> void:
 	for lamp in lamps:

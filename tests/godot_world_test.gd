@@ -8,7 +8,18 @@ func _initialize() -> void:
 	await process_frame
 	assert(world.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR)
 	assert(world.drawn_sector_bounds == CityWorld.render_sector_bounds(world.visible_world_rect()))
+	var first_decorations := world.decorations.duplicate(true)
+	var first_leaf_clusters: Array = world.get("leaf_clusters").duplicate(true)
+	world.call("randomize_decorations")
+	assert(first_decorations != world.decorations, "Decoration layout should change when a new run starts")
+	assert(first_leaf_clusters != world.get("leaf_clusters"), "Autumn leaf clusters should be regenerated with the decoration layout")
+	assert(not (world.get("leaf_clusters") as Array).is_empty())
 	world.free()
+	var second_world := CityWorld.new()
+	root.add_child(second_world)
+	await process_frame
+	assert(first_decorations != second_world.decorations, "Decorations should vary between world generations")
+	second_world.free()
 
 	assert(CityWorld.MAP_SIZE == Vector2(5120, 3840))
 	assert(CityWorld.block_count() == 48)
