@@ -16,14 +16,14 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 ### Combate y objetos
 
 - **Selector e indicador de armas:** excluir del selector rápido del HUD las armas sin munición y mostrar una señal visual clara al recoger un arma.
-- **Ataques con energía restante:** permitir seguir atacando con puños o navaja mientras quede energía, consumiéndola gradualmente hasta llegar a cero, como el dash.
+- **Ataques con energía restante (implementado):** puños y navaja pueden atacar con cualquier energía restante y la llevan a cero cuando no alcanza para cubrir el costo completo, como el dash.
 - **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
 - **Enemigos contra niños:** hacer que los enemigos maten a los niños cuando se crucen en su camino.
 - **Pickup de onda:** comparar y alinear con el prototipo el ancla visual del pickup de carga de onda.
 - **Explosión:** acercar el efecto de Godot a las 22 partículas del prototipo, que actualmente usa un sprite expandido.
 - **Dirección de ataque con autoapuntado:** evitar que la animación del jugador cambie abruptamente hacia el cursor al derrotar al objetivo cuando el mouse está en el lado opuesto.
-- **Enemigos fuera del campo visual:** hacer que los enemigos aparezcan fuera de la vista del jugador, como en la versión web; los fantasmas son la excepción y pueden aparecer dentro de ella.
-- **Balas al reiniciar:** eliminar los proyectiles enemigos activos al reiniciar una partida para que no dañen al jugador recién aparecido.
+- **Enemigos fuera del campo visual (implementado):** los refuerzos normales aparecen fuera de la vista del jugador; los espectros pueden aparecer dentro de ella.
+- **Balas al reiniciar (implementado):** el reinicio elimina los proyectiles enemigos activos.
 
 ### Interfaz y controles
 
@@ -37,7 +37,7 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 - **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
 - **Volumen del glitch:** bajar considerablemente el volumen del efecto de glitch de Godot para equilibrarlo con los demás efectos de sonido.
-- **Subidón más notorio:** reforzar la señal visual para que su activación y duración se distingan mejor durante el combate y agregar efecto visual al jugador.
+- **Efecto visual de Subidón en el jugador:** agregar una señal visual al personaje mientras está activo el Subidón. El resplandor de pantalla se redujo para que sea menos notorio.
 - **Efectos de sangre:** añadir efectos visuales al recibir o causar daño, cuidando que no tapen personajes ni proyectiles.
 - **Sprites y animaciones:** mejorar de forma general los sprites y las animaciones de todo el juego.
 - **Fondo y atmósfera:** portar las hojas de otoño dispersas y la niebla de los bordes que aparecen en la versión web.

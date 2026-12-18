@@ -41,6 +41,14 @@ func _initialize() -> void:
 	assert(is_equal_approx(player.energy, 50.0))
 	player.regenerate_energy(0.1)
 	assert(is_equal_approx(player.energy, 51.5))
+	player.energy = 100.0
+	player.attack_cooldown = 0.0
+	player.aim_direction = Vector2.RIGHT
+	player.facing = Vector2.RIGHT
+	player.facing = Vector2.RIGHT
+	player.start_melee_attack([])
+	player.aim_at(Vector2.LEFT)
+	assert(player.attack_facing.is_equal_approx(Vector2.RIGHT))
 	print("Godot player tests passed")
 	player.free()
 	quit()
