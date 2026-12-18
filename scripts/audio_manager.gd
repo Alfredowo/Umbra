@@ -34,18 +34,52 @@ const SFX_PROFILES := {
 	"specterArrive": [310.0, 0.52, "sine", 0.026, -250.0, 0.4]
 }
 
+const DEFAULT_KEY_BINDINGS := {
+	"move_up": KEY_W,
+	"move_left": KEY_A,
+	"move_down": KEY_S,
+	"move_right": KEY_D,
+	"dash": KEY_SPACE,
+	"candy": KEY_E,
+	"medkit": KEY_Q,
+	"wave": KEY_R,
+	"focus": KEY_SHIFT,
+	"pause": KEY_P
+}
+const KEY_ACTION_ORDER := ["move_up", "move_left", "move_down", "move_right", "dash", "candy", "medkit", "wave", "focus", "pause"]
+const KEY_ACTION_LABELS := {
+	"move_up": "Mover arriba",
+	"move_left": "Mover a la izquierda",
+	"move_down": "Mover abajo",
+	"move_right": "Mover a la derecha",
+	"dash": "Dash",
+	"candy": "Usar dulce",
+	"medkit": "Curarse",
+	"wave": "Onda OVNI",
+	"focus": "Ultra Instinto",
+	"pause": "Pausa"
+}
+# Teclas con una función fija: pausa/cierre, confirmar, medidor de FPS, pantalla completa y selección directa de armas.
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F3, KEY_F11, KEY_O, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
+
 var volumes := {"music": 0.7, "effects": 0.8, "master": 0.8}
 var display_options := {
 	"offscreen_indicators": true,
 	"focus_glow": true,
 	"boost_glow": true,
+	"boost_aura": true,
 	"reality_flash": true,
 	"autumn_leaves": true,
 	"blood_effects": true,
-	"reduced_effects": false
+	"explosion_particles": true,
+	"edge_fog": true,
+	"reduced_effects": false,
+	"contextual_hints": true
 }
+var key_bindings: Dictionary = DEFAULT_KEY_BINDINGS.duplicate()
+var hints_seen: Dictionary = {}
 var graphics_settings := {"resolution_scale": 1.0, "fps_limit": 0}
-var settings_path := SETTINGS_PATH
+var settings_path := default_settings_path()
 var music_player: AudioStreamPlayer
 var reality_flash_stream: AudioStreamMP3
 var effect_players: Array[AudioStreamPlayer] = []
@@ -76,6 +110,10 @@ func _exit_tree() -> void:
 		player.stream = null
 	effect_streams.clear()
 
+# Sin pantalla (pruebas automatizadas) los ajustes no se leen ni se guardan en el archivo real del jugador.
+static func default_settings_path() -> String:
+	return "" if DisplayServer.get_name() == "headless" else SETTINGS_PATH
+
 static func volume_to_db(value: float) -> float:
 	return -80.0 if value <= 0.0 else linear_to_db(clampf(value, 0.0, 1.0))
 
@@ -99,6 +137,74 @@ func set_display_option(option: String, enabled: bool) -> void:
 	if not display_options.has(option):
 		return
 	display_options[option] = enabled
+	_save_settings()
+
+static func is_key_allowed(keycode: int) -> bool:
+	return keycode > 0 and keycode not in RESERVED_KEYS and keycode != KEY_META
+
+static func key_label(keycode: int) -> String:
+	match keycode:
+		KEY_SPACE:
+			return "ESPACIO"
+		KEY_SHIFT:
+			return "SHIFT"
+		KEY_CTRL:
+			return "CTRL"
+		KEY_ALT:
+			return "ALT"
+		KEY_TAB:
+			return "TAB"
+		KEY_BACKSPACE:
+			return "RETROCESO"
+		KEY_UP:
+			return "↑"
+		KEY_DOWN:
+			return "↓"
+		KEY_LEFT:
+			return "←"
+		KEY_RIGHT:
+			return "→"
+	return OS.get_keycode_string(keycode).to_upper()
+
+func get_key_binding(action: String) -> int:
+	return int(key_bindings.get(action, DEFAULT_KEY_BINDINGS.get(action, KEY_UNKNOWN)))
+
+func get_key_label(action: String) -> String:
+	return key_label(get_key_binding(action))
+
+func action_for_key(keycode: int) -> String:
+	for action in KEY_ACTION_ORDER:
+		if get_key_binding(action) == keycode:
+			return action
+	return ""
+
+# Asigna una tecla a una acción. Si otra acción ya la usa, intercambian teclas para no dejar acciones sin asignar.
+func set_key_binding(action: String, keycode: int) -> bool:
+	if not DEFAULT_KEY_BINDINGS.has(action) or not is_key_allowed(keycode):
+		return false
+	var previous := get_key_binding(action)
+	var other := action_for_key(keycode)
+	if other != "" and other != action:
+		key_bindings[other] = previous
+	key_bindings[action] = keycode
+	_save_settings()
+	return true
+
+func reset_key_bindings() -> void:
+	key_bindings = DEFAULT_KEY_BINDINGS.duplicate()
+	_save_settings()
+
+func has_seen_hint(hint_id: String) -> bool:
+	return bool(hints_seen.get(hint_id, false))
+
+func mark_hint_seen(hint_id: String) -> void:
+	if has_seen_hint(hint_id):
+		return
+	hints_seen[hint_id] = true
+	_save_settings()
+
+func reset_hints() -> void:
+	hints_seen.clear()
 	_save_settings()
 
 func get_graphics_setting(setting: String) -> Variant:
@@ -223,6 +329,11 @@ func _load_settings() -> void:
 		if option in ["focus_glow", "boost_glow", "reality_flash", "autumn_leaves", "blood_effects"]:
 			default_value = legacy_effects_enabled
 		display_options[option] = bool(config.get_value("display", option, default_value))
+	_load_key_bindings(config)
+	if config.has_section("hints"):
+		for hint_id in config.get_section_keys("hints"):
+			if bool(config.get_value("hints", hint_id, false)):
+				hints_seen[hint_id] = true
 	for setting in graphics_settings.keys():
 		var value: Variant = config.get_value("display", setting, graphics_settings[setting])
 		if setting == "resolution_scale":
@@ -231,6 +342,19 @@ func _load_settings() -> void:
 				graphics_settings[setting] = scale
 		elif int(value) in [0, 30, 60, 90, 120, 144]:
 			graphics_settings[setting] = int(value)
+
+func _load_key_bindings(config: ConfigFile) -> void:
+	var loaded: Dictionary = DEFAULT_KEY_BINDINGS.duplicate()
+	var used: Dictionary = {}
+	var valid := true
+	for action in KEY_ACTION_ORDER:
+		var keycode := int(config.get_value("controls", action, DEFAULT_KEY_BINDINGS[action]))
+		if not is_key_allowed(keycode) or used.has(keycode):
+			valid = false
+			break
+		used[keycode] = action
+		loaded[action] = keycode
+	key_bindings = loaded if valid else DEFAULT_KEY_BINDINGS.duplicate()
 
 func _save_settings() -> void:
 	if settings_path.is_empty():
@@ -242,6 +366,10 @@ func _save_settings() -> void:
 		config.set_value("display", option, display_options[option])
 	for setting in graphics_settings.keys():
 		config.set_value("display", setting, graphics_settings[setting])
+	for action in KEY_ACTION_ORDER:
+		config.set_value("controls", action, get_key_binding(action))
+	for hint_id in hints_seen.keys():
+		config.set_value("hints", hint_id, true)
 	var error := config.save(settings_path)
 	if error != OK:
 		push_warning("No se pudieron guardar los ajustes de audio: %s" % error_string(error))

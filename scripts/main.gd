@@ -19,6 +19,8 @@ const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const LampPostScript := preload("res://scripts/lamp_post.gd")
 const OffscreenIndicatorsScript := preload("res://scripts/offscreen_indicators.gd")
 const AimCursorScript := preload("res://scripts/aim_cursor.gd")
+const RecordsScript := preload("res://scripts/records.gd")
+const EDGE_FOG_SHADER := preload("res://shaders/edge_fog.gdshader")
 const REALITY_FLASH_DURATION := 0.75
 const REALITY_FLASH_PRELUDE := 0.1165
 const REALITY_FLASH_TRANSITION_IN := 0.066
@@ -27,6 +29,11 @@ const REALITY_FLASH_TRANSITION_OUT := 0.1875
 const TEST_ENEMY_IDS := ["kid", "officer", "soldier", "patrol", "van", "tank", "helicopter", "exosuit", "mech", "ufo", "specter"]
 const TEST_ENEMY_LABELS := ["Niño disfrazado", "Policía", "Soldado", "Patrulla", "Camioneta", "Tanque", "Helicóptero", "Soldado exotraje", "Robot", "OVNI", "Espectro"]
 const WEAPON_NAMES := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA", "BAZUCA", "GRANADAS", "AMETRALLADORA", "RAYO LÁSER", "LANZALLAMAS"]
+const WEAPON_FLASH_DURATION := 2.2
+const HINT_DURATION := 6.0
+const HINT_QUEUE_LIMIT := 3
+const DASH_HINT_DELAY := 8.0
+const FOG_REFERENCE_VIEWPORT := Vector2(1280.0, 720.0)
 
 const INITIAL_CITY_PATROL_COUNT := 6
 const REINFORCEMENT_SCORE_STEP := 500
@@ -106,7 +113,25 @@ var focus_glow_enabled := true
 var boost_glow_enabled := true
 var reality_flash_enabled := true
 var blood_effects_enabled := true
+var boost_aura_enabled := true
+var explosion_particles_enabled := true
+var edge_fog_enabled := true
+var contextual_hints_enabled := true
 var reduced_effects_enabled := false
+var records: RefCounted
+var run_record_rank := -1
+var records_label: Label
+var edge_fog: ColorRect
+var hint_panel: PanelContainer
+var hint_label: Label
+var hint_queue: Array[String] = []
+var current_hint := ""
+var hint_timer := 0.0
+var rebinding_action := ""
+var key_buttons: Dictionary = {}
+var key_status_label: Label
+var weapon_flash_timers: Array[float] = []
+var weapon_flash_labels: Array[Label] = []
 var resolution_scale := 1.0
 var fps_limit := 0
 var base_camera_zoom := Vector2.ONE
@@ -257,6 +282,13 @@ func _ready() -> void:
 	boost_glow_enabled = audio_manager.get_display_option("boost_glow")
 	reality_flash_enabled = audio_manager.get_display_option("reality_flash")
 	blood_effects_enabled = audio_manager.get_display_option("blood_effects")
+	boost_aura_enabled = audio_manager.get_display_option("boost_aura")
+	explosion_particles_enabled = audio_manager.get_display_option("explosion_particles")
+	edge_fog_enabled = audio_manager.get_display_option("edge_fog")
+	contextual_hints_enabled = audio_manager.get_display_option("contextual_hints")
+	records = RecordsScript.new()
+	_apply_key_bindings()
+	player.boost_aura_enabled = boost_aura_enabled
 	reduced_effects_enabled = audio_manager.get_display_option("reduced_effects")
 	resolution_scale = float(audio_manager.get_graphics_setting("resolution_scale"))
 	fps_limit = int(audio_manager.get_graphics_setting("fps_limit"))
@@ -264,7 +296,9 @@ func _ready() -> void:
 	city.set_reduced_glow_transparency(reduced_effects_enabled)
 	city.set_autumn_leaves_enabled(audio_manager.get_display_option("autumn_leaves"))
 	_create_interface()
+	_apply_key_bindings()
 	_update_display_scale()
+	_refresh_records_label()
 	_spawn_menu_preview_kids()
 
 func _create_lamp_posts() -> void:
@@ -474,27 +508,102 @@ func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Ve
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
 		return
+	var key_action: String = audio_manager.action_for_key(event.keycode)
 	if event.keycode in [KEY_F3, KEY_O]:
 		fps_overlay_visible = not fps_overlay_visible
 		fps_label.visible = fps_overlay_visible
 		fps_refresh_timer = 0.0
 	elif event.keycode == KEY_ESCAPE and settings_screen.visible:
 		_close_settings()
-	elif event.keycode in [KEY_ESCAPE, KEY_P] and started and not settings_screen.visible:
+	elif (event.keycode == KEY_ESCAPE or key_action == "pause") and started and not settings_screen.visible:
 		_set_paused(not paused)
 	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible:
 		_start_game()
-	elif event.keycode == KEY_SPACE and started and not paused:
+	elif key_action == "dash" and started and not paused:
 		if player.try_start_dash():
 			audio_manager.play_event("dash")
-	elif event.keycode == KEY_R and started and not paused:
+			_mark_hint_learned("dash")
+	elif key_action == "wave" and started and not paused:
 		_activate_ufo_wave()
-	elif event.keycode == KEY_Q and started and not paused:
+	elif key_action == "medkit" and started and not paused:
 		_use_medkit()
-	elif event.keycode == KEY_E and started and not paused:
+	elif key_action == "candy" and started and not paused:
 		_use_candy()
 	elif started and not paused and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_select_weapon(event.keycode - KEY_1)
+
+# Durante el cambio de tecla, la siguiente pulsación se asigna a la acción elegida en lugar de jugar.
+func _input(event: InputEvent) -> void:
+	if rebinding_action.is_empty() or event is not InputEventKey or not event.pressed or event.echo:
+		return
+	get_viewport().set_input_as_handled()
+	if event.keycode == KEY_ESCAPE:
+		_cancel_rebind()
+	else:
+		_apply_rebind(event.keycode)
+
+func _begin_rebind(action: String) -> void:
+	if not AudioManagerScript.DEFAULT_KEY_BINDINGS.has(action):
+		return
+	rebinding_action = action
+	key_status_label.text = "Pulsa la tecla para «%s» · Esc cancela" % AudioManagerScript.KEY_ACTION_LABELS[action]
+	_refresh_key_buttons()
+
+func _cancel_rebind() -> void:
+	rebinding_action = ""
+	key_status_label.text = "Cambio cancelado."
+	_refresh_key_buttons()
+
+func _apply_rebind(keycode: int) -> void:
+	var action := rebinding_action
+	var previous_owner: String = audio_manager.action_for_key(keycode)
+	rebinding_action = ""
+	if audio_manager.set_key_binding(action, keycode):
+		if previous_owner != "" and previous_owner != action:
+			key_status_label.text = "%s ahora usa %s; «%s» tomó la tecla que tenía." % [AudioManagerScript.KEY_ACTION_LABELS[action], audio_manager.get_key_label(action), AudioManagerScript.KEY_ACTION_LABELS[previous_owner]]
+		else:
+			key_status_label.text = "%s: %s" % [AudioManagerScript.KEY_ACTION_LABELS[action], audio_manager.get_key_label(action)]
+		_apply_key_bindings()
+	else:
+		key_status_label.text = "%s está reservada; elige otra tecla." % AudioManagerScript.key_label(keycode)
+	_refresh_key_buttons()
+
+func _reset_key_bindings() -> void:
+	rebinding_action = ""
+	audio_manager.reset_key_bindings()
+	key_status_label.text = "Teclas restablecidas."
+	_apply_key_bindings()
+	_refresh_key_buttons()
+
+func _refresh_key_buttons() -> void:
+	for action in key_buttons.keys():
+		var button: Button = key_buttons[action]
+		button.text = "Pulsa una tecla…" if action == rebinding_action else audio_manager.get_key_label(action)
+
+# Propaga las teclas configuradas al jugador, a la guía de controles y a las descripciones del HUD.
+func _apply_key_bindings() -> void:
+	player.movement_keys = {
+		"move_up": audio_manager.get_key_binding("move_up"),
+		"move_left": audio_manager.get_key_binding("move_left"),
+		"move_down": audio_manager.get_key_binding("move_down"),
+		"move_right": audio_manager.get_key_binding("move_right")
+	}
+	_refresh_controls_label()
+	if heals_item != null:
+		heals_item.tooltip_text = "Botiquines · %s para curarte" % audio_manager.get_key_label("medkit")
+		candies_item.tooltip_text = "Dulces · %s para usarlos" % audio_manager.get_key_label("candy")
+		waves_item.tooltip_text = "Ondas OVNI · %s para lanzarla" % audio_manager.get_key_label("wave")
+
+func movement_keys_label() -> String:
+	var label := ""
+	for action in ["move_up", "move_left", "move_down", "move_right"]:
+		label += audio_manager.get_key_label(action)
+	return label
+
+func _refresh_controls_label() -> void:
+	if controls_label == null:
+		return
+	controls_label.text = "%s MOVER   ·   CLIC IZQ. ATACAR   ·   CLIC DER. AUTOAPUNTAR   ·   %s DASH   ·   %s PAUSA" % [movement_keys_label(), audio_manager.get_key_label("dash"), audio_manager.get_key_label("pause")]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and started and not paused:
@@ -503,6 +612,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		auto_aim_active = event.pressed and started and not paused
 		player.auto_aim_active = auto_aim_active
+		if auto_aim_active:
+			_mark_hint_learned("autoaim")
 		if not auto_aim_active:
 			auto_aim_target = null
 		return
@@ -540,7 +651,7 @@ func _process(delta: float) -> void:
 			fps_label.text = "FPS %d" % Engine.get_frames_per_second()
 			fps_refresh_timer = 0.25
 	if started and not paused:
-		_update_focus(delta, Input.is_key_pressed(KEY_SHIFT))
+		_update_focus(delta, Input.is_key_pressed(audio_manager.get_key_binding("focus")))
 		_sync_focus_visuals()
 		var world_delta := get_world_delta(delta)
 		game_elapsed += world_delta
@@ -554,15 +665,8 @@ func _process(delta: float) -> void:
 		energy_bar.value = player.energy
 		score_value_label.text = format_score(score)
 		clock_label.text = format_game_clock(game_elapsed)
-		for index in weapon_rows.size():
-			weapon_rows[index].visible = player.owns_weapons[index]
-			weapon_ammo_labels[index].text = "" if index < 2 else str(player.ammo[index])
-		if highlighted_weapon_index != player.weapon_index:
-			highlighted_weapon_index = player.weapon_index
-			for index in weapon_rows.size():
-				var color := Color("f0ca83") if index == highlighted_weapon_index else Color("e7e4dc")
-				weapon_name_labels[index].add_theme_color_override("font_color", color)
-				weapon_ammo_labels[index].add_theme_color_override("font_color", color)
+		_update_weapon_hud(delta)
+		_update_hints(delta)
 		for index in health_icons.size():
 			health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
 		heals_label.text = "× %d" % player.heals
@@ -577,9 +681,47 @@ func _process(delta: float) -> void:
 		focus_bar.visible = player.focus_charge > 0.0
 		_sync_boost_visuals()
 		_sync_aim_cursor()
+		_sync_edge_fog()
 	else:
 		_sync_aim_cursor()
 		_sync_boost_visuals()
+		_sync_edge_fog()
+
+# Una fila del selector se muestra si el arma es cuerpo a cuerpo, conserva munición o es la que está equipada.
+func _weapon_row_visible(index: int) -> bool:
+	return player.is_weapon_selectable(index) or (index == player.weapon_index and player.owns_weapons[index])
+
+func _update_weapon_hud(delta: float) -> void:
+	for index in weapon_rows.size():
+		weapon_rows[index].visible = _weapon_row_visible(index)
+		weapon_ammo_labels[index].text = "" if index < 2 else str(player.ammo[index])
+		var flash_remaining: float = weapon_flash_timers[index]
+		var selected: bool = index == player.weapon_index
+		var empty: bool = index >= 2 and player.owns_weapons[index] and player.ammo[index] <= 0
+		var color := Color("f0ca83") if selected else Color("e7e4dc")
+		var ammo_color := Color("d7777c") if empty else color
+		if flash_remaining > 0.0:
+			flash_remaining = maxf(0.0, flash_remaining - delta)
+			weapon_flash_timers[index] = flash_remaining
+			var pulse := 0.5 + 0.5 * sin(flash_remaining * 16.0)
+			color = color.lerp(Color.WHITE, 0.45 + 0.45 * pulse)
+			ammo_color = color
+			weapon_flash_labels[index].modulate.a = clampf(flash_remaining / 0.6, 0.0, 1.0)
+			if flash_remaining <= 0.0:
+				weapon_flash_labels[index].text = ""
+		if weapon_name_labels[index].get_theme_color("font_color") != color:
+			weapon_name_labels[index].add_theme_color_override("font_color", color)
+		if weapon_ammo_labels[index].get_theme_color("font_color") != ammo_color:
+			weapon_ammo_labels[index].add_theme_color_override("font_color", ammo_color)
+	highlighted_weapon_index = player.weapon_index
+
+# Marca en el selector que se recogió un arma: la fila parpadea y muestra "NUEVA" o la munición ganada.
+func flash_weapon_row(index: int, text: String) -> void:
+	if index < 0 or index >= weapon_flash_timers.size():
+		return
+	weapon_flash_timers[index] = WEAPON_FLASH_DURATION
+	weapon_flash_labels[index].text = text
+	weapon_flash_labels[index].modulate.a = 1.0
 
 func _update_full_resource_feedback(delta: float) -> void:
 	armor_feedback_timer = maxf(0.0, armor_feedback_timer - delta)
@@ -611,6 +753,15 @@ func _style_opaque_menu_button(button: Button, base_color: Color) -> void:
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	edge_fog = ColorRect.new()
+	edge_fog.name = "EdgeFog"
+	edge_fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	edge_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge_fog.visible = false
+	var fog_material := ShaderMaterial.new()
+	fog_material.shader = EDGE_FOG_SHADER
+	edge_fog.material = fog_material
+	layer.add_child(edge_fog)
 	offscreen_indicators = OffscreenIndicatorsScript.new()
 	offscreen_indicators.name = "OffscreenIndicators"
 	offscreen_indicators.configure(self)
@@ -671,6 +822,12 @@ func _create_interface() -> void:
 	final_score_label.add_theme_color_override("font_color", Color("f1cf8c"))
 	final_score_label.visible = false
 	layout.add_child(final_score_label)
+	records_label = Label.new()
+	records_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	records_label.add_theme_font_size_override("font_size", 17)
+	records_label.add_theme_color_override("font_color", Color("d9c49a"))
+	records_label.visible = false
+	layout.add_child(records_label)
 	action_button = Button.new()
 	action_button.text = "INICIAR"
 	action_button.custom_minimum_size = Vector2(300, 62)
@@ -905,7 +1062,7 @@ func _create_inventory_hud(layer: Control) -> void:
 	panel_style.content_margin_bottom = 8
 	weapon_panel = PanelContainer.new()
 	weapon_panel.position = Vector2(LEFT_HUD_X, LEFT_HUD_WEAPONS_TOP)
-	weapon_panel.custom_minimum_size = Vector2(220, 0)
+	weapon_panel.custom_minimum_size = Vector2(262, 0)
 	weapon_panel.add_theme_stylebox_override("panel", panel_style)
 	layer.add_child(weapon_panel)
 	gameplay_hud.append(weapon_panel)
@@ -936,10 +1093,18 @@ func _create_inventory_hud(layer: Control) -> void:
 		ammo.custom_minimum_size = Vector2(26, 0)
 		ammo.add_theme_font_size_override("font_size", 12)
 		row.add_child(ammo)
+		var flag := Label.new()
+		flag.custom_minimum_size = Vector2(48, 0)
+		flag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		flag.add_theme_font_size_override("font_size", 11)
+		flag.add_theme_color_override("font_color", Color("fff1bd"))
+		row.add_child(flag)
 		weapon_content.add_child(row)
 		weapon_rows.append(row)
 		weapon_name_labels.append(weapon_name)
 		weapon_ammo_labels.append(ammo)
+		weapon_flash_labels.append(flag)
+		weapon_flash_timers.append(0.0)
 	var score_panel := PanelContainer.new()
 	score_panel.anchor_left = 1.0
 	score_panel.anchor_right = 1.0
@@ -1008,6 +1173,28 @@ func _create_inventory_hud(layer: Control) -> void:
 	controls_label.add_theme_color_override("font_color", Color("ded8cb"))
 	layer.add_child(controls_label)
 	gameplay_hud.append(controls_label)
+	hint_panel = PanelContainer.new()
+	hint_panel.name = "HintPanel"
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.anchor_top = 1.0
+	hint_panel.anchor_bottom = 1.0
+	hint_panel.offset_left = -270.0
+	hint_panel.offset_right = 270.0
+	hint_panel.offset_top = -64.0
+	hint_panel.offset_bottom = -64.0
+	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_panel.add_theme_stylebox_override("panel", panel_style)
+	hint_panel.visible = false
+	layer.add_child(hint_panel)
+	hint_label = Label.new()
+	hint_label.custom_minimum_size = Vector2(520, 0)
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 15)
+	hint_label.add_theme_color_override("font_color", Color("ffe0a1"))
+	hint_panel.add_child(hint_label)
 
 static func format_game_clock(elapsed: float) -> String:
 	var total_minutes := 47 + floori(maxf(0.0, elapsed))
@@ -1110,21 +1297,51 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_settings_toggle(display_section, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
 	_add_graphics_selector(display_section, "ESCALA DE RESOLUCIÓN", "resolution_scale", ["100%", "75%", "50%"], [1.0, 0.75, 0.5])
 	var effects_section := _add_settings_section(content, "EFECTOS VISUALES")
-	_add_settings_toggle(effects_section, "Brillo de enfoque", "focus_glow", focus_glow_enabled)
-	_add_settings_toggle(effects_section, "Brillo de Subidón", "boost_glow", boost_glow_enabled)
+	_add_settings_toggle(effects_section, "Resplandor de Ultra Instinto", "focus_glow", focus_glow_enabled)
+	_add_settings_toggle(effects_section, "Resplandor de Subidón", "boost_glow", boost_glow_enabled)
+	_add_settings_toggle(effects_section, "Aura de Subidón en el jugador", "boost_aura", boost_aura_enabled)
 	_add_settings_toggle(effects_section, "Destello de realidad", "reality_flash", reality_flash_enabled)
-	_add_settings_toggle(effects_section, "Hojas", "autumn_leaves", audio_manager.get_display_option("autumn_leaves"))
-	_add_settings_toggle(effects_section, "Sangre", "blood_effects", blood_effects_enabled)
+	_add_settings_toggle(effects_section, "Hojas de otoño", "autumn_leaves", audio_manager.get_display_option("autumn_leaves"))
+	_add_settings_toggle(effects_section, "Niebla de los bordes", "edge_fog", edge_fog_enabled)
+	_add_settings_toggle(effects_section, "Salpicaduras de sangre", "blood_effects", blood_effects_enabled)
+	_add_settings_toggle(effects_section, "Explosiones con partículas", "explosion_particles", explosion_particles_enabled)
 	_add_settings_toggle(effects_section, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
 	var performance_section := _add_settings_section(content, "RENDIMIENTO")
 	_add_graphics_selector(performance_section, "LÍMITE DE FPS", "fps_limit", ["Sin límite", "30", "60", "90", "120", "144"], [0, 30, 60, 90, 120, 144])
 	var controls_section := _add_settings_section(content, "CONTROLES")
-	var keys := Label.new()
-	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · P / Esc pausa"
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keys.add_theme_color_override("font_color", Color("ded8cb"))
-	controls_section.add_child(keys)
+	for action in AudioManagerScript.KEY_ACTION_ORDER:
+		var key_row := HBoxContainer.new()
+		key_row.add_theme_constant_override("separation", 12)
+		var action_label := Label.new()
+		action_label.text = AudioManagerScript.KEY_ACTION_LABELS[action]
+		action_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		key_row.add_child(action_label)
+		var key_button := Button.new()
+		key_button.custom_minimum_size = Vector2(150, 0)
+		key_button.text = audio_manager.get_key_label(action)
+		key_button.pressed.connect(_begin_rebind.bind(action))
+		key_row.add_child(key_button)
+		controls_section.add_child(key_row)
+		key_buttons[action] = key_button
+	key_status_label = Label.new()
+	key_status_label.text = "Elige una acción y pulsa la nueva tecla."
+	key_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	key_status_label.add_theme_color_override("font_color", Color("c9b8a2"))
+	controls_section.add_child(key_status_label)
+	var reset_keys_button := Button.new()
+	reset_keys_button.text = "RESTABLECER TECLAS"
+	reset_keys_button.pressed.connect(_reset_key_bindings)
+	controls_section.add_child(reset_keys_button)
+	var mouse_help := Label.new()
+	mouse_help.text = "Fijos: clic izq. atacar · clic der. autoapuntar · rueda o 1–9 armas · Esc pausa y cierra menús · F3 FPS · F11 pantalla completa"
+	mouse_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mouse_help.add_theme_color_override("font_color", Color("ded8cb"))
+	controls_section.add_child(mouse_help)
+	_add_settings_toggle(controls_section, "Indicaciones contextuales", "contextual_hints", contextual_hints_enabled)
+	var reset_hints_button := Button.new()
+	reset_hints_button.text = "MOSTRAR INDICACIONES DE NUEVO"
+	reset_hints_button.pressed.connect(func() -> void: audio_manager.reset_hints())
+	controls_section.add_child(reset_hints_button)
 	var close_button := Button.new()
 	close_button.text = "VOLVER"
 	close_button.pressed.connect(_close_settings)
@@ -1198,9 +1415,23 @@ func _set_display_option(option: String, enabled: bool) -> void:
 			city.set_autumn_leaves_enabled(enabled)
 		"blood_effects":
 			blood_effects_enabled = enabled
+		"boost_aura":
+			boost_aura_enabled = enabled
+			player.boost_aura_enabled = enabled
+			player.queue_redraw()
+		"explosion_particles":
+			explosion_particles_enabled = enabled
+		"edge_fog":
+			edge_fog_enabled = enabled
+			_sync_edge_fog()
+		"contextual_hints":
+			contextual_hints_enabled = enabled
+			if not enabled:
+				_clear_hints()
 		"reduced_effects":
 			reduced_effects_enabled = enabled
 			city.set_reduced_glow_transparency(enabled)
+			_sync_edge_fog()
 			player.queue_redraw()
 			player.afterimage_layer.queue_redraw()
 
@@ -1235,6 +1466,30 @@ func _set_graphics_setting(setting: String, value: Variant) -> void:
 		"fps_limit":
 			fps_limit = int(audio_manager.get_graphics_setting(setting))
 			Engine.max_fps = fps_limit
+
+static func edge_fog_alpha(distance: float, range_size: float, strength: float = 0.34, base: float = 0.04) -> float:
+	return base + strength * clampf(1.0 - distance / range_size, 0.0, 1.0)
+
+# Intensidad de la niebla en (izquierda, derecha, arriba, abajo) según la cercanía del jugador a cada borde del mapa.
+static func edge_fog_levels(position: Vector2) -> Vector4:
+	var horizontal_range := FOG_REFERENCE_VIEWPORT.x * 0.95
+	var vertical_range := FOG_REFERENCE_VIEWPORT.y * 0.7
+	return Vector4(
+		edge_fog_alpha(position.x, horizontal_range, 0.5, 0.06),
+		edge_fog_alpha(CityWorld.MAP_SIZE.x - position.x, horizontal_range, 0.5, 0.06),
+		edge_fog_alpha(position.y, vertical_range),
+		edge_fog_alpha(CityWorld.MAP_SIZE.y - position.y, vertical_range)
+	)
+
+func _sync_edge_fog() -> void:
+	if edge_fog == null:
+		return
+	edge_fog.visible = edge_fog_enabled and started and not over
+	if not edge_fog.visible:
+		return
+	var fog_material := edge_fog.material as ShaderMaterial
+	fog_material.set_shader_parameter("edges", edge_fog_levels(player.global_position))
+	fog_material.set_shader_parameter("strength", 0.55 if reduced_effects_enabled else 1.0)
 
 func _sync_visual_effect_visibility() -> void:
 	if focus_glow != null:
@@ -1385,6 +1640,7 @@ func _start_game(start_test_mode: bool = false) -> void:
 	help_label.hide()
 	controls_label.show()
 	final_score_label.hide()
+	records_label.hide()
 	menu_button.hide()
 	test_room_button.hide()
 	settings_button.hide()
@@ -1573,6 +1829,7 @@ func _return_to_menu() -> void:
 	controls_label.hide()
 	_set_gameplay_hud_visible(false)
 	final_score_label.hide()
+	_refresh_records_label()
 	action_button.text = "INICIAR"
 	menu_button.hide()
 	test_room_button.visible = true
@@ -1643,6 +1900,8 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 	if can_activate:
 		player.focus_charge = maxf(0.0, player.focus_charge - real_delta * FOCUS_DRAIN_RATE)
 	focus_active = can_activate and player.focus_charge > 0.0
+	if focus_active:
+		_mark_hint_learned("focus")
 	if focus_active and reality_flash_trigger == null:
 		reality_flash_trigger = 0.01 + rng.randf() * (FOCUS_METER_MAX - 0.01) if rng.randf() < 0.5 else -1.0
 	var spent_before := reality_flash_spent
@@ -2088,8 +2347,82 @@ func remove_kid(kid: Node2D) -> void:
 	kids.erase(kid)
 	kid.queue_free()
 
+func hint_text(hint_id: String) -> String:
+	match hint_id:
+		"dash":
+			return "%s · DASH: esquiva y avanza al instante; gasta energía" % audio_manager.get_key_label("dash")
+		"autoaim":
+			return "CLIC DERECHO · Mantenlo para autoapuntar al enemigo más cercano"
+		"weapons":
+			return "ARMAS · Rueda del mouse o teclas 1–9 para cambiar de arma"
+		"candy":
+			return "DULCE · %s lo usa: energía completa y Subidón durante 14 s" % audio_manager.get_key_label("candy")
+		"medkit":
+			return "BOTIQUÍN · %s lo usa y recupera hasta 2 corazones" % audio_manager.get_key_label("medkit")
+		"vest":
+			return "CHALECO · Absorbe los próximos 3 impactos"
+		"focus":
+			return "ULTRA INSTINTO · Mantén %s para ralentizar el mundo" % audio_manager.get_key_label("focus")
+		"wave":
+			return "ONDA OVNI · %s la lanza: daña a los enemigos y elimina espectros" % audio_manager.get_key_label("wave")
+		"no_ammo":
+			return "SIN MUNICIÓN · Sin balas, el arma ataca con los puños"
+		"low_energy":
+			return "SIN ENERGÍA · Espera un momento: se recupera sola"
+	return ""
+
+# Encola una indicación breve la primera vez que aparece una mecánica; no se repite entre partidas.
+func show_hint(hint_id: String) -> void:
+	if test_mode or not contextual_hints_enabled or audio_manager.has_seen_hint(hint_id) or hint_queue.has(hint_id) or current_hint == hint_id:
+		return
+	if hint_text(hint_id).is_empty() or hint_queue.size() >= HINT_QUEUE_LIMIT:
+		return
+	audio_manager.mark_hint_seen(hint_id)
+	hint_queue.append(hint_id)
+	if current_hint.is_empty():
+		_show_next_hint()
+
+# El jugador ya conoce la mecánica porque la usó: no hace falta explicarla.
+func _mark_hint_learned(hint_id: String) -> void:
+	audio_manager.mark_hint_seen(hint_id)
+	hint_queue.erase(hint_id)
+
+func _show_next_hint() -> void:
+	if hint_queue.is_empty():
+		current_hint = ""
+		hint_panel.hide()
+		return
+	current_hint = hint_queue.pop_front()
+	hint_label.text = hint_text(current_hint)
+	hint_timer = HINT_DURATION
+	hint_panel.show()
+
+func _update_hints(delta: float) -> void:
+	if not test_mode and game_elapsed >= DASH_HINT_DELAY:
+		show_hint("dash")
+	if player.energy <= 0.0 and player.weapon_index < 2:
+		show_hint("low_energy")
+	if current_hint.is_empty():
+		return
+	hint_timer -= delta
+	if hint_timer <= 0.0:
+		_show_next_hint()
+
+func _clear_hints() -> void:
+	hint_queue.clear()
+	current_hint = ""
+	hint_timer = 0.0
+	if hint_panel != null:
+		hint_panel.hide()
+
+func _refresh_records_label(highlight: int = -1) -> void:
+	if records_label == null:
+		return
+	records_label.visible = not records.entries.is_empty()
+	records_label.text = "MEJORES PARTIDAS\n%s" % records.format_lines(highlight)
+
 func _select_weapon(index: int) -> void:
-	if player.select_weapon(index):
+	if player.is_weapon_selectable(index) and player.select_weapon(index):
 		audio_manager.play_event("weaponSwitch")
 
 func _use_medkit() -> void:
@@ -2100,6 +2433,7 @@ func _use_medkit() -> void:
 	player.heals -= 1
 	player.heal(2)
 	audio_manager.play_event("heal")
+	_mark_hint_learned("medkit")
 
 func _use_candy() -> void:
 	if player.boost_timer > 0.0 and player.energy > 0.0:
@@ -2110,13 +2444,14 @@ func _use_candy() -> void:
 	player.energy = 100.0
 	player.boost_timer = player.BOOST_DURATION
 	audio_manager.play_event("sweet")
+	_mark_hint_learned("candy")
 
 func _cycle_weapon(direction: int) -> void:
 	if direction == 0:
 		return
 	var owned_indices: Array[int] = []
 	for index in player.owns_weapons.size():
-		if player.owns_weapons[index]:
+		if _weapon_row_visible(index):
 			owned_indices.append(index)
 	var current_index := owned_indices.find(player.weapon_index)
 	if current_index < 0 or owned_indices.size() < 2:
@@ -2236,6 +2571,7 @@ func collect_wave_charge(pickup: Node2D) -> void:
 		return
 	player.ufo_waves += 1
 	audio_manager.play_event("ufoWavePickup")
+	show_hint("wave")
 	remove_pickup(pickup)
 
 func _activate_ufo_wave() -> bool:
@@ -2244,15 +2580,22 @@ func _activate_ufo_wave() -> bool:
 	player.ufo_waves -= 1
 	spawn_enemy_wave("player", player.global_position, null, 3, 620.0)
 	audio_manager.play_event("ufoWave")
+	_mark_hint_learned("wave")
 	return true
 
 func collect_weapon(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
+	var was_owned: bool = player.owns_weapons[pickup.weapon_index]
 	if not pickup.is_ammo:
 		player.owns_weapons[pickup.weapon_index] = true
 	audio_manager.play_event("ammoPickup" if pickup.is_ammo else "weaponPickup")
 	player.ammo[pickup.weapon_index] += pickup.amount
+	if not pickup.is_ammo and not was_owned:
+		flash_weapon_row(pickup.weapon_index, "¡NUEVA!")
+		show_hint("weapons")
+	elif pickup.amount > 0:
+		flash_weapon_row(pickup.weapon_index, "+%d" % pickup.amount)
 	remove_pickup(pickup)
 
 func collect_medkit(pickup: Node2D) -> void:
@@ -2260,6 +2603,7 @@ func collect_medkit(pickup: Node2D) -> void:
 		return
 	player.heals += 1
 	audio_manager.play_event("medkitPickup")
+	show_hint("medkit")
 	remove_pickup(pickup)
 
 func collect_vest(pickup: Node2D) -> bool:
@@ -2272,6 +2616,7 @@ func collect_vest(pickup: Node2D) -> bool:
 		return false
 	player.armor = 3
 	audio_manager.play_event("vestPickup")
+	show_hint("vest")
 	remove_pickup(pickup)
 	return true
 
@@ -2280,6 +2625,7 @@ func collect_candy(pickup: Node2D) -> void:
 		return
 	player.candies += 1
 	audio_manager.play_event("candyPickup")
+	show_hint("candy")
 	remove_pickup(pickup)
 
 func collect_focus_candy(pickup: Node2D) -> bool:
@@ -2293,6 +2639,7 @@ func collect_focus_candy(pickup: Node2D) -> bool:
 		return false
 	player.focus_charge += charge_added
 	audio_manager.play_event("focusCandyPickup")
+	show_hint("focus")
 	if not focus_active:
 		focus_requires_release = true
 	remove_pickup(pickup)
@@ -2309,6 +2656,8 @@ func _selected_attack_is_melee() -> bool:
 	return player.ammo[weapon] <= 0
 
 func _attack_with_fists() -> void:
+	if player.weapon_index >= 2 and player.owns_weapons[player.weapon_index] and player.ammo[player.weapon_index] <= 0:
+		show_hint("no_ammo")
 	if player.weapon_index in [7, 8] and player.owns_weapons[player.weapon_index]:
 		var is_laser: bool = player.weapon_index == 7
 		if (is_laser and laser_trigger_held) or (not is_laser and flame_trigger_held):
@@ -2391,6 +2740,7 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	alerted = true
 	for officer in police:
 		officer.alerted = true
+	show_hint("autoaim")
 	if target.get("kind") == "kid":
 		_scare_visible_kids(target)
 	audio_manager.play_event("enemyHit")
@@ -2586,7 +2936,7 @@ func detonate_enemy_projectile(projectile: Node2D, at_position: Vector2) -> void
 
 func spawn_explosion_effect(at_position: Vector2, radius: float) -> void:
 	var effect = _acquire_pooled_node(pooled_explosion_effects, ExplosionEffectScript)
-	effect.configure(self, radius)
+	effect.configure(self, radius, explosion_particles_enabled)
 	effect.position = at_position
 	add_child(effect)
 	explosions.append(effect)
@@ -2652,8 +3002,18 @@ func on_player_hit() -> void:
 		_sync_focus_visuals()
 		_set_gameplay_hud_visible(false)
 		title_label.text = "TE ALCANZARON"
+		run_record_rank = -1 if test_mode else records.add_record(score, floori(game_elapsed), kill_count)
 		help_label.text = "Resististe %d segundos." % floori(game_elapsed)
+		if run_record_rank == 0:
+			help_label.text += "\n¡NUEVO RÉCORD!"
+		elif run_record_rank > 0:
+			help_label.text += "\nRécord n.º %d" % (run_record_rank + 1)
 		help_label.show()
+		_clear_hints()
+		if test_mode:
+			records_label.hide()
+		else:
+			_refresh_records_label(run_record_rank)
 		final_score_label.text = "PUNTAJE FINAL\n%s" % format_score(score)
 		final_score_label.show()
 		action_button.text = "VOLVER A INTENTAR"
@@ -2670,6 +3030,11 @@ func on_player_hit() -> void:
 
 func _reset_run() -> void:
 	game_elapsed = 0.0
+	run_record_rank = -1
+	_clear_hints()
+	for index in weapon_flash_timers.size():
+		weapon_flash_timers[index] = 0.0
+		weapon_flash_labels[index].text = ""
 	_clear_menu_preview_kids()
 	for officer in police:
 		officer.set_process(false)
@@ -2794,6 +3159,7 @@ func _set_paused(value: bool) -> void:
 		if player_flame != null:
 			remove_player_flame(player_flame)
 		title_label.text = "PAUSA"
+		records_label.hide()
 		help_label.text = "La partida está en pausa."
 		help_label.show()
 		action_button.text = "REANUDAR"

@@ -409,16 +409,20 @@ function drawHealthBar(ctx, x, y, hp, maxHp, width, color) {
   ctx.strokeStyle = '#e9e1cd77'; ctx.lineWidth = .6; ctx.strokeRect(x - width / 2, y, width, 5);
 }
 
+// The wave charge icon is centered on the pickup point like every other drop.
+export const WAVE_CHARGE_ICON = Object.freeze({ center: Object.freeze({ x: 0, y: 0 }), outerRadius: 10, innerRadius: 6, coreRadius: 2.5, glowBlur: 9 });
+export function drawWaveChargeIcon(ctx) {
+  const { center, outerRadius, innerRadius, coreRadius, glowBlur } = WAVE_CHARGE_ICON;
+  ctx.save(); ctx.shadowColor = '#b994e8'; ctx.shadowBlur = glowBlur; ctx.strokeStyle = '#d7b9ff'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(center.x, center.y, outerRadius, -Math.PI * .78, Math.PI * .78); ctx.stroke();
+  ctx.beginPath(); ctx.arc(center.x, center.y, innerRadius, -Math.PI * .68, Math.PI * .68); ctx.stroke();
+  ctx.fillStyle = '#fff1bd'; ctx.beginPath(); ctx.arc(center.x, center.y, coreRadius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
 function drawDrop(ctx, d) {
   ctx.save(); ctx.translate(d.x, d.y + Math.sin(d.bob) * 4);
   if (d.life <= 5) { const warningTime = 5 - d.life, phase = 2 * Math.PI * (2 * warningTime + .3 * warningTime * warningTime); ctx.globalAlpha = Math.cos(phase) >= 0 ? 1 : .2 }
   drawAtlas(ctx, ART.ui, 10, 4, 4, 0, 8, 35, 14);
-  if (d.type === 'waveCharge') {
-    ctx.save(); ctx.shadowColor = '#b994e8'; ctx.shadowBlur = 9; ctx.strokeStyle = '#d7b9ff'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(17, 17, 10, -Math.PI * .78, Math.PI * .78); ctx.stroke();
-    ctx.beginPath(); ctx.arc(17, 17, 6, -Math.PI * .68, Math.PI * .68); ctx.stroke();
-    ctx.fillStyle = '#fff1bd'; ctx.beginPath(); ctx.arc(17, 17, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.restore(); return;
-  }
+  if (d.type === 'waveCharge') { drawWaveChargeIcon(ctx); ctx.restore(); return }
   const pickupIndex = { candy: 0, focusCandy: 1, medkit: 2, vest: 3, knife: 4, pistol: 5, shotgun: 6, bazooka: 8, grenade: 9, machinegun: 10, flamethrower: 11, laser: 12 };
   const ammoIcons = [15, 15, 15, 7, 13, 9, 14, 12, 11];
   const icon = d.type === 'ammo' ? (ammoIcons[d.weaponIndex] ?? 15) : pickupIndex[d.type];

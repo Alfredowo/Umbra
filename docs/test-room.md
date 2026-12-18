@@ -20,6 +20,7 @@ WASD, mouse, espacio y las demás acciones funcionan igual que en la partida nor
 - Los enemigos terrestres aparecen en espacios transitables cerca del jugador; los aéreos pueden aparecer sobre edificios.
 - El jugador conserva su vida normal y puede perder la prueba. La pantalla de fin permite reintentar o volver al menú.
 - La sala usa el mismo mapa y renderer que la partida normal. No altera las reglas del modo de supervivencia.
+- En Godot, la sala no registra récords ni muestra indicaciones contextuales; el selector de armas funciona igual (con 99 de munición todas aparecen).
 
 ## Godot de escritorio
 

@@ -6,17 +6,33 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 
 | Acción | Control |
 | --- | --- |
-| Moverse | W, A, S, D; diagonales combinando teclas |
+| Moverse | W, A, S, D por defecto (configurable); diagonales combinando teclas |
 | Apuntar | Posición del mouse |
 | Atacar / disparar | Clic izquierdo; los puños y la navaja atacan una vez por pulsación, las armas de disparo pueden mantenerse |
 | Autoapuntar | Mantener clic derecho; sigue disponible sin carga de Ultra Instinto |
-| Ultra Instinto | Mantener Shift cuando haya carga |
-| Dash | Espacio; inicia en la última dirección de movimiento y se puede redirigir mientras dura |
-| Consumir dulce | E |
-| Usar onda OVNI (un solo uso por pickup) | R |
-| Cambiar arma | Rueda del mouse o teclas 1–9 |
-| Curarse | Q |
-| Pausar | Escape o `P` en la versión web y Godot |
+| Ultra Instinto | Mantener Shift (configurable) cuando haya carga |
+| Dash | Espacio (configurable); inicia en la última dirección de movimiento y se puede redirigir mientras dura |
+| Consumir dulce | E (configurable) |
+| Usar onda OVNI (un solo uso por pickup) | R (configurable) |
+| Cambiar arma | Rueda del mouse o teclas 1–9 (fijas); solo armas cuerpo a cuerpo o con munición |
+| Curarse | Q (configurable) |
+| Pausar | Escape (fija) o `P` (configurable) en la versión web y Godot |
+
+### Configuración de teclas (Godot)
+
+AJUSTES → CONTROLES permite reasignar mover (arriba, izquierda, abajo, derecha), dash, dulce, curarse, onda OVNI, Ultra Instinto y pausa. Al pulsar una acción, la siguiente tecla queda asignada; `Esc` cancela. Si otra acción ya usa esa tecla, ambas intercambian teclas. Las teclas `Esc`, `Enter`, `F3`, `O`, `F11` y `1`–`9`, y los botones del mouse, son fijas. Los textos de la guía y de las indicaciones usan las teclas vigentes. **RESTABLECER TECLAS** devuelve las predeterminadas.
+
+### Selector de armas (Godot)
+
+El panel de armas y la rueda del mouse solo ofrecen puños, la navaja (si se tiene) y las armas de fuego con munición; las teclas `1`–`9` siguen la misma regla. Si el arma equipada se queda sin munición, su fila permanece visible con el contador en rojo y el ataque usa los puños hasta que se cambie de arma. Al recoger un arma nueva su fila parpadea con **¡NUEVA!**, y al recoger munición muestra **+N**.
+
+### Indicaciones contextuales (Godot)
+
+Aparecen sobre la guía de controles, una a la vez durante 6 s (hasta 3 en cola), la primera vez que surge una mecánica: dash (a los 8 s si aún no se usó), autoapuntado (al conectar el primer golpe), cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda OVNI, arma sin munición y energía agotada. Usar la mecánica antes del aviso la marca como aprendida. Se guardan entre partidas, no aparecen en la sala de pruebas y se desactivan o reinician en AJUSTES → CONTROLES. La guía permanente muestra solo mover, atacar, autoapuntar, dash y pausa.
+
+### Récords (Godot)
+
+Las partidas normales conservan las 5 mejores (puntaje, tiempo resistido y bajas) en un archivo propio del usuario. Se ordenan por puntaje y, con igualdad, por tiempo; una partida sin puntos no cuenta y la sala de pruebas no registra. El menú principal y la pantalla de derrota muestran la lista; la derrota marca la partida actual y avisa **¡NUEVO RÉCORD!** o su posición.
 
 Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques de armas de disparo al terminar cada enfriamiento; los puños y la navaja requieren una nueva pulsación.
 
@@ -65,7 +81,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - El dash cuesta hasta **23** unidades en modo normal y **18.4** durante el subidón. Si queda energía positiva pero menos que el costo, el dash se permite y consume lo disponible hasta dejar la barra en **0**; con energía en cero no se puede usar. Los puños y la navaja cuestan **8** normalmente (**6.4** con subidón).
 - Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
 - Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
-- El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla.
+- El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla. En Godot el jugador también muestra un aura ámbar bajo los pies, chispas de azúcar que suben y un leve tinte cálido (ajuste **Aura de Subidón en el jugador**, independiente del resplandor de pantalla).
 - Los contadores de dulces, ondas OVNI y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
 - La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento. Puños y navaja dan un golpe por pulsación en web y Godot; mantener el botón no los repite. Las armas de disparo sí pueden repetir mientras se mantiene el clic.
 
@@ -74,7 +90,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - Se carga al recoger dulces especiales; cada uno aporta hasta **45** puntos a una barra de **100**. El exceso se descarta cuando la barra está llena. Mantener **Shift** activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
 - El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
 - El autoapuntado es independiente de este efecto y se activa al mantener **clic derecho**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano, mueve la mira sobre él y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
-- Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla.
+- Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla. El resplandor se mantiene visible al pausar la partida.
 - Mientras Ultra Instinto está activo, al caminar o hacer dash aparecen siluetas completas del jugador con tintes cian, azul, violeta y magenta. Las copias siguen la trayectoria con poses distintas, permanecen hasta **1 s** y se desvanecen gradualmente desde las más alejadas. El efecto visual no cambia el movimiento ni el daño.
 - Por cada **100 puntos de carga de Ultra Instinto consumidos**, se hace una sola tirada para un destello; su probabilidad y duración se ajustan con `REALITY_FLASH_CHANCE` y `REALITY_FLASH_DURATION`, y puede no aparecer. Solo puede activarse si al menos la mitad de los NPCs dentro del área central del campo visual son niños. El área es un rectángulo centrado que cubre el **60% del ancho** y el **60% de la altura** de la vista; los NPCs fuera de ella no entran en el conteo. El destello tampoco comienza si la carga restante no alcanza para completar su duración. Si aparece, selecciona niños de esa misma área para transformar: revela como mínimo la mitad (redondeando hacia arriba) y como máximo uno menos que todos, salvo que haya un solo niño, en cuyo caso revela ese. La cantidad más cercana a la mitad es la más probable y las cantidades se vuelven menos probables al alejarse de ella. El destello conserva su duración original de **0.75 s**: la pausa antes de transformarse dura **0.1165 s**, la transformación a disfraz tarda unos **0.066 s**, los niños permanecen revelados **0.38 s** y la transformación de regreso tarda unos **0.188 s**. La ruptura usa aberración cromática marcada, desplazamiento horizontal irregular, doble exposición visible y una pequeña variación de exposición, acompañadas por `assets/audio/reality-flash-glitch.mp3` al 15% de la ganancia del canal de efectos; durante la realidad revelada la escena vuelve a sus colores normales. El HUD queda intacto y el destello no altera movimiento, colisiones ni controles.
 
@@ -98,7 +114,7 @@ El giro visual de la navaja recorre solo **0.44 rad** durante su animación para
 | Rayo láser | Rayo sostenido hasta el borde mientras se mantiene el clic | 2 | Borde del mapa | 1 carga cada 0.3 s; cada enemigo recibe un impacto cada 0.30 s como máximo | Sin coste al disparar |
 | Lanzallamas | Nube cónica continua mientras se mantiene el clic | 1 por impacto | 130 | 1 impacto y 1 unidad de combustible cada 0.1 s | Sin coste al disparar |
 
-Las armas de disparo y arrojadizas requieren munición; solo puños y navaja gastan energía al atacar. Pistola, escopeta, bazuca, granadas y ametralladora usan proyectiles; la escopeta lanza cinco perdigones, cada uno dibujado como una sola bolita, en un abanico de **0.56 rad**. La bazuca explota en un radio de **58** y las granadas en un radio de **140** tras una mecha de **0.8 s**. Los cohetes del jugador y del tanque también explotan al alcanzar su alcance máximo o salir del mapa. Las explosiones del jugador dañan a los enemigos dentro del radio con `max(1, round(daño × (1 - distancia / radio)))`.
+Las armas de disparo y arrojadizas requieren munición; solo puños y navaja gastan energía al atacar. Pistola, escopeta, bazuca, granadas y ametralladora usan proyectiles; la escopeta lanza cinco perdigones, cada uno dibujado como una sola bolita, en un abanico de **0.56 rad**. La bazuca explota en un radio de **58** y las granadas en un radio de **140** tras una mecha de **0.8 s**. Los cohetes del jugador y del tanque también explotan al alcanzar su alcance máximo o salir del mapa. Las explosiones del jugador dañan a los enemigos dentro del radio con `max(1, round(daño × (1 - distancia / radio)))`. En Godot cada explosión dibuja 22 partículas como el prototipo web (ajuste **Explosiones con partículas**; apagado, usa el sprite expandido).
 
 Mientras se mantiene el clic, el láser del jugador extiende un rayo brillante hasta el borde del mapa a velocidad lineal fija (alcanza el borde opuesto en hasta **0.35 s**) y lo conserva hasta soltar el botón o agotar las **15 cargas**. Consume una carga al activarse y otra cada **0.3 s**, por lo que las quince cargas permiten sostenerlo unos **4.2 s** desde el disparo inicial; cada enemigo alcanzado recibe **2 puntos** de daño como máximo cada **0.30 s**. El robot muestra durante la carga una mira láser punteada. El lanzallamas mantiene una sola nube de fuego mientras se sostiene el clic; crece hasta su alcance durante **0.12 s**, sigue al jugador y a su mira, y alcanza hasta **130 unidades**. Hace **1 punto** de daño cada **0.1 s** a cada enemigo dentro del cono y consume una unidad de combustible en ese mismo intervalo; las **50 unidades** permiten mantenerlo activo unos **4.9 s** desde el disparo inicial. Desaparece al soltar el botón o quedarse sin combustible. El exotraje lanza nubes de **0.78 s** que siguen su movimiento y espera **1.25–1.35 s** antes de la siguiente. Al quedarse sin munición, el siguiente ataque usa los puños: daño **1**, alcance **43**, coste **8** y enfriamiento de **0.34 s**.
 

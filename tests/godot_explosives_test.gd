@@ -101,7 +101,7 @@ func _initialize() -> void:
 	assert(is_equal_approx(scene.explosions[1].global_position.x, 321.0))
 	assert(is_equal_approx(scene.explosions[1].global_position.y, 654.0))
 	assert(scene.explosions[1].radius == 42.0)
-	assert(is_equal_approx(scene.explosions[1].life, scene.explosions[1].DURATION))
+	assert(is_equal_approx(scene.explosions[1].life, scene.explosions[1].duration))
 	assert(scene.explosions[1].is_visible())
 	assert(scene.explosions[1].is_processing())
 	var range_rocket = ProjectileScript.new()

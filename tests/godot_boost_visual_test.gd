@@ -6,7 +6,7 @@ func _initialize() -> void:
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
-	scene.fullscreen_effects_enabled = true
+	scene.boost_glow_enabled = true
 	scene._start_game()
 	scene.player.boost_timer = 5.0
 	scene._process(0.0)

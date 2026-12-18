@@ -41,7 +41,9 @@ func _initialize() -> void:
 	player.boost_timer = 0.0
 	player.energy = 7.0
 	assert(player.start_melee_attack([]) == null)
-	assert(is_equal_approx(player.energy, 7.0))
+	assert(is_equal_approx(player.energy, 0.0), "Con menos energía que el coste, el golpe consume lo que queda")
+	player.energy = 7.0
+	player.attack_cooldown = 0.0
 	player.boost_timer = 14.0
 	assert(player.start_melee_attack([]) == null)
 	assert(is_equal_approx(player.energy, 0.6))

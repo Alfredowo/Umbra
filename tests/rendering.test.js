@@ -6,7 +6,7 @@ globalThis.Image = class TestImage {
   set src(value) { this.source = value }
 };
 
-const { ART, realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawAutumnLeaves, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers, vehicleSpriteSize, drawVehicleSprite } = await import('../js/renderer.js');
+const { ART, realityFlashVisualState, realityFlashProcessingSize, drawRealityFlashDistortion, advanceUltraInstinctAfterimages, autumnLeafClusterAt, drawAutumnLeaves, drawLampLight, LAMP_POST_SIZE, LAMP_LIGHT_RADIUS, lampIsInFrontOfActor, sidewalkBands, sidewalkCornerTiles, buildingOccludesPlayer, buildingOcclusionBounds, buildingOccludesActor, groundActorDepthY, groundDepthLayers, vehicleSpriteSize, drawVehicleSprite, WAVE_CHARGE_ICON, drawWaveChargeIcon } = await import('../js/renderer.js');
 const { REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_TRANSITION_IN, REALITY_FLASH_CHILD_DURATION, REALITY_FLASH_TRANSITION_OUT } = await import('../js/game.js');
 const { MAP } = await import('../js/world.js');
 
@@ -296,4 +296,19 @@ test('reality flash horizontal displacement keeps its previous low-amplitude mot
   drawRealityFlashDistortion(ctx, width, 1, .5, 1, 0);
 
   assert.equal(distortionOutput[20 * 4 + 1], 42);
+});
+
+test('wave charge pickup icon is centered on the pickup point', () => {
+  assert.deepEqual(WAVE_CHARGE_ICON.center, { x: 0, y: 0 });
+  const arcs = [], fills = [];
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, stroke() {},
+    arc(x, y, radius) { arcs.push({ x, y, radius }) },
+    fill() { fills.push(arcs.length) }
+  };
+  drawWaveChargeIcon(ctx);
+  assert.equal(arcs.length, 3);
+  for (const arc of arcs) assert.deepEqual({ x: arc.x, y: arc.y }, { x: 0, y: 0 });
+  assert.deepEqual(arcs.map(arc => arc.radius), [10, 6, 2.5]);
+  assert.equal(ctx.shadowBlur, WAVE_CHARGE_ICON.glowBlur);
 });
