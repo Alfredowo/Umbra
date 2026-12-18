@@ -19,6 +19,7 @@ func _initialize() -> void:
 	assert(is_equal_approx(scene.overlay.color.a, 0.26))
 	assert(is_equal_approx((scene.action_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a, 1.0))
 	assert(scene.menu_button.visible)
+	assert(scene.exit_button.visible)
 	assert(not scene.test_room_button.visible)
 	scene._return_to_menu()
 	assert(not scene.over and not scene.started and not scene.test_mode)

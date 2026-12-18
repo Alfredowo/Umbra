@@ -97,6 +97,7 @@ var action_button: Button
 var pause_restart_button: Button
 var menu_button: Button
 var settings_button: Button
+var exit_button: Button
 var settings_screen: ColorRect
 var settings_sliders: Dictionary = {}
 var offscreen_indicators_enabled := true
@@ -171,6 +172,9 @@ static func menu_scale_for_window(window_size: Vector2i, render_scale: float) ->
 
 static func toggled_window_mode(mode: int) -> int:
 	return DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN
+
+static func window_mode_for_fullscreen(enabled: bool) -> Window.Mode:
+	return Window.MODE_FULLSCREEN if enabled else Window.MODE_WINDOWED
 
 static func camera_limit_rect(view_world_size: Vector2) -> Rect2i:
 	var margin := Vector2(minf(view_world_size.x / 4.0, CityWorld.EXTERIOR_MARGIN), minf(view_world_size.y / 4.0, CityWorld.EXTERIOR_MARGIN))
@@ -703,6 +707,14 @@ func _create_interface() -> void:
 	_style_opaque_menu_button(settings_button, Color("202638"))
 	settings_button.pressed.connect(_open_settings)
 	layout.add_child(settings_button)
+	exit_button = Button.new()
+	exit_button.text = "SALIR DEL JUEGO"
+	exit_button.custom_minimum_size = Vector2(300, 52)
+	exit_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	exit_button.add_theme_font_size_override("font_size", 18)
+	_style_opaque_menu_button(exit_button, Color("202638"))
+	exit_button.pressed.connect(_quit_game)
+	layout.add_child(exit_button)
 	hud_root = Control.new()
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud_root)
@@ -1081,6 +1093,11 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_volume_slider(content, "MÚSICA", "music")
 	_add_volume_slider(content, "EFECTOS", "effects")
 	_add_volume_slider(content, "VOLUMEN GENERAL", "master")
+	var fullscreen_toggle := CheckButton.new()
+	fullscreen_toggle.text = "Pantalla completa"
+	fullscreen_toggle.button_pressed = get_window().mode == Window.MODE_FULLSCREEN
+	fullscreen_toggle.toggled.connect(_set_fullscreen_mode)
+	content.add_child(fullscreen_toggle)
 	_add_settings_toggle(content, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
 	_add_settings_toggle(content, "Efectos visuales", "fullscreen_effects", fullscreen_effects_enabled)
 	_add_settings_toggle(content, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
@@ -1121,6 +1138,12 @@ func _open_settings() -> void:
 
 func _close_settings() -> void:
 	settings_screen.hide()
+
+func _quit_game() -> void:
+	get_tree().quit()
+
+func _set_fullscreen_mode(enabled: bool) -> void:
+	get_window().mode = window_mode_for_fullscreen(enabled)
 
 func _add_settings_toggle(parent: VBoxContainer, title: String, option: String, enabled: bool) -> void:
 	var toggle := CheckButton.new()
@@ -1330,6 +1353,7 @@ func _start_game(start_test_mode: bool = false) -> void:
 	test_room_button.hide()
 	settings_button.hide()
 	pause_restart_button.hide()
+	exit_button.hide()
 	test_panel.visible = test_mode
 	_set_gameplay_hud_visible(true)
 	_sync_aim_cursor()
@@ -1517,6 +1541,7 @@ func _return_to_menu() -> void:
 	menu_button.hide()
 	test_room_button.visible = true
 	settings_button.show()
+	exit_button.show()
 	overlay.show()
 	_spawn_menu_preview_kids()
 	_sync_boost_visuals()
@@ -2583,6 +2608,7 @@ func on_player_hit() -> void:
 		menu_button.show()
 		test_room_button.hide()
 		settings_button.hide()
+		exit_button.show()
 		overlay.color = Color(0.32, 0.035, 0.045, 0.26)
 		overlay.show()
 		_sync_boost_visuals()
@@ -2698,6 +2724,7 @@ func _set_paused(value: bool) -> void:
 	player.active = not value
 	test_panel.visible = test_mode and started and not value and not over
 	settings_button.visible = value
+	exit_button.visible = value and started and not over
 	pause_restart_button.visible = value and started and not over
 	menu_button.visible = value and started and not over
 	auto_aim_active = false
