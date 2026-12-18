@@ -7,6 +7,7 @@ const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
 const EnemyProjectileScript := preload("res://scripts/enemy_projectile.gd")
 const ExplosionEffectScript := preload("res://scripts/explosion_effect.gd")
+const BloodEffectScript := preload("res://scripts/blood_effect.gd")
 const PlayerLaserScript := preload("res://scripts/player_laser.gd")
 const PlayerFlameScript := preload("res://scripts/player_flame.gd")
 const EnemyFlameScript := preload("res://scripts/enemy_flame.gd")
@@ -101,7 +102,10 @@ var exit_button: Button
 var settings_screen: ColorRect
 var settings_sliders: Dictionary = {}
 var offscreen_indicators_enabled := true
-var fullscreen_effects_enabled := true
+var focus_glow_enabled := true
+var boost_glow_enabled := true
+var reality_flash_enabled := true
+var blood_effects_enabled := true
 var reduced_effects_enabled := false
 var resolution_scale := 1.0
 var fps_limit := 0
@@ -249,13 +253,16 @@ func _ready() -> void:
 	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
 	offscreen_indicators_enabled = audio_manager.get_display_option("offscreen_indicators")
-	fullscreen_effects_enabled = audio_manager.get_display_option("fullscreen_effects")
+	focus_glow_enabled = audio_manager.get_display_option("focus_glow")
+	boost_glow_enabled = audio_manager.get_display_option("boost_glow")
+	reality_flash_enabled = audio_manager.get_display_option("reality_flash")
+	blood_effects_enabled = audio_manager.get_display_option("blood_effects")
 	reduced_effects_enabled = audio_manager.get_display_option("reduced_effects")
 	resolution_scale = float(audio_manager.get_graphics_setting("resolution_scale"))
 	fps_limit = int(audio_manager.get_graphics_setting("fps_limit"))
 	Engine.max_fps = fps_limit
 	city.set_reduced_glow_transparency(reduced_effects_enabled)
-	city.set_autumn_leaves_enabled(fullscreen_effects_enabled)
+	city.set_autumn_leaves_enabled(audio_manager.get_display_option("autumn_leaves"))
 	_create_interface()
 	_update_display_scale()
 	_spawn_menu_preview_kids()
@@ -882,7 +889,7 @@ func _sync_boost_visuals() -> void:
 	if boost_glow == null or energy_bar == null:
 		return
 	var active: bool = started and not over and player.boost_timer > 0.0
-	boost_glow.visible = fullscreen_effects_enabled and active
+	boost_glow.visible = boost_glow_enabled and active
 	var fill := energy_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if fill != null:
 		fill.bg_color = Color("dfbd7f") * (1.45 if active else 1.0)
@@ -1090,29 +1097,49 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	heading.add_theme_font_size_override("font_size", 32)
 	heading.add_theme_color_override("font_color", Color("d7b9a0"))
 	content.add_child(heading)
-	_add_volume_slider(content, "MÚSICA", "music")
-	_add_volume_slider(content, "EFECTOS", "effects")
-	_add_volume_slider(content, "VOLUMEN GENERAL", "master")
+	var audio_section := _add_settings_section(content, "AUDIO")
+	_add_volume_slider(audio_section, "MÚSICA", "music")
+	_add_volume_slider(audio_section, "EFECTOS", "effects")
+	_add_volume_slider(audio_section, "VOLUMEN GENERAL", "master")
+	var display_section := _add_settings_section(content, "PANTALLA")
 	var fullscreen_toggle := CheckButton.new()
 	fullscreen_toggle.text = "Pantalla completa"
 	fullscreen_toggle.button_pressed = get_window().mode == Window.MODE_FULLSCREEN
 	fullscreen_toggle.toggled.connect(_set_fullscreen_mode)
-	content.add_child(fullscreen_toggle)
-	_add_settings_toggle(content, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
-	_add_settings_toggle(content, "Efectos visuales", "fullscreen_effects", fullscreen_effects_enabled)
-	_add_settings_toggle(content, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
-	_add_graphics_selector(content, "ESCALA DE RESOLUCIÓN", "resolution_scale", ["100%", "75%", "50%"], [1.0, 0.75, 0.5])
-	_add_graphics_selector(content, "LÍMITE DE FPS", "fps_limit", ["Sin límite", "30", "60", "90", "120", "144"], [0, 30, 60, 90, 120, 144])
+	display_section.add_child(fullscreen_toggle)
+	_add_settings_toggle(display_section, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
+	_add_graphics_selector(display_section, "ESCALA DE RESOLUCIÓN", "resolution_scale", ["100%", "75%", "50%"], [1.0, 0.75, 0.5])
+	var effects_section := _add_settings_section(content, "EFECTOS VISUALES")
+	_add_settings_toggle(effects_section, "Brillo de enfoque", "focus_glow", focus_glow_enabled)
+	_add_settings_toggle(effects_section, "Brillo de Subidón", "boost_glow", boost_glow_enabled)
+	_add_settings_toggle(effects_section, "Destello de realidad", "reality_flash", reality_flash_enabled)
+	_add_settings_toggle(effects_section, "Hojas", "autumn_leaves", audio_manager.get_display_option("autumn_leaves"))
+	_add_settings_toggle(effects_section, "Sangre", "blood_effects", blood_effects_enabled)
+	_add_settings_toggle(effects_section, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
+	var performance_section := _add_settings_section(content, "RENDIMIENTO")
+	_add_graphics_selector(performance_section, "LÍMITE DE FPS", "fps_limit", ["Sin límite", "30", "60", "90", "120", "144"], [0, 30, 60, 90, 120, 144])
+	var controls_section := _add_settings_section(content, "CONTROLES")
 	var keys := Label.new()
 	keys.text = "WASD mover · clic izq. atacar · clic der. autoapuntar\nShift Ultra Instinto · Espacio dash · E dulce · Q curarse\nR onda OVNI · rueda / 1–9 armas · P / Esc pausa"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.add_theme_color_override("font_color", Color("ded8cb"))
-	content.add_child(keys)
+	controls_section.add_child(keys)
 	var close_button := Button.new()
 	close_button.text = "VOLVER"
 	close_button.pressed.connect(_close_settings)
 	content.add_child(close_button)
+
+func _add_settings_section(parent: VBoxContainer, title: String) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 6)
+	parent.add_child(section)
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 16)
+	heading.add_theme_color_override("font_color", Color("d7b9a0"))
+	section.add_child(heading)
+	return section
 
 func _add_volume_slider(parent: VBoxContainer, title: String, channel: String) -> void:
 	var control := VBoxContainer.new()
@@ -1158,10 +1185,19 @@ func _set_display_option(option: String, enabled: bool) -> void:
 		"offscreen_indicators":
 			offscreen_indicators_enabled = enabled
 			offscreen_indicators.visible = enabled
-		"fullscreen_effects":
-			fullscreen_effects_enabled = enabled
+		"focus_glow":
+			focus_glow_enabled = enabled
+			_sync_visual_effect_visibility()
+		"boost_glow":
+			boost_glow_enabled = enabled
+			_sync_visual_effect_visibility()
+		"reality_flash":
+			reality_flash_enabled = enabled
+			_sync_visual_effect_visibility()
+		"autumn_leaves":
 			city.set_autumn_leaves_enabled(enabled)
-			_sync_fullscreen_effect_visibility()
+		"blood_effects":
+			blood_effects_enabled = enabled
 		"reduced_effects":
 			reduced_effects_enabled = enabled
 			city.set_reduced_glow_transparency(enabled)
@@ -1200,14 +1236,14 @@ func _set_graphics_setting(setting: String, value: Variant) -> void:
 			fps_limit = int(audio_manager.get_graphics_setting(setting))
 			Engine.max_fps = fps_limit
 
-func _sync_fullscreen_effect_visibility() -> void:
+func _sync_visual_effect_visibility() -> void:
 	if focus_glow != null:
-		focus_glow.visible = fullscreen_effects_enabled and player.focus_active
+		focus_glow.visible = focus_glow_enabled and player.focus_active
 	if boost_glow != null:
-		boost_glow.visible = fullscreen_effects_enabled and started and not paused and not over and player.boost_timer > 0.0
+		boost_glow.visible = boost_glow_enabled and started and not paused and not over and player.boost_timer > 0.0
 	if reality_flash_effect != null:
-		reality_flash_effect.visible = fullscreen_effects_enabled and reality_flash_active and started and not over
-	if not fullscreen_effects_enabled:
+		reality_flash_effect.visible = reality_flash_enabled and reality_flash_active and started and not over
+	if not reality_flash_enabled:
 		_clear_reality_flash_kids()
 
 func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
@@ -1224,8 +1260,8 @@ func _style_meter(bar: ProgressBar, fill_color: Color) -> void:
 
 func _sync_focus_visuals() -> void:
 	player.focus_active = started and not over and focus_active and player.focus_charge > 0.0
-	focus_glow.visible = fullscreen_effects_enabled and player.focus_active
-	reality_flash_effect.visible = fullscreen_effects_enabled and reality_flash_active and started and not over
+	focus_glow.visible = focus_glow_enabled and player.focus_active
+	reality_flash_effect.visible = reality_flash_enabled and reality_flash_active and started and not over
 	if not reality_flash_effect.visible:
 		_clear_reality_flash_kids()
 		return
@@ -2358,7 +2394,9 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	if target.get("kind") == "kid":
 		_scare_visible_kids(target)
 	audio_manager.play_event("enemyHit")
+	var previous_health: int = target.health
 	if target.take_damage(damage):
+		_spawn_blood_effect(target)
 		audio_manager.play_event("enemyDown")
 		kill_count += 1
 		if target.get("kind") == "kid":
@@ -2420,6 +2458,20 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 		else:
 			police.erase(target)
 		target.queue_free()
+	elif target.health < previous_health:
+		_spawn_blood_effect(target)
+
+func _spawn_blood_effect(target: Node2D) -> void:
+	if not blood_effects_enabled:
+		return
+	var vehicle_type = target.get("vehicle_type")
+	if target.get("kind") == "specter" or (vehicle_type != null and vehicle_type != "") or target.get("airborne") == true:
+		return
+	var effect = BloodEffectScript.new()
+	effect.configure(Color("#67ed70") if target.get("rank_id") == "alienTroop" else Color("#a92f3e"))
+	effect.position = target.global_position
+	effect.z_index = target.z_index + 1
+	add_child(effect)
 
 func _scare_visible_kids(excluded_kid: Node2D = null) -> void:
 	var camera := get_viewport().get_camera_2d()

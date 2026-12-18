@@ -34,7 +34,15 @@ const SFX_PROFILES := {
 }
 
 var volumes := {"music": 0.7, "effects": 0.8, "master": 0.8}
-var display_options := {"offscreen_indicators": true, "fullscreen_effects": true, "reduced_effects": false}
+var display_options := {
+	"offscreen_indicators": true,
+	"focus_glow": true,
+	"boost_glow": true,
+	"reality_flash": true,
+	"autumn_leaves": true,
+	"blood_effects": true,
+	"reduced_effects": false
+}
 var graphics_settings := {"resolution_scale": 1.0, "fps_limit": 0}
 var settings_path := SETTINGS_PATH
 var music_player: AudioStreamPlayer
@@ -206,10 +214,14 @@ func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load(settings_path) != OK:
 		return
+	var legacy_effects_enabled := bool(config.get_value("display", "fullscreen_effects", true))
 	for channel in volumes.keys():
 		volumes[channel] = clampf(float(config.get_value("audio", channel, volumes[channel])), 0.0, 1.0)
 	for option in display_options.keys():
-		display_options[option] = bool(config.get_value("display", option, display_options[option]))
+		var default_value: bool = display_options[option]
+		if option in ["focus_glow", "boost_glow", "reality_flash", "autumn_leaves", "blood_effects"]:
+			default_value = legacy_effects_enabled
+		display_options[option] = bool(config.get_value("display", option, default_value))
 	for setting in graphics_settings.keys():
 		var value: Variant = config.get_value("display", setting, graphics_settings[setting])
 		if setting == "resolution_scale":
