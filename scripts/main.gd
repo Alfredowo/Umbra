@@ -1869,7 +1869,7 @@ func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 			if candidate_distance >= minimum_distance and not enemy_group_position_is_crowded(candidate, actor.actor_radius, actor.airborne):
 				return candidate
 		return best_point
-	var half_size := view_size * 0.5 + Vector2.ONE * 24.0
+	var half_size: Vector2 = view_size * 0.5 + Vector2.ONE * (actor.actor_radius + 24.0)
 	var preferred_sides: Array[Vector2] = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]
 	if player.has_moved:
 		preferred_sides.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.dot(player.last_move) > b.dot(player.last_move))
@@ -1889,8 +1889,8 @@ func _reinforcement_spawn_position(actor: Node2D, inside_view: bool) -> Vector2:
 		else:
 			candidate = Vector2(center.x + side.x * half_size.x, center.y + rng.randf_range(-half_size.y + 24.0, half_size.y - 24.0))
 		var boundary_margin: float = maxf(25.0, actor.actor_radius + 20.0)
-		candidate.x = clampf(candidate.x, boundary_margin, CityWorld.MAP_SIZE.x - boundary_margin)
-		candidate.y = clampf(candidate.y, boundary_margin, CityWorld.MAP_SIZE.y - boundary_margin)
+		if candidate.x < boundary_margin or candidate.y < boundary_margin or candidate.x > CityWorld.MAP_SIZE.x - boundary_margin or candidate.y > CityWorld.MAP_SIZE.y - boundary_margin:
+			continue
 		var blocked := false
 		if not actor.airborne:
 			if actor.vehicle_type in ["patrol", "van", "tank", "exosuit", "mech"]:
@@ -2591,6 +2591,8 @@ func _reset_run() -> void:
 	game_elapsed = 0.0
 	_clear_menu_preview_kids()
 	for officer in police:
+		officer.set_process(false)
+		officer.set_physics_process(false)
 		officer.queue_free()
 	police.clear()
 	for kid in kids:

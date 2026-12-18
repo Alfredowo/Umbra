@@ -48,6 +48,15 @@ func _initialize() -> void:
 	var first_reinforcement = scene.police.filter(func(actor: Node2D) -> bool: return not actor.is_patrol)[0]
 	var spawn_offset: Vector2 = (first_reinforcement.position - scene.player.position).abs()
 	assert(spawn_offset.x >= view_half_size.x + 20.0 or spawn_offset.y >= view_half_size.y + 20.0)
+	assert(spawn_offset.x >= view_half_size.x + first_reinforcement.actor_radius or spawn_offset.y >= view_half_size.y + first_reinforcement.actor_radius)
+	scene.player.position = Vector2(80.0, 80.0)
+	camera.reset_smoothing()
+	await process_frame
+	var boundary_spawn: Vector2 = scene._reinforcement_spawn_position(first_reinforcement, false)
+	var camera_center: Vector2 = camera.get_screen_center_position()
+	var boundary_half_size: Vector2 = scene.get_viewport_rect().size / camera.zoom * 0.5
+	assert(boundary_spawn.x >= 0.0 and boundary_spawn.y >= 0.0)
+	assert(absf(boundary_spawn.x - camera_center.x) >= boundary_half_size.x + first_reinforcement.actor_radius or absf(boundary_spawn.y - camera_center.y) >= boundary_half_size.y + first_reinforcement.actor_radius)
 	for actor in scene.police.duplicate():
 		if not actor.is_patrol:
 			scene.police.erase(actor)

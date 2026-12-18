@@ -74,6 +74,7 @@ var attack_cooldown := 0.0
 var attack_timer := 0.0
 var attack_animation_duration := FIST_ANIMATION_DURATION
 var attack_weapon := 0
+var attack_facing := Vector2.DOWN
 var last_attack_damage := 1
 var last_attack_started := false
 var weapon_index := 0
@@ -224,6 +225,7 @@ func start_melee_attack(targets: Array) -> Node2D:
 	attack_timer = animation_duration
 	attack_animation_duration = animation_duration
 	attack_weapon = 1 if use_knife else 0
+	attack_facing = facing
 	last_attack_damage = damage
 	last_attack_started = true
 	var target: Node2D
@@ -424,7 +426,7 @@ func _draw() -> void:
 		var progress := 1.0 - attack_timer / attack_animation_duration
 		if attack_weapon == 1:
 			var sweep := 1.0 - (1.0 - progress) * (1.0 - progress)
-			var blade_angle := facing.angle() - 0.22 + sweep * 0.44
+			var blade_angle := attack_facing.angle() - 0.22 + sweep * 0.44
 			var knife_cell := COMBAT_EFFECTS.get_size() / 4
 			var knife_source := Rect2(Vector2(0, 3) * knife_cell, knife_cell)
 			draw_set_transform(Vector2(cos(blade_angle), sin(blade_angle)) * KNIFE_SLASH_OFFSET, blade_angle, Vector2.ONE)
@@ -432,5 +434,5 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		elif attack_weapon == 0:
 			var alpha := sin(progress * PI) * 0.85
-			var center := facing * 8.0
-			draw_arc(center, 28.0, facing.angle() - 0.62 + progress * 0.18, facing.angle() + 0.62 + progress * 0.18, 18, Color(1.0, 0.78, 0.48, alpha), 3.0, true)
+			var center := attack_facing * 8.0
+			draw_arc(center, 28.0, attack_facing.angle() - 0.62 + progress * 0.18, attack_facing.angle() + 0.62 + progress * 0.18, 18, Color(1.0, 0.78, 0.48, alpha), 3.0, true)
