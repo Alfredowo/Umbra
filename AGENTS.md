@@ -15,6 +15,13 @@
 - En cambios estrictamente documentales, explica por qué no requieren cambios en las pruebas.
 - Después de cada cambio, vuelve a generar el build de Windows con `export-windows.bat` para que `builds/Umbra.exe` corresponda al estado actual del proyecto. Si la exportación falla, informa el error y no des por actualizado el build.
 
+## Menú de ajustes
+
+- Agrupa las opciones por secciones funcionales: audio, pantalla, efectos visuales, rendimiento y controles.
+- Mantén un control independiente por efecto visual; evita interruptores globales que apaguen efectos no relacionados.
+- Si agregas un efecto configurable, incluye su ajuste persistente, la prueba correspondiente y su opción en la sección de efectos visuales.
+- Conserva la compatibilidad con los ajustes guardados cuando cambies sus nombres o estructura.
+
 ## Mapa del proyecto
 
 - La arquitectura del prototipo está resumida en docs/architecture.md.
