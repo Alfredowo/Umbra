@@ -338,15 +338,15 @@ func _physics_process(delta: float) -> void:
 			if weapon_index == 3:
 				for pellet_index in 5:
 					var spread_angle := -0.14 + 0.07 * pellet_index
-					game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true)
+					game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true, false, 0.0, true, self)
 			elif weapon_index == 6:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true, 0.0, true, self)
 			elif weapon_index == 4:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false, self)
 			elif weapon_index == 8:
 				game.spawn_enemy_flame(self, vehicle_angle)
 			else:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, false, 0.0, true, self)
 			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
 	var angle_changed := absf(wrapf(vehicle_angle - previous_angle, -PI, PI)) > 0.001
 	if _redraw_frame() != previous_frame or angle_changed or laser_windup > 0.0 or spawn_protection > 0.0:
@@ -424,7 +424,7 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 		if rocket_windup <= 0.0:
 			var rocket_direction := (rocket_target_position - global_position).normalized()
 			var rocket_distance := global_position.distance_to(rocket_target_position)
-			game.spawn_enemy_projectile(global_position, rocket_direction, 330.0, 2, rocket_distance, false, false, 58.0, false)
+			game.spawn_enemy_projectile(global_position, rocket_direction, 330.0, 2, rocket_distance, false, false, 58.0, false, self)
 			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25) + 0.72
 	if distance_to_player < weapon_range and fire_cooldown <= 0.0 and rocket_windup <= 0.0:
 		helicopter_shot_count += 1
@@ -433,7 +433,7 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 			rocket_windup = 1.2
 		else:
 			var direction := to_player.normalized()
-			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true, 0.0, false)
+			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true, 0.0, false, self)
 			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25) + 0.72
 
 func _move_actor(step: Vector2) -> void:

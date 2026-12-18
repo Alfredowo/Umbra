@@ -144,7 +144,7 @@ func play_event(event: String, target_duration: float = 0.0) -> void:
 func _next_effect_player() -> AudioStreamPlayer:
 	var player := effect_players[next_player]
 	next_player = (next_player + 1) % effect_players.size()
-	player.volume_db = volume_to_db(get_volume("effects"))
+	player.volume_db = volume_to_db(get_volume("effects")) - (18.0 if player.stream == reality_flash_stream else 0.0)
 	return player
 
 func _profile_for(event: String) -> Array:
