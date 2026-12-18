@@ -82,6 +82,18 @@ var owns_weapons: Array[bool] = [true, false, false, false, false, false, false,
 var ammo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 var ufo_waves := 0
 var aim_direction := Vector2.DOWN
+var movement_keys := {"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D}
+var boost_aura_enabled := true
+
+# Dirección pedida con las teclas de movimiento configuradas; `is_pressed` permite simular teclas en pruebas.
+func read_input_direction(is_pressed: Callable = Callable()) -> Vector2:
+	var pressed := func(action: String) -> bool:
+		var keycode: int = int(movement_keys[action])
+		return bool(is_pressed.call(keycode)) if is_pressed.is_valid() else Input.is_key_pressed(keycode)
+	return Vector2(
+		int(pressed.call("move_right")) - int(pressed.call("move_left")),
+		int(pressed.call("move_down")) - int(pressed.call("move_up"))
+	).normalized()
 
 func aim_at(world_position: Vector2) -> void:
 	var direction := world_position - global_position
@@ -89,6 +101,12 @@ func aim_at(world_position: Vector2) -> void:
 		return
 	aim_direction = direction.normalized()
 	facing = aim_direction
+
+# Un arma se puede elegir con la rueda o los números si es cuerpo a cuerpo o conserva munición.
+func is_weapon_selectable(index: int) -> bool:
+	if index < 0 or index >= owns_weapons.size() or not owns_weapons[index]:
+		return false
+	return index < 2 or ammo[index] > 0
 
 func select_weapon(index: int) -> bool:
 	if index >= 0 and index < owns_weapons.size() and owns_weapons[index]:
@@ -365,6 +383,43 @@ static func punch_arc_point(t: float) -> Vector2:
 	var u := 1.0 - t
 	return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
 
+const BOOST_SPARK_COUNT := 7
+const BOOST_SPARK_PERIOD := 1.1
+
+# Chispa de azúcar `index` en el instante `time`: sube desde los pies hasta la cabeza y se desvanece.
+static func boost_spark_state(index: int, time: float) -> Dictionary:
+	var phase := fposmod(time / BOOST_SPARK_PERIOD + float(index) / BOOST_SPARK_COUNT, 1.0)
+	var side := float(index) * 2.399963
+	var sway := sin(phase * TAU + side)
+	return {
+		"position": Vector2(cos(side) * 13.0 + sway * 3.0, 10.0 - phase * 40.0),
+		"alpha": sin(phase * PI),
+		"size": 1.6 + 1.6 * float((index % 3) == 0),
+		"warm": index % 2 == 0
+	}
+
+func _boost_aura_alpha_scale() -> float:
+	var parent := get_parent()
+	var reduce_effects: bool = parent != null and parent.has_method("is_reduced_effects_enabled") and parent.is_reduced_effects_enabled()
+	return 0.55 if reduce_effects else 1.0
+
+func _draw_boost_aura() -> void:
+	var time := Time.get_ticks_msec() / 1000.0
+	var alpha_scale := _boost_aura_alpha_scale()
+	var pulse := 0.8 + 0.2 * sin(time * 7.0)
+	draw_set_transform(Vector2(0, 12), 0.0, Vector2(1.0, 0.42))
+	for layer in 4:
+		var radius := 30.0 - layer * 6.0
+		draw_circle(Vector2.ZERO, radius, Color(1.0, 0.66, 0.24, (0.07 + 0.05 * layer) * pulse * alpha_scale))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for index in BOOST_SPARK_COUNT:
+		var spark := boost_spark_state(index, time)
+		var center: Vector2 = spark["position"]
+		var arm: float = 2.2 + float(spark["size"])
+		var color := Color(1.0, 0.86, 0.42, float(spark["alpha"]) * 0.9 * alpha_scale) if spark["warm"] else Color(1.0, 0.62, 0.82, float(spark["alpha"]) * 0.85 * alpha_scale)
+		draw_line(center + Vector2(-arm, 0), center + Vector2(arm, 0), color, 1.4)
+		draw_line(center + Vector2(0, -arm), center + Vector2(0, arm), color, 1.4)
+
 func draw_afterimages(canvas: CanvasItem) -> void:
 	var cell := HERO.get_size() / 4
 	var parent := get_parent()
@@ -384,10 +439,7 @@ func _physics_process(delta: float) -> void:
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)
 	invulnerability_timer = maxf(0.0, invulnerability_timer - delta)
-	var direction := Vector2(
-		int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)),
-		int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W))
-	).normalized()
+	var direction := read_input_direction()
 	var has_input := direction.length_squared() > 0.0
 	update_dash_direction(direction)
 	moving = has_input or dash_timer > 0.0
@@ -418,10 +470,13 @@ func _draw() -> void:
 	var flashing := invulnerability_timer > 0.0 and wrapi(int(Time.get_ticks_msec() / 100), 0, 8) >= 5
 	var shadow_cell := UI_ATLAS.get_size() / 4
 	draw_texture_rect_region(UI_ATLAS, Rect2(-15, 1.5, 30, 13), Rect2(Vector2(2, 2) * shadow_cell, shadow_cell))
+	var boosted := boost_aura_enabled and boost_timer > 0.0
+	if boosted:
+		_draw_boost_aura()
 	if dash_timer > 0.0 and not focus_active:
 		draw_texture_rect_region(HERO, Rect2(-24 - dash_direction.x * 23, -26 - dash_direction.y * 23, 48, 48), source, Color(1, 1, 1, 0.24))
 	if not flashing:
-		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else Color.WHITE)
+		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else (Color(1.0, 0.95, 0.82) if boosted else Color.WHITE))
 	if attack_timer > 0.0:
 		var progress := 1.0 - attack_timer / attack_animation_duration
 		if attack_weapon == 1:

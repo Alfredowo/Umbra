@@ -250,6 +250,46 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - **Estelas de Ultra Instinto:** se dibujan con un sombreador de silueta luminosa y 62% de opacidad inicial (antes 28% multiplicado sobre el sprite oscuro).
 - **Población al inicio:** la pantalla de título muestra seis niños cerca del jugador, como la web; al empezar, ese grupo se reemplaza por niños distribuidos por las 48 cuadras con la misma probabilidad por grupo y tamaño. Los indicadores de borde agrupan niños y enemigos fuera de cámara como en la web.
 
+### Hito 40: récords
+
+- Las partidas normales guardan las **5 mejores** (puntaje, tiempo y bajas) en `user://umbral-records.cfg`, independiente de los ajustes. Se ordenan por puntaje y, a igualdad, por tiempo resistido; una partida sin puntos no entra.
+- El menú principal y la pantalla de derrota muestran **MEJORES PARTIDAS**; la derrota marca la partida recién terminada con `▶` y avisa **¡NUEVO RÉCORD!** o **Récord n.º N**. La sala de pruebas no registra récords.
+- Implementación en `scripts/records.gd`; sin pantalla (pruebas) usa una ruta vacía para no tocar los récords reales.
+
+### Hito 41: selector e indicador de armas
+
+- El panel de armas y la rueda del mouse excluyen las armas de fuego sin munición; puños y navaja siempre están disponibles. El arma equipada permanece visible aunque se quede sin balas (con la munición en rojo) hasta que se cambie. Las teclas `1`–`9` tampoco eligen armas vacías.
+- Al recoger un arma, su fila parpadea 2.2 s con **¡NUEVA!**; al recoger munición muestra **+N**, también cuando el arma vuelve al selector tras haberse quedado vacía.
+
+### Hito 42: aprendizaje y claridad de interfaz
+
+- Indicaciones contextuales breves (6 s, máximo 3 en cola) aparecen sobre la guía de controles la primera vez que surge una mecánica: dash, autoapuntado, cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda OVNI, arma sin munición y energía agotada. Usar la mecánica antes de que aparezca el aviso la da por aprendida. Las indicaciones vistas se guardan en los ajustes; se pueden desactivar o reiniciar en **CONTROLES**. La sala de pruebas no las muestra.
+- La guía permanente de controles queda en una línea: mover, atacar, autoapuntar, dash y pausa, con las teclas vigentes. El resto se enseña de forma contextual.
+- Nombres más claros: **Botiquín** (antes «curación»), **Resplandor de Ultra Instinto**, **Resplandor de Subidón**, **Hojas de otoño**, **Salpicaduras de sangre**; las descripciones del HUD incluyen la tecla.
+
+### Hito 43: configuración de teclas
+
+- En **AJUSTES → CONTROLES** se reasignan mover (cuatro direcciones), dash, dulce, curarse, onda OVNI, Ultra Instinto y pausa. Si la tecla elegida la usa otra acción, ambas intercambian teclas. Están reservadas `Esc`, `Enter`, `F3`, `O`, `F11` y `1`–`9`. **RESTABLECER TECLAS** vuelve a las predeterminadas.
+- Se guardan en la sección `controls` del archivo de ajustes; un archivo antiguo, dañado o con teclas repetidas vuelve a las predeterminadas.
+
+### Hito 44: explosión con partículas
+
+- La explosión dibuja **22 partículas** como el prototipo web (velocidad 30–180, vida 0.3–0.6 s, sprite pequeño de 8 × 8 mientras les queda más de 0.42 s y grande de 16 × 16 después, opacidad `min(1, vida × 3)`). Avanzan en tiempo de mundo, así que Ultra Instinto las ralentiza. El ajuste **Explosiones con partículas** (activo por defecto) puede devolver el sprite expandido anterior.
+
+### Hito 45: aura de Subidón en el jugador
+
+- Mientras dura el Subidón, el jugador muestra un halo ámbar pulsante bajo los pies, siete chispas de azúcar que suben y un leve tinte cálido. Es independiente del resplandor de pantalla; el ajuste se llama **Aura de Subidón en el jugador** y **Reducir brillos y transparencias** baja su opacidad a 55 %.
+
+### Hito 46: niebla de los bordes
+
+- Se porta la niebla de `.map-fog`: dos capas de elipses suaves grisáceas en los cuatro bordes de la pantalla, con deriva lenta (23 s y 31 s). Su opacidad base es 0.06 a los lados y 0.04 arriba y abajo, y sube hasta 0.56 / 0.38 al acercarse el jugador al borde del mapa (alcance de 0.95 × 1280 y 0.7 × 720 unidades). Ajuste: **Niebla de los bordes**; con reducción de efectos se atenúa a 55 %.
+
+### Hito 47: pickup de onda alineado y resplandor en pausa
+
+- El pickup de carga de onda se compara con el prototipo. En la web los arcos se dibujaban en (17, 17) respecto al punto de recogida, mientras el resto de pickups se centra en él; era un resto del dibujo desde la esquina superior izquierda. La web ahora centra el icono en (0, 0) (`WAVE_CHARGE_ICON` en `js/renderer.js`) y Godot, que ya estaba centrado desde el Hito 39, lo mantiene.
+- Godot añade el resplandor lila del prototipo (`shadowBlur` 9) con arcos translúcidos más anchos tras los arcos nítidos, y la opacidad deja de pulsar para coincidir con la web. **Reducir brillos y transparencias** omite el resplandor.
+- Se restaura el comportamiento del resplandor de Ultra Instinto: permanece visible mientras la partida está en pausa, como el resto de la escena congelada. La prueba `godot_focus_visual_test` pedía lo contrario y se corrigió para describir este comportamiento.
+
 ### Revisión posterior: colisiones entre enemigos
 
 - Los enemigos evitan superponerse con otros de su grupo de movimiento: terrestres con terrestres y aéreos con aéreos. La separación usa el radio de cada actor e incluye policías, vehículos, tropas alienígenas, espectros y niños; los dos grupos no se bloquean entre sí.
@@ -257,7 +297,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Validación ejecutada hasta ahora
 
-- Las 47 pruebas de Godot y las 120 pruebas del prototipo web pasan; también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
+- Las 56 pruebas de Godot y las 123 pruebas del prototipo web pasan (las pruebas sin pantalla no leen ni escriben los ajustes ni los récords reales del jugador); también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
 - El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual se hizo con capturas a 1280 × 720 de la partida, la sala de pruebas y todas las familias de enemigos; `builds/Umbra.exe` se regeneró tras la revisión de colisiones entre enemigos sin errores, pero no se abrió a mano.
 
 ### Medición de rendimiento posterior a la migración
@@ -266,7 +306,7 @@ Este procedimiento no es un criterio de término de la migración.
 
 Los niños siguen caminando en toda la ciudad. Las áreas de colisión gestionan el contacto entre ellos y aplican un impulso de 4 unidades para que sigan caminando. La cuadrícula compartida marca las celdas que pueden contener obstáculos. Para elegir un recorrido directo se conservan las comprobaciones de colisión cada 8 unidades y se omiten los tramos que no pueden tocar obstáculos.
 
-Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el brillo de enfoque, el brillo de Subidón, el destello de realidad, las hojas de otoño y la sangre. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
+Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Subidón, el destello de realidad, las hojas de otoño, la niebla de los bordes, la sangre y las explosiones con partículas. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
 
 La ciudad dibuja los sectores de 640 × 640 unidades que tocan el área visible más un margen de 128 unidades. Actualiza el conjunto cuando cambia la cobertura de la cámara. Jardines, farolas, fachadas y aceras fuera de los sectores cubiertos quedan fuera del dibujo.
 

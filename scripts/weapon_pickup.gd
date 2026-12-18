@@ -9,6 +9,13 @@ const SPECIAL_ICONS := {"candy": 0, "focusCandy": 1, "medkit": 2, "vest": 3}
 const GRENADE_WEAPON := 5
 const PICKUP_RANGE := 27.0
 const LIFETIME := 30.0
+const WAVE_ICON_CENTER := Vector2.ZERO
+const WAVE_OUTER_RADIUS := 10.0
+const WAVE_INNER_RADIUS := 6.0
+const WAVE_CORE_RADIUS := 2.5
+const WAVE_ARC_COLOR := Color(0.84, 0.73, 1.0)
+const WAVE_GLOW_COLOR := Color(0.725, 0.58, 0.91)
+const WAVE_GLOW_LAYERS := [{"width": 9.0, "alpha": 0.1}, {"width": 5.5, "alpha": 0.18}]
 
 var game
 var weapon_index := 1
@@ -25,6 +32,15 @@ static func is_wide_pickup(type: String, weapon: int, ammo: bool) -> bool:
 	if ammo or type == "ammo":
 		return true
 	return type == "weapon" and weapon != GRENADE_WEAPON
+
+static func wave_charge_center(offset_y: float) -> Vector2:
+	return WAVE_ICON_CENTER + Vector2(0.0, offset_y)
+
+static func wave_charge_alpha(_time: float) -> float:
+	return 1.0
+
+static func wave_glow_layers(reduced_effects: bool) -> Array:
+	return [] if reduced_effects else WAVE_GLOW_LAYERS
 
 static func pickup_icon_index(type: String, weapon: int, ammo: bool) -> int:
 	if SPECIAL_ICONS.has(type):
@@ -114,10 +130,17 @@ func _draw() -> void:
 	shadow_rect.position.y += offset_y
 	draw_texture_rect_region(UI_ATLAS, shadow_rect, shadow_source, Color(1, 1, 1, alpha))
 	if is_wave_charge:
-		var pulse := 0.75 + 0.25 * sin(bob * 2.0)
-		draw_arc(Vector2(0, offset_y), 10.0, -PI * 0.78, PI * 0.78, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.5, true)
-		draw_arc(Vector2(0, offset_y), 6.0, -PI * 0.68, PI * 0.68, 24, Color(0.84, 0.73, 1.0, alpha * pulse), 2.0, true)
-		draw_circle(Vector2(0, offset_y), 2.5, Color("fff1bd", alpha))
+		var center := wave_charge_center(offset_y)
+		var arc_alpha := alpha * wave_charge_alpha(bob)
+		var arc_color := Color(WAVE_ARC_COLOR, arc_alpha)
+		var reduced: bool = game != null and game.reduced_effects_enabled
+		for layer in wave_glow_layers(reduced):
+			var glow_color := Color(WAVE_GLOW_COLOR, alpha * layer.alpha)
+			draw_arc(center, WAVE_OUTER_RADIUS, -PI * 0.78, PI * 0.78, 24, glow_color, layer.width, true)
+			draw_arc(center, WAVE_INNER_RADIUS, -PI * 0.68, PI * 0.68, 24, glow_color, layer.width, true)
+		draw_arc(center, WAVE_OUTER_RADIUS, -PI * 0.78, PI * 0.78, 24, arc_color, 2.5, true)
+		draw_arc(center, WAVE_INNER_RADIUS, -PI * 0.68, PI * 0.68, 24, arc_color, 2.5, true)
+		draw_circle(center, WAVE_CORE_RADIUS, Color("fff1bd", alpha))
 		return
 	var icon_rect := ActorVisuals.pickup_icon_rect(is_wide_pickup(pickup_type, weapon_index, is_ammo))
 	icon_rect.position.y += offset_y

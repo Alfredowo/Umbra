@@ -18,4 +18,6 @@ Esta tabla describe la arquitectura del prototipo web de referencia:
 
 El detalle de diseño está en [GDD.md](../GDD.md) y sus documentos enlazados. Para ejecutar el prototipo, consulta el [README](../README.md).
 
+En Godot, `scripts/audio_manager.gd` concentra los ajustes persistentes (volúmenes, efectos visuales, rendimiento, teclas e indicaciones vistas), `scripts/records.gd` guarda los récords en un archivo aparte, `scripts/explosion_effect.gd` dibuja las explosiones con partículas y `shaders/edge_fog.gdshader` pinta la niebla de los bordes.
+
 La [sala de pruebas](test-room.md) es una herramienta de desarrollo integrada al menú; usa el mismo mundo y lógica de combate, pero desactiva los spawns y la progresión automáticos.

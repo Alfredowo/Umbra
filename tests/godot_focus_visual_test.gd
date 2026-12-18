@@ -6,7 +6,7 @@ func _initialize() -> void:
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
-	scene.fullscreen_effects_enabled = true
+	scene.focus_glow_enabled = true
 	scene._start_game()
 	var player = scene.player
 	scene.focus_active = true
@@ -14,8 +14,12 @@ func _initialize() -> void:
 	scene._sync_focus_visuals()
 	assert(scene.focus_glow.visible)
 	assert(scene.focus_glow.material is ShaderMaterial)
+	# La pausa congela la escena pero conserva el resplandor de Ultra Instinto activo.
 	scene._set_paused(true)
-	assert(not scene.focus_glow.visible)
+	scene._sync_focus_visuals()
+	assert(scene.focus_glow.visible)
+	scene._sync_visual_effect_visibility()
+	assert(scene.focus_glow.visible)
 	scene._set_paused(false)
 	assert(scene.focus_glow.visible)
 	player.focus_active = true

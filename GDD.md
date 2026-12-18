@@ -1,7 +1,7 @@
 # Umbra — documento de diseño (GDD)
 
 **Estado:** documento central de visión y decisiones de diseño.
-**Última revisión:** 11 de diciembre de 2026.
+**Última revisión:** 18 de diciembre de 2026.
 
 Este GDD resume la intención de Umbra y enlaza los documentos especializados. Los valores y reglas detallados viven junto a su tema para que puedan actualizarse sin duplicar el diseño.
 
@@ -25,11 +25,12 @@ La jugabilidad trata a esos personajes como niños: salen de casas, llevan disfr
 - El prototipo web Canvas se conserva como referencia para reglas, arte y comportamiento.
 - Ciudad top-down con cámara que sigue al protagonista, calles y tejados cenitales. El mapa actual no genera árboles ni autos.
 - Movimiento en ocho direcciones, apuntado con el mouse, combate, dash, armas, puntaje, enemigos, drops, recursos, música y efectos de sonido.
+- Teclas configurables, récords de las cinco mejores partidas, selector de armas que omite las vacías e indicaciones breves que enseñan cada mecánica la primera vez que aparece.
 - Interfaz de juego integrada a la pantalla; no es una página informativa ni usa un botón de pantalla completa.
 
 ### Destino previsto
 
-La versión actual es de escritorio y su preset genera un ejecutable autocontenido para Windows. Steam sigue siendo un destino posterior; publicación, guardado y contenido final todavía requieren definición. Las opciones de volumen ya están disponibles en el juego.
+La versión actual es de escritorio y su preset genera un ejecutable autocontenido para Windows. Steam sigue siendo un destino posterior; publicación, guardado y contenido final todavía requieren definición. Los ajustes de volumen, pantalla, efectos visuales, rendimiento y teclas ya están disponibles en el juego.
 
 ## Ciclo de juego
 
