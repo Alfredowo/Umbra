@@ -21,7 +21,12 @@ func _initialize() -> void:
 	assert(first_decorations != second_world.decorations, "Decorations should vary between world generations")
 	second_world.free()
 
-	assert(CityWorld.MAP_SIZE == Vector2(5120, 3840))
+	assert(CityWorld.MAP_SIZE == Vector2(5252, 3972))
+	var terminal_streets := CityWorld.terminal_street_rects()
+	assert(terminal_streets.size() == 2)
+	assert(terminal_streets[0] == Rect2(5120, 0, 132, 3972))
+	assert(terminal_streets[1] == Rect2(0, 3840, 5120, 132))
+	assert(terminal_streets.all(func(rect: Rect2) -> bool: return Rect2(Vector2.ZERO, CityWorld.MAP_SIZE).encloses(rect)))
 	assert(CityWorld.block_count() == 48)
 	assert(CityWorld.building_count() == 192)
 	assert(CityWorld.visible_sector_bounds(Rect2(640, 640, 640, 640)) == Rect2i(1, 1, 1, 1))

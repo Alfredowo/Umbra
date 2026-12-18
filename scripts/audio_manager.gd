@@ -3,6 +3,7 @@ extends Node
 const MUSIC_TRACK := preload("res://assets/audio/umbral-loop0.mp3")
 const REALITY_FLASH_SOUND := preload("res://assets/audio/reality-flash-glitch.mp3")
 const SETTINGS_PATH := "user://umbral-settings.cfg"
+const REALITY_FLASH_ATTENUATION_DB := -24.0
 const SAMPLE_RATE := 22050
 const SFX_PROFILES := {
 	"attack": [145.0, 0.075, "triangle", 0.032, -65.0, 0.25],
@@ -152,7 +153,7 @@ func play_event(event: String, target_duration: float = 0.0) -> void:
 func _next_effect_player() -> AudioStreamPlayer:
 	var player := effect_players[next_player]
 	next_player = (next_player + 1) % effect_players.size()
-	player.volume_db = volume_to_db(get_volume("effects")) - (18.0 if player.stream == reality_flash_stream else 0.0)
+	player.volume_db = volume_to_db(get_volume("effects")) + (REALITY_FLASH_ATTENUATION_DB if player.stream == reality_flash_stream else 0.0)
 	return player
 
 func _profile_for(event: String) -> Array:

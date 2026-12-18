@@ -1,12 +1,13 @@
 extends Node2D
 class_name CityWorld
 
-const MAP_SIZE := Vector2(5120, 3840)
 const STREET_WIDTH := 132.0
 const BLOCK_SIZE := 640.0
 const RENDER_MARGIN := 128.0
 const CITY_COLUMNS := 8
 const CITY_ROWS := 6
+const CITY_GRID_SIZE := Vector2(BLOCK_SIZE * CITY_COLUMNS, BLOCK_SIZE * CITY_ROWS)
+const MAP_SIZE := CITY_GRID_SIZE + Vector2(STREET_WIDTH, STREET_WIDTH)
 const PLAYER_FOOT_OFFSET := 12.0
 const PLAYER_COLLISION_RADIUS := 5.0
 const LAMP_COLLISION_HALF_SIZE := Vector2(11, 11)
@@ -113,6 +114,12 @@ static func exterior_street_rects() -> Array[Rect2]:
 	return [
 		Rect2(0, MAP_SIZE.y, MAP_SIZE.x + STREET_WIDTH, STREET_WIDTH),
 		Rect2(MAP_SIZE.x, 0, STREET_WIDTH, MAP_SIZE.y + STREET_WIDTH)
+	]
+
+static func terminal_street_rects() -> Array[Rect2]:
+	return [
+		Rect2(CITY_GRID_SIZE.x, 0.0, STREET_WIDTH, MAP_SIZE.y),
+		Rect2(0.0, CITY_GRID_SIZE.y, CITY_GRID_SIZE.x, STREET_WIDTH)
 	]
 
 static func sidewalk_piece_is_inside_map(piece: Rect2) -> bool:
@@ -432,10 +439,7 @@ func _draw() -> void:
 		for x in range(sectors.position.x, sectors.end.x):
 			for y in range(sectors.position.y, sectors.end.y):
 				_draw_sector_surface(Vector2i(x, y))
-		for strip in [
-			Rect2(MAP_SIZE.x, 0.0, STREET_WIDTH, MAP_SIZE.y + STREET_WIDTH),
-			Rect2(0.0, MAP_SIZE.y, MAP_SIZE.x, STREET_WIDTH),
-		]:
+		for strip in exterior_street_rects():
 			var visible_strip: Rect2 = strip.intersection(covered_bounds).intersection(asphalt_rect())
 			if visible_strip.has_area():
 				_draw_repeating_tile(ASPHALT, visible_strip, Vector2(256, 256))
@@ -448,6 +452,7 @@ func _draw() -> void:
 		_draw_block_tint(sectors)
 		_draw_lights(covered_bounds)
 		_draw_houses_and_decorations(covered_bounds)
+		_draw_terminal_streets(covered_bounds)
 	_draw_exterior_street(covered_bounds)
 	_draw_map_boundary(covered_bounds)
 
@@ -461,6 +466,14 @@ func _draw_sector_surface(sector: Vector2i) -> void:
 func _draw_sector_streets(sector: Vector2i) -> void:
 	for street_rect in sector_street_overlay_rects(sector):
 		draw_rect(street_rect, STREET_OVERLAY_COLOR)
+
+func _draw_terminal_streets(visible_rect: Rect2) -> void:
+	for street in terminal_street_rects():
+		var clipped := street.intersection(visible_rect)
+		if not clipped.has_area():
+			continue
+		_draw_repeating_tile(ASPHALT, clipped, Vector2(256, 256))
+		draw_rect(clipped, STREET_OVERLAY_COLOR)
 
 func _draw_block_tint(sectors: Rect2i) -> void:
 	for column in range(sectors.position.x, sectors.end.x):
