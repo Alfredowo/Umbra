@@ -251,6 +251,7 @@ func _ready() -> void:
 	fps_limit = int(audio_manager.get_graphics_setting("fps_limit"))
 	Engine.max_fps = fps_limit
 	city.set_reduced_glow_transparency(reduced_effects_enabled)
+	city.set_autumn_leaves_enabled(fullscreen_effects_enabled)
 	_create_interface()
 	_update_display_scale()
 	_spawn_menu_preview_kids()
@@ -1136,6 +1137,7 @@ func _set_display_option(option: String, enabled: bool) -> void:
 			offscreen_indicators.visible = enabled
 		"fullscreen_effects":
 			fullscreen_effects_enabled = enabled
+			city.set_autumn_leaves_enabled(enabled)
 			_sync_fullscreen_effect_visibility()
 		"reduced_effects":
 			reduced_effects_enabled = enabled
@@ -1310,6 +1312,7 @@ func _restart_current_run() -> void:
 
 func _start_game(start_test_mode: bool = false) -> void:
 	_clear_menu_preview_kids()
+	city.randomize_decorations()
 	started = true
 	paused = false
 	over = false
