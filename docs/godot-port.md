@@ -134,18 +134,18 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - Si ya tiene las 3 cargas, el jugador deja el chaleco en el suelo; el pickup informa una vez al acercarse y vuelve a informar después de salir de su alcance. Su drop escala de 10% hasta un máximo de 30%.
 - El HUD muestra las cargas del chaleco con sus sprites y las curaciones disponibles junto a la tecla Q.
 
-### Hito 22: dulces y subidón
+### Hito 22: dulces y frenesí
 
-- Los dulces se guardan al recogerlos y se usan con E. Activarlos restaura la energía a 100 y concede 14 s de subidón; no se consume otro mientras el efecto está activo y aún queda energía.
-- Durante el subidón, la regeneración sube de 15 a 40 unidades/s; caminar y hacer dash aceleran 25%, y los puños, la navaja y el dash cuestan 20% menos energía.
+- Los dulces se guardan al recogerlos y se usan con E. Activarlos restaura la energía a 100 y concede 14 s de frenesí; no se consume otro mientras el efecto está activo y aún queda energía.
+- Durante el frenesí, la regeneración sube de 15 a 40 unidades/s; caminar y hacer dash aceleran 25%, y los puños, la navaja y el dash cuestan 20% menos energía.
 - Los drops conservan las reglas del prototipo: los niños tienen 80% de dejar dulce; las unidades a pie escalan de 12% a 65% según rango; los vehículos dejan uno y pueden dejar un segundo, con probabilidad de 10% a 40% desde Patrulla.
-- El HUD muestra el inventario de dulces y la duración del subidón.
+- El HUD muestra el inventario de dulces y la duración del frenesí.
 
 ### Hito 23: carga y ralentización de Ultra Instinto
 
 - Los dulces especiales se cargan en el medidor hasta 100 puntos; cada uno añade hasta 45. Si el medidor está lleno, el objeto permanece en el suelo y el aviso se repite al volver a entrar en alcance.
 - Mantener Shift consume 8 puntos/s. La carga obtenida mientras no está activo exige soltar Shift antes de poder activarlo.
-- Con Ultra Instinto, enemigos, niños, proyectiles enemigos, llamas, rayos, ondas enemigas, pickups y temporizadores de progresión avanzan al 35%; el jugador conserva el control y su velocidad normal. La duración del subidón también usa tiempo de mundo.
+- Con Ultra Instinto, enemigos, niños, proyectiles enemigos, llamas, rayos, ondas enemigas, pickups y temporizadores de progresión avanzan al 35%; el jugador conserva el control y su velocidad normal. La duración del frenesí también usa tiempo de mundo.
 - Los drops especiales conservan las probabilidades del prototipo: 15% entre los dulces de niños; para vehículos, `min(30%, 15% + 2.5% × rango)`.
 - El HUD muestra la carga disponible.
 
@@ -231,8 +231,8 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - La dirección visual del jugador sigue el movimiento de teclado; el mouse conserva su función independiente de apuntado y aparece una mira propia de 30 × 30 unidades. Al autoapuntar, la mira se mueve al enemigo seleccionado y vuelve al mouse al soltar clic derecho.
 - Las esquinas redondeadas usan las cuatro regiones del mismo atlas y las mismas coordenadas que el prototipo web; los tramos rectos se recortan solo para unir sus extremos con las curvas.
-- Se muestran farolas con su sprite, se aclara el mundo sin cambiar luces individuales y se recupera el brillo animado del subidón.
-- El HUD muestra corazones y chalecos ampliados, la barra de energía inmediatamente debajo y los iconos de consumibles después de ella; las barras de subidón y Ultra Instinto están centradas arriba.
+- Se muestran farolas con su sprite, se aclara el mundo sin cambiar luces individuales y se recupera el brillo animado del frenesí.
+- El HUD muestra corazones y chalecos ampliados, la barra de energía inmediatamente debajo y los iconos de consumibles después de ella; las barras de frenesí y Ultra Instinto están centradas arriba.
 - `P` y `Escape` alternan pausa. El menú de pausa permite reiniciar la partida y conserva si estaba activo el modo normal o la sala de pruebas.
 - El menú de inicio usa el nombre **Umbra**, omite subtítulo y textos de controles, y conserva el acceso a la sala de pruebas en el ejecutable de escritorio.
 
@@ -253,7 +253,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 ### Hito 40: récords
 
 - Las partidas normales guardan las **5 mejores** (puntaje, tiempo y bajas) en `user://umbral-records.cfg`, independiente de los ajustes. Se ordenan por puntaje y, a igualdad, por tiempo resistido; una partida sin puntos no entra.
-- La pantalla de derrota muestra **MEJORES PARTIDAS** (y desde el Hito 49 el menú principal solo tiene un botón **RÉCORDS** que abre la lista); la derrota marca la partida recién terminada con `▶` y avisa **¡NUEVO RÉCORD!** o **Récord n.º N**. La sala de pruebas no registra récords.
+- La pantalla de derrota muestra **MEJORES PARTIDAS** (es el único lugar donde se ve la lista: el menú principal no la muestra ni tiene botón de récords); la derrota marca la partida recién terminada con `▶` y avisa **¡NUEVO RÉCORD!** o **Récord n.º N**. La sala de pruebas no registra récords.
 - Implementación en `scripts/records.gd`; sin pantalla (pruebas) usa una ruta vacía para no tocar los récords reales.
 
 ### Hito 41: selector e indicador de armas
@@ -265,7 +265,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - Indicaciones contextuales breves (6 s, máximo 3 en cola) aparecen sobre la guía de controles la primera vez que surge una mecánica: dash, autoapuntado, cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda expansiva, arma sin munición y energía agotada. Usar la mecánica antes de que aparezca el aviso la da por aprendida. Las indicaciones vistas se guardan en los ajustes; se pueden desactivar o reiniciar en **CONTROLES**. La sala de pruebas no las muestra.
 - La guía permanente de controles queda en una línea: mover, atacar, autoapuntar, dash y pausa, con las teclas vigentes. El resto se enseña de forma contextual.
-- Nombres más claros: **Botiquín** (antes «curación»), **Resplandor de Ultra Instinto**, **Resplandor de Subidón**, **Hojas de otoño**, **Salpicaduras de sangre**; las descripciones del HUD incluyen la tecla.
+- Nombres más claros: **Botiquín** (antes «curación»), **Resplandor de Ultra Instinto**, **Resplandor de Frenesí**, **Hojas de otoño**, **Salpicaduras de sangre**; las descripciones del HUD incluyen la tecla.
 
 ### Hito 43: configuración de teclas
 
@@ -276,9 +276,9 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - La explosión dibuja **22 partículas** como el prototipo web (velocidad 30–180, vida 0.3–0.6 s, sprite pequeño de 8 × 8 mientras les queda más de 0.42 s y grande de 16 × 16 después, opacidad `min(1, vida × 3)`). Avanzan en tiempo de mundo, así que Ultra Instinto las ralentiza. El ajuste **Explosiones con partículas** (activo por defecto) puede devolver el sprite expandido anterior.
 
-### Hito 45: aura de Subidón en el jugador
+### Hito 45: aura de Frenesí en el jugador
 
-- Mientras dura el Subidón, el jugador muestra un halo ámbar pulsante bajo los pies, siete chispas de azúcar que suben y un leve tinte cálido. Es independiente del resplandor de pantalla; el ajuste se llama **Aura de Subidón en el jugador** y **Reducir brillos y transparencias** baja su opacidad a 55 %.
+- Mientras dura el Frenesí, el jugador muestra un halo ámbar pulsante bajo los pies, siete chispas de azúcar que suben y un leve tinte cálido. Es independiente del resplandor de pantalla; el ajuste se llama **Aura de Frenesí en el jugador** y **Reducir brillos y transparencias** baja su opacidad a 55 %.
 
 ### Hito 46: niebla de los bordes
 
@@ -302,7 +302,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 ### Hito 49: menú como la web, récords en botón, HUD y estelas
 
 - **Menú inicial:** título `UMBRA` en Arial espaciado (112 px, `#ede3d0`) y botones de 320 × 58 con esquinas rectas y los colores de `.start-button` (principal) y `.menu-button` (secundario) de la web; separación de 14 px; foco con contorno separado 3 px; fondo con degradado radial (`shaders/menu_backdrop.gdshader`). Pausa y derrota usan los mismos botones, con título de 70 px y velo plano. El botón principal dice **COMENZAR**, como la web.
-- **Récords:** el menú inicial ya no muestra la lista; hay un botón **RÉCORDS** que abre una pantalla con la lista y **VOLVER**.
+- **Récords:** el menú inicial ya no muestra la lista. Se probó un botón **RÉCORDS** con su propia pantalla, pero se retiró: los récords solo se ven al morir.
 - **HUD:** escala 1.3 (antes 1.15).
 - **Ventana:** menos reducción por debajo de 1080p (ver Pantalla completa).
 - **Texto del HUD nítido:** la escala 1.3 del HUD estiraba el texto ya rasterizado y lo dejaba borroso incluso al 100 % de resolución. Ahora el HUD usa una fuente de sistema (Arial, como la web) con sobremuestreo igual a los píxeles reales por unidad del HUD (`hud_font_oversampling`), de modo que los glifos se rasterizan a su tamaño final.
@@ -310,6 +310,11 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - **Paneles más transparentes:** los paneles del HUD (armas, puntos) usan el fondo de la web `#1117254d` (30 % de opacidad; antes 78 %) y su borde superior `#d9c49a25`. Para conservar la legibilidad, el texto del HUD lleva una sombra negra desplazada 2 px (como `text-shadow: 0 2px 8px #000`, sin desenfoque). Las indicaciones contextuales conservan más fondo (`#11172580`).
 - **HUD más cercano a la web:** los paneles del HUD (vitales, armas y puntos) desenfocan lo que tienen detrás con `shaders/hud_blur.gdshader`, equivalente al `backdrop-filter: blur(4px)` de la web; es lo que hace que el texto se distinga sobre el mapa. Corazones, chalecos, barra de energía y recursos van ahora dentro de un panel de vitales propio (`vitals_panel`, 240 de ancho, 8 px por encima del panel de armas). La barra de energía usa pista `#252b39`, 5 px de alto y extremos rectos. Los títulos "ARMAS" y "PUNTOS" usan el estilo `.eyebrow` (14 px, letras espaciadas, `#f0ece2`) y cada atajo de arma va en una caja de 22 px con borde `#ffffff55` (la del arma elegida, `#c79657` con texto `#f5d393`). No se copió el degradado de 135° del fondo ni la sombra de caja; el desenfoque es una aproximación de 9 muestras.
 - **Viñeta (bordes oscuros):** la web oscurece los bordes con `.shade` (`radial-gradient(ellipse at center, transparent 47%, #070912c7 100%)`), y por eso el pasto y el HUD se distinguen mejor. Godot no tenía ese efecto. Ahora `shaders/vignette.gdshader` lo reproduce en un `ColorRect` a pantalla completa (`Vignette`) por debajo de la niebla y del HUD; los paneles desenfocan el mundo ya oscurecido. Tiene su propio ajuste persistente `vignette` ("Bordes oscuros (viñeta)", activo por defecto) en la sección de efectos visuales.
+- **Frenesí (antes «Subidón»):** el efecto del dulce se llama ahora **Frenesí** en el juego, los ajustes, las indicaciones, la web y los documentos. Las claves guardadas (`boost_glow`, `boost_aura`) no cambian, así que los ajustes antiguos siguen funcionando.
+- **Indicadores centrales:** Frenesí y Ultra Instinto son ahora paneles de 250 px arriba al centro, con fondo desenfocado, título espaciado y una barra de 5 px (la de Frenesí redondeada). Solo muestran su título: se quitó de Godot y de la web el porcentaje de Ultra Instinto y sus textos de estado («RECOGE DULCE ESPECIAL», «MANTÉN SHIFT», «ULTRA INSTINTO ACTIVO»). Con Ultra Instinto activo el título y la barra pasan a lila claro.
+- **Vibración de recurso lleno:** al intentar recoger un chaleco o un dulce especial con el medidor lleno, los chalecos y el panel de Ultra Instinto vibran 0.48 s con los fotogramas de `full-resource-shake` de la web, con una amplitud 3 veces mayor (2.1 px y 1.5°) para que se note con el HUD escalado. El pulso de color anterior se conserva.
+- **Pausa y derrota:** la pausa muestra «NOCHE EN PAUSA» en ámbar, «Pulsa ESC o P para continuar» (con la tecla de pausa vigente) y el velo `rgba(12, 15, 22, .16)`. La derrota usa el degradado radial rojizo de la web y el recuadro «PUNTAJE FINAL» con líneas ámbar y cifra de 40 px.
+- **Ajustes, sala de pruebas, controles y reloj:** los ajustes y la sala de pruebas tienen borde ámbar `#74634d` y fondo translúcido con desenfoque; la sala añade «HERRAMIENTA DE DESARROLLO» y su descripción. La barra inferior de controles muestra las teclas en ámbar sobre un degradado oscuro, y el reloj mide 18 px con letras espaciadas. No se copiaron el degradado de 135° de los paneles ni su sombra de caja.
 - **Corazones como la web:** los corazones del HUD ya no son el carácter `♥`; se dibujan con la misma construcción que `.heart` (cuadrado de 13 px girado 45° y dos círculos de 13 px, `HeartIcon` en `scripts/main.gd`), en rojo `#a64b50` o gris `#44434a` cuando se pierden.
 - **Chalecos más juntos:** los iconos de chaleco del HUD van en su propio contenedor con separación −7 (antes +3 en la fila de vida), de modo que casi se tocan sin taparse.
 - **Sangre más notoria:** 18 partículas (antes 12), radios 2.2–4.6 (antes 1.5–3.5), velocidad 30–110 y duración 0.5 s (antes 0.38 s), más una mancha breve en el punto del impacto.
@@ -331,7 +336,7 @@ Este procedimiento no es un criterio de término de la migración.
 
 Los niños siguen caminando en toda la ciudad. Las áreas de colisión gestionan el contacto entre ellos y aplican un impulso de 4 unidades para que sigan caminando. La cuadrícula compartida marca las celdas que pueden contener obstáculos. Para elegir un recorrido directo se conservan las comprobaciones de colisión cada 8 unidades y se omiten los tramos que no pueden tocar obstáculos.
 
-Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Subidón, el destello de realidad, las hojas de otoño, la niebla de los bordes, los bordes oscuros (viñeta), la sangre y las explosiones con partículas. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
+Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Frenesí, el destello de realidad, las hojas de otoño, la niebla de los bordes, los bordes oscuros (viñeta), la sangre y las explosiones con partículas. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
 
 La ciudad dibuja los sectores de 640 × 640 unidades que tocan el área visible más un margen de 128 unidades. Actualiza el conjunto cuando cambia la cobertura de la cámara. Jardines, farolas, fachadas y aceras fuera de los sectores cubiertos quedan fuera del dibujo.
 

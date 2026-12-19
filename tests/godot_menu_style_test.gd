@@ -16,7 +16,7 @@ func _initialize() -> void:
 	assert(scene.title_label.get_theme_font("font") is FontVariation)
 	assert((scene.title_label.get_theme_font("font") as FontVariation).spacing_glyph > 10)
 	assert(scene.action_button.text == "COMENZAR")
-	for button in [scene.action_button, scene.test_room_button, scene.records_button, scene.settings_button, scene.exit_button]:
+	for button in [scene.action_button, scene.test_room_button, scene.settings_button, scene.exit_button]:
 		assert(button.custom_minimum_size == MainScript.MENU_BUTTON_SIZE)
 		var normal: StyleBoxFlat = button.get_theme_stylebox("normal")
 		assert(normal.corner_radius_top_left == 0 and normal.border_width_left == 1, "Esquinas rectas con borde fino")

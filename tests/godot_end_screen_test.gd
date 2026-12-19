@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
+const MainScript := preload("res://scripts/main.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -14,7 +15,11 @@ func _initialize() -> void:
 	assert(scene.over and not scene.started)
 	assert(scene.title_label.text == "TE ALCANZARON")
 	assert(scene.help_label.text == "Resististe 65 segundos.")
-	assert(scene.final_score_label.text == "PUNTAJE FINAL\n1,234")
+	assert(scene.final_score_panel.visible and scene.final_score_caption.text == "PUNTAJE FINAL")
+	assert(scene.final_score_label.text == "1,234")
+	var end_backdrop: ShaderMaterial = scene.overlay.material
+	assert(is_equal_approx(end_backdrop.get_shader_parameter("radial"), 1.0), "La derrota usa el degradado radial rojizo de la web")
+	assert(end_backdrop.get_shader_parameter("center_color") == MainScript.END_OVERLAY_CENTER_COLOR)
 	assert(scene.overlay.color.r > scene.overlay.color.g)
 	assert(is_equal_approx(scene.overlay.color.a, 0.26))
 	assert(is_equal_approx((scene.action_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a, 1.0))
@@ -29,10 +34,11 @@ func _initialize() -> void:
 	assert(scene.settings_button.visible)
 	scene._start_game()
 	scene._set_paused(true)
-	assert(is_equal_approx(scene.overlay.color.a, 0.26))
-	assert(is_equal_approx(scene.overlay.color.r, 0.035))
-	assert(is_equal_approx(scene.overlay.color.g, 0.04))
-	assert(is_equal_approx(scene.overlay.color.b, 0.075))
+	# La pausa usa el velo `rgba(12, 15, 22, .16)` de la web.
+	assert(is_equal_approx(scene.overlay.color.a, 0.16))
+	assert(is_equal_approx(scene.overlay.color.r, 12.0 / 255.0))
+	assert(is_equal_approx(scene.overlay.color.g, 15.0 / 255.0))
+	assert(is_equal_approx(scene.overlay.color.b, 22.0 / 255.0))
 	assert(is_equal_approx((scene.pause_restart_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a, 1.0))
 	assert(is_equal_approx((scene.menu_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a, 1.0))
 	assert(scene.settings_button.visible)

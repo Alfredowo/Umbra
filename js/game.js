@@ -585,10 +585,10 @@ function dash(s) {
   s.events.push('dash');
 }
 function useCandy(s) {
-  const p = s.player; if (s.boost > 0 && p.energy > 0) { tell(s, 'SUBIDÓN YA ACTIVO'); return }
+  const p = s.player; if (s.boost > 0 && p.energy > 0) { tell(s, 'FRENESÍ YA ACTIVO'); return }
   if (!p.candy) { tell(s, 'NO LLEVAS DULCES'); return }
   p.candy--; p.energy = 100; s.boost = CANDY_BOOST_DURATION; s.events.push('sweet');
-  tell(s, 'SUBIDÓN ACTIVADO · ENERGÍA AL MÁXIMO');
+  tell(s, 'FRENESÍ ACTIVADO · ENERGÍA AL MÁXIMO');
 }
 function useUfoWave(s) {
   const p = s.player;

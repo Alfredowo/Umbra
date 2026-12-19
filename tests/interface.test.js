@@ -130,3 +130,12 @@ test('death screen uses a lighter red overlay than the previous purple overlay',
   assert.deepEqual(colors.map(([, , , , alpha]) => Number(alpha)), [.18, .26]);
   assert.ok(colors.every(([, , , , alpha]) => Number(alpha) < .3));
 });
+
+test('central power indicators show only their title and a bar, with no status text', () => {
+  const boost = html.match(/<div class="boost-indicator"[\s\S]*?<\/div>\s*<\/div>/)?.[0] ?? '';
+  const focus = html.match(/<div id="focus-meter"[\s\S]*?<\/div>\s*<\/div>\s*(?=<\/div>)/)?.[0] ?? '';
+  assert.match(boost, /<span>FRENESÍ<\/span>/);
+  assert.match(focus, /<span>ULTRA INSTINTO<\/span>/);
+  assert.doesNotMatch(html, /focus-value|focus-mode|SUBIDÓN|RECOGE DULCE ESPECIAL/);
+  assert.doesNotMatch(main, /focusValue|focusMode|ULTRA INSTINTO ACTIVO|MANTÉN SHIFT/);
+});
