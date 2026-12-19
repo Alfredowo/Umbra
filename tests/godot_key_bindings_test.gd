@@ -63,8 +63,8 @@ func _initialize() -> void:
 	scene.audio_manager.settings_path = ""
 	scene.audio_manager.reset_key_bindings()
 	scene._apply_key_bindings()
-	assert(scene.controls_label.text.begins_with("WASD MOVER") and "ESPACIO DASH" in scene.controls_label.text and "P PAUSA" in scene.controls_label.text)
-	assert(not ("SHIFT" in scene.controls_label.text) and not ("RUEDA" in scene.controls_label.text), "La guía fija solo muestra lo esencial")
+	assert(scene.controls_label.get_parsed_text().begins_with("WASD MOVER") and "ESPACIO DASH" in scene.controls_label.get_parsed_text() and "P PAUSA" in scene.controls_label.get_parsed_text())
+	assert(not ("SHIFT" in scene.controls_label.get_parsed_text()) and not ("RUEDA" in scene.controls_label.get_parsed_text()), "La guía fija solo muestra lo esencial")
 	assert(scene.key_buttons.size() == AudioManagerScript.KEY_ACTION_ORDER.size())
 	assert(scene.key_buttons["dash"].text == "ESPACIO")
 	scene._start_game()
@@ -80,7 +80,7 @@ func _initialize() -> void:
 	scene._begin_rebind("dash")
 	scene._input(_key(KEY_X))
 	assert(scene.audio_manager.get_key_binding("dash") == KEY_X and scene.key_buttons["dash"].text == "X")
-	assert("X DASH" in scene.controls_label.text)
+	assert("X DASH" in scene.controls_label.get_parsed_text())
 	scene.player.energy = 100.0
 	scene._unhandled_key_input(_key(KEY_SPACE))
 	assert(scene.player.dash_timer == 0.0, "La tecla anterior ya no hace dash")

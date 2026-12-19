@@ -356,14 +356,10 @@ body {
 
 .focus-label {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   color: #f0f2eb;
   font-size: 14px;
   letter-spacing: .04em
-}
-
-.focus-label span:last-child {
-  color: #d8e0da
 }
 
 .focus-track {
@@ -381,15 +377,7 @@ body {
   transition: width .12s linear
 }
 
-.focus-mode {
-  margin-top: 4px;
-  color: #d9d9d3;
-  font-size: 12px;
-  letter-spacing: .03em
-}
-
-.focus-meter.active .focus-label span:last-child,
-.focus-meter.active .focus-mode {
+.focus-meter.active .focus-label {
   color: #e0c5ff
 }
 

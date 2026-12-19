@@ -70,19 +70,13 @@ func _initialize() -> void:
 	scene.on_player_hit()
 	assert(scene.run_record_rank == 1 and "Récord n.º 2" in scene.help_label.text)
 	scene._return_to_menu()
-	assert(not scene.records_label.visible, "El menú inicial ya no muestra la lista de récords")
-	assert(scene.records_button.visible and scene.records_button.text == "RÉCORDS")
-	assert(not scene.records_screen.visible and scene.records.entries.size() == 2)
-	scene._open_records()
-	assert(scene.records_screen.visible and "1,200" in scene.records_list_label.text and "300" in scene.records_list_label.text)
-	scene._close_records()
-	assert(not scene.records_screen.visible)
-	var saved_entries: Array = scene.records.entries.duplicate(true)
-	scene.records.entries.clear()
-	assert(scene.records_screen_text() == "Todavía no hay partidas registradas.")
-	scene.records.entries.append_array(saved_entries)
+	assert(not scene.records_label.visible, "El menú inicial no muestra la lista de récords")
+	assert(scene.records.entries.size() == 2)
+	# Los récords solo se ven al morir: el menú no tiene botón ni pantalla de récords.
+	assert(not ("records_button" in scene) and not ("records_screen" in scene) and not scene.has_method("_open_records"))
+	for button in scene.menu_center.find_children("*", "Button", true, false):
+		assert(button.text != "RÉCORDS", "No hay botón de récords en el menú")
 	scene._start_game(true)
-	assert(not scene.records_button.visible and not scene.records_screen.visible)
 	scene.score = 99999
 	scene.player.health = 1
 	scene.player.invulnerability_timer = 0.0

@@ -34,7 +34,7 @@ func _initialize() -> void:
 	assert(scene.hint_queue.is_empty() and scene.current_hint == "")
 	scene.show_hint("candy")
 	assert(scene.current_hint == "candy" and scene.hint_panel.visible)
-	assert("E lo usa" in scene.hint_label.text and "Subidón" in scene.hint_label.text, "La indicación nombra la tecla vigente y el efecto")
+	assert("E lo usa" in scene.hint_label.text and "Frenesí" in scene.hint_label.text, "La indicación nombra la tecla vigente y el efecto")
 	assert(scene.audio_manager.has_seen_hint("candy"))
 	scene.show_hint("candy")
 	assert(scene.hint_queue.is_empty(), "La misma indicación no se repite")

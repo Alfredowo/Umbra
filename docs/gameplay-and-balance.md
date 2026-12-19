@@ -32,7 +32,7 @@ Aparecen sobre la guía de controles, una a la vez durante 6 s (hasta 3 en cola)
 
 ### Récords (Godot)
 
-Las partidas normales conservan las 5 mejores (puntaje, tiempo resistido y bajas) en un archivo propio del usuario. Se ordenan por puntaje y, con igualdad, por tiempo; una partida sin puntos no cuenta y la sala de pruebas no registra. El menú principal tiene un botón **RÉCORDS** que abre la lista en su propia pantalla (Esc o **VOLVER** la cierran); la pantalla de derrota también la muestra y marca la partida actual y avisa **¡NUEVO RÉCORD!** o su posición.
+Las partidas normales conservan las 5 mejores (puntaje, tiempo resistido y bajas) en un archivo propio del usuario. Se ordenan por puntaje y, con igualdad, por tiempo; una partida sin puntos no cuenta y la sala de pruebas no registra. La lista solo se ve en la pantalla de derrota (el menú principal no la muestra ni tiene botón de récords), que marca la partida actual y avisa **¡NUEVO RÉCORD!** o su posición.
 
 Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques de armas de disparo al terminar cada enfriamiento; los puños y la navaja requieren una nueva pulsación.
 
@@ -67,21 +67,21 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 ### Energía
 
 - Energía inicial y máxima: **100**.
-- La energía no se regenera en el mismo paso en que se gasta. Tras gastar energía, espera **0.20 s** si conserva energía; al llegar a **0**, la pausa es de **0.80 s**. Después regenera **15 unidades por segundo**, limitada a 100, o **40** durante el subidón.
-- Fórmula de regeneración: tras la pausa de **0.20 s** (o **0.80 s** si se vació), `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **15** en estado normal y **40** durante el subidón. Recuperar de cero a 100 tarda aproximadamente **6.67 s** en estado normal, más la pausa tras el último gasto; durante el subidón tarda **2.5 s**, más la pausa.
-- Usar un dulce activa el subidón y restaura la energía al máximo (**100**).
+- La energía no se regenera en el mismo paso en que se gasta. Tras gastar energía, espera **0.20 s** si conserva energía; al llegar a **0**, la pausa es de **0.80 s**. Después regenera **15 unidades por segundo**, limitada a 100, o **40** durante el frenesí.
+- Fórmula de regeneración: tras la pausa de **0.20 s** (o **0.80 s** si se vació), `E_nueva = min(100, E_actual + tasa × Δt)`, con tasa de **15** en estado normal y **40** durante el frenesí. Recuperar de cero a 100 tarda aproximadamente **6.67 s** en estado normal, más la pausa tras el último gasto; durante el frenesí tarda **2.5 s**, más la pausa.
+- Usar un dulce activa el frenesí y restaura la energía al máximo (**100**).
 - Los disparos consumen munición, no energía. Un arma de disparo sin munición usa el golpe de puños, que sí cuesta energía.
 
-### Dulces y Subidón
+### Dulces y Frenesí
 
 - El dulce se añade al inventario al tocarlo; se activa manualmente con E.
-- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo, salvo cuando la energía llega a **0**; entonces se permite consumir otro dulce para restaurarla. El HUD lo llama **Subidón**.
-- Usar un dulce restaura la energía a **100** y activa el subidón durante **14 s**. Mientras dura, la regeneración sube de **15** a **40 unidades/s**.
-- Mientras Ultra Instinto está activo, el temporizador del Subidón también avanza al **35%** de su velocidad normal, igual que el resto del tiempo de mundo.
-- El dash cuesta hasta **23** unidades en modo normal y **18.4** durante el subidón. Si queda energía positiva pero menos que el costo, el dash se permite y consume lo disponible hasta dejar la barra en **0**; con energía en cero no se puede usar. Los puños y la navaja cuestan **8** normalmente (**6.4** con subidón).
-- Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
-- Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
-- El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla. En Godot el jugador también muestra un aura ámbar bajo los pies, chispas de azúcar que suben y un leve tinte cálido (ajuste **Aura de Subidón en el jugador**, independiente del resplandor de pantalla).
+- Duración: **14 s**. No se puede activar otro dulce mientras el efecto sigue activo, salvo cuando la energía llega a **0**; entonces se permite consumir otro dulce para restaurarla. El HUD lo llama **Frenesí**.
+- Usar un dulce restaura la energía a **100** y activa el frenesí durante **14 s**. Mientras dura, la regeneración sube de **15** a **40 unidades/s**.
+- Mientras Ultra Instinto está activo, el temporizador del Frenesí también avanza al **35%** de su velocidad normal, igual que el resto del tiempo de mundo.
+- El dash cuesta hasta **23** unidades en modo normal y **18.4** durante el frenesí. Si queda energía positiva pero menos que el costo, el dash se permite y consume lo disponible hasta dejar la barra en **0**; con energía en cero no se puede usar. Los puños y la navaja cuestan **8** normalmente (**6.4** con frenesí).
+- Durante el frenesí, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
+- Durante el frenesí, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
+- El indicador **Frenesí** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla. En Godot el jugador también muestra un aura ámbar bajo los pies, chispas de azúcar que suben y un leve tinte cálido (ajuste **Aura de Frenesí en el jugador**, independiente del resplandor de pantalla).
 - Los contadores de dulces, ondas expansivas y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
 - La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. El golpe de puños dibuja un arco curvo de tres capas (marrón, ámbar y crema) que barre ±0.34 rad delante del jugador, con la misma forma y colores que la versión web. La animación no depende del enfriamiento. Puños y navaja dan un golpe por pulsación en web y Godot; mantener el botón no los repite. Las armas de disparo sí pueden repetir mientras se mantiene el clic.
 
@@ -90,7 +90,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - Se carga al recoger dulces especiales; cada uno aporta hasta **45** puntos a una barra de **100**. El exceso se descarta cuando la barra está llena. Mantener **Shift** activa el efecto y consume **8 puntos/s**; una barra completa dura **12.5 s**.
 - El mundo se actualiza al **35%** de su velocidad normal: enemigos, patrullas, proyectiles enemigos y temporizadores se ralentizan. El movimiento, ataques, proyectiles y regeneración de energía del jugador conservan su velocidad normal.
 - El autoapuntado es independiente de este efecto y se activa al mantener **clic derecho**, aunque la barra esté vacía. Selecciona el objetivo visible más cercano, mueve la mira sobre él y pasa al siguiente cuando el actual cae. Mientras apunta, la velocidad del jugador baja **15%**. El jugador sigue atacando manualmente con clic izquierdo.
-- Al recoger un dulce especial, la barra aparece debajo de **Subidón**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla. El resplandor se mantiene visible al pausar la partida.
+- Al recoger un dulce especial, la barra aparece debajo de **Frenesí**; se oculta cuando se agota la carga. Mientras Ultra Instinto está activo, añade un resplandor morado difuminado alrededor de los bordes de la pantalla. El resplandor se mantiene visible al pausar la partida.
 - Mientras Ultra Instinto está activo, al caminar o hacer dash aparecen siluetas completas del jugador con tintes cian, azul, violeta y magenta. Las copias siguen la trayectoria con poses distintas, permanecen hasta **1 s** y se desvanecen gradualmente desde las más alejadas. El efecto visual no cambia el movimiento ni el daño.
 - Por cada **100 puntos de carga de Ultra Instinto consumidos**, se hace una sola tirada para un destello; su probabilidad y duración se ajustan con `REALITY_FLASH_CHANCE` y `REALITY_FLASH_DURATION`, y puede no aparecer. Solo puede activarse si al menos la mitad de los NPCs dentro del área central del campo visual son niños. El área es un rectángulo centrado que cubre el **60% del ancho** y el **60% de la altura** de la vista; los NPCs fuera de ella no entran en el conteo. El destello tampoco comienza si la carga restante no alcanza para completar su duración. Si aparece, selecciona niños de esa misma área para transformar: revela como mínimo la mitad (redondeando hacia arriba) y como máximo uno menos que todos, salvo que haya un solo niño, en cuyo caso revela ese. La cantidad más cercana a la mitad es la más probable y las cantidades se vuelven menos probables al alejarse de ella. El destello conserva su duración original de **0.75 s**: la pausa antes de transformarse dura **0.1165 s**, la transformación a disfraz tarda unos **0.066 s**, los niños permanecen revelados **0.38 s** y la transformación de regreso tarda unos **0.188 s**. La ruptura usa aberración cromática marcada, desplazamiento horizontal irregular, doble exposición visible y una pequeña variación de exposición, acompañadas por `assets/audio/reality-flash-glitch.mp3` al 15% de la ganancia del canal de efectos; durante la realidad revelada la escena vuelve a sus colores normales. El HUD queda intacto y el destello no altera movimiento, colisiones ni controles.
 
@@ -98,7 +98,7 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 
 El ataque cuerpo a cuerpo selecciona el enemigo más cercano que esté dentro del alcance y delante del personaje. La comprobación direccional actual es `(dirección al objetivo · dirección de mirada) > -0.05`, es decir, permite un arco frontal ligeramente mayor que 180°.
 
-`rate` es el tiempo entre ataques, en segundos. Se mantiene igual durante el subidón.
+`rate` es el tiempo entre ataques, en segundos. Se mantiene igual durante el frenesí.
 
 El giro visual de la navaja recorre solo **0.44 rad** durante su animación para mantener el tajo cerca de la dirección apuntada. En Godot el tajo se dibuja 1.8 veces más grande que en la web y 26 unidades por delante del jugador para que se lea con claridad.
 

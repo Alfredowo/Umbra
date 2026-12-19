@@ -127,7 +127,7 @@ test('candy refills energy, activates its timed boost and discounts dash energy'
   assert.ok(Math.abs(p.energy - 31.6) < 1e-9);
 });
 
-test('candy can be reused during Subidón only after energy reaches zero', () => {
+test('candy can be reused during Frenesí only after energy reaches zero', () => {
   const state = newTestGame(), p = state.player;
   p.candy = 2; p.energy = 0; state.boost = 4;
 
@@ -144,7 +144,7 @@ test('candy can be reused during Subidón only after energy reaches zero', () =>
   assert.equal(p.energy, 1);
 });
 
-test('Ultra Instinto slows the Subidón timer with world time and normal speed resumes afterward', () => {
+test('Ultra Instinto slows the Frenesí timer with world time and normal speed resumes afterward', () => {
   const state = newTestGame();
   state.player.focus = 100;
   state.boost = 8;
@@ -400,7 +400,7 @@ test('ranged weapons consume ammunition and fall back to a paid punch when empty
   assert.equal(state.shots.filter(shot => shot.owner === 'player').length, 1);
 });
 
-test('the knife costs the same energy as fists, including during Subidón', () => {
+test('the knife costs the same energy as fists, including during Frenesí', () => {
   const state = newTestGame(), p = state.player;
   p.weapon = 1; p.energy = 20;
 
@@ -625,7 +625,7 @@ test('a full Ultra Instinto pickup stays silent, repeats its shake after leaving
   assert.equal(state.events.includes('focusCandyPickup'), false);
 });
 
-test('Subidón regenerates energy at the increased rate', () => {
+test('Frenesí regenerates energy at the increased rate', () => {
   const state = newTestGame();
   state.player.energy = 50;
   state.boost = 1;

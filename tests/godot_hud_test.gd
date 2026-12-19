@@ -12,14 +12,11 @@ func _initialize() -> void:
 	await process_frame
 	assert(scene.weapon_rows.size() == 9)
 	assert(scene.energy_bar.max_value == 100.0)
-	assert(scene.boost_bar.anchor_left == 0.5)
-	assert(scene.boost_bar.anchor_right == 0.5)
-	assert(scene.focus_bar.anchor_left == 0.5)
-	assert(scene.focus_bar.anchor_right == 0.5)
-	assert(scene.boost_bar.offset_left == -90.0)
-	assert(scene.boost_bar.offset_right == 90.0)
-	assert(scene.focus_bar.offset_left == -90.0)
-	assert(scene.focus_bar.offset_right == 90.0)
+	# Los indicadores centrales van en un contenedor de 250 px centrado arriba, como `.power-indicators` de la web.
+	assert(scene.power_box.anchor_left == 0.5 and scene.power_box.anchor_right == 0.5)
+	assert(scene.power_box.offset_left == -125.0 and scene.power_box.offset_right == 125.0)
+	assert(scene.boost_bar.get_parent().get_parent() == scene.boost_panel)
+	assert(scene.focus_bar.get_parent().get_parent() == scene.focus_panel)
 	var pickup_toast_label_found := false
 	for item in scene.gameplay_hud:
 		if item is Label and is_equal_approx(item.anchor_left, 0.25) and is_equal_approx(item.anchor_right, 0.75):

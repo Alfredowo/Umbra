@@ -87,6 +87,43 @@ const HUD_HEADING_SIZE := 14
 const HUD_HEADING_SPACING := 2
 # Atajo numérico de cada arma dentro de una caja de 22 px con borde `#ffffff55` (activa: `#c79657`).
 const ENERGY_TRACK_COLOR := Color("252b39")
+# Indicadores centrales (`.power-indicators` de la web): paneles de 250 px con título y barra de 5 px, sin más texto.
+const POWER_PANEL_WIDTH := 250.0
+const POWER_PANEL_TOP := 8.0
+const BOOST_TITLE_COLOR := Color("d6c7a7")
+const BOOST_TRACK_COLOR := Color("302a2a")
+const BOOST_FILL_COLOR := Color("c28555")
+const FOCUS_TITLE_COLOR := Color("f0f2eb")
+const FOCUS_TITLE_ACTIVE_COLOR := Color("e0c5ff")
+const FOCUS_TRACK_COLOR := Color("303041")
+const FOCUS_FILL_COLOR := Color("9478ae")
+const FOCUS_FILL_ACTIVE_COLOR := Color("c5a9ce")
+const FOCUS_PANEL_BORDER_COLOR := Color("c9b8da25")
+# Vibración al intentar recoger un recurso ya lleno: los fotogramas de `full-resource-shake` de la web
+# (desplazamiento en px y giro en grados) durante 0.48 s, ampliados para que se note en el HUD escalado.
+const FULL_RESOURCE_SHAKE_DURATION := 0.48
+const FULL_RESOURCE_SHAKE_AMPLITUDE := 3.0
+const FULL_RESOURCE_SHAKE_KEYFRAMES := [
+	[0.0, 0.0, 0.0], [0.12, -0.7, -0.5], [0.25, 0.7, 0.5], [0.38, -0.6, -0.45], [0.51, 0.6, 0.45],
+	[0.64, -0.4, -0.3], [0.77, 0.4, 0.3], [0.9, -0.2, -0.15], [1.0, 0.0, 0.0]
+]
+# Pantallas de pausa y derrota de la web.
+const MENU_EYEBROW_COLOR := Color("d5a05e")
+const MENU_CENTER_COLOR := Color("111725c9")
+const PAUSE_OVERLAY_COLOR := Color(12.0 / 255.0, 15.0 / 255.0, 22.0 / 255.0, 0.16)
+const END_OVERLAY_COLOR := Color(0.133, 0.039, 0.071, 0.26)
+const END_OVERLAY_CENTER_COLOR := Color(0.329, 0.102, 0.137, 0.18)
+const FINAL_SCORE_BORDER_COLOR := Color("76614c")
+const FINAL_SCORE_BACKGROUND_COLOR := Color("14182465")
+# Paneles de ajustes y sala de pruebas (`#74634d` de borde).
+const DIALOG_PANEL_BORDER_COLOR := Color("74634d")
+const DIALOG_PANEL_COLOR := Color("161a26f5")
+const TEST_PANEL_COLOR := Color("161a2859")
+# Barra inferior de controles: teclas en ámbar y degradado oscuro hacia abajo.
+const CONTROLS_KEY_COLOR := "f1d39d"
+const CONTROLS_TEXT_COLOR := Color("dfd9ca")
+const CONTROLS_BACKDROP_COLOR := Color("080b1455")
+const CLOCK_COLOR := Color("f0e3c9")
 const WEAPON_SHORTCUT_BOX := 22.0
 const WEAPON_SHORTCUT_BORDER := Color("ffffff55")
 const WEAPON_SHORTCUT_BORDER_ACTIVE := Color("c79657")
@@ -159,10 +196,6 @@ var reduced_effects_enabled := false
 var records: RefCounted
 var run_record_rank := -1
 var records_label: Label
-var records_button: Button
-var records_screen: ColorRect
-var records_list_label: Label
-var records_center: CenterContainer
 var edge_fog: ColorRect
 var vignette: ColorRect
 var hint_panel: PanelContainer
@@ -187,7 +220,7 @@ var test_status_label: Label
 var energy_bar: ProgressBar
 var score_value_label: Label
 var clock_label: Label
-var controls_label: Label
+var controls_label: RichTextLabel
 var fps_label: Label
 var fps_overlay_visible := false
 var fps_refresh_timer := 0.0
@@ -196,6 +229,16 @@ var weapon_name_labels: Array[Label] = []
 var weapon_shortcut_boxes: Array[PanelContainer] = []
 var weapon_shortcut_labels: Array[Label] = []
 var vitals_panel: Panel
+var power_box: VBoxContainer
+var boost_panel: PanelContainer
+var boost_title: Label
+var focus_holder: Control
+var focus_panel: PanelContainer
+var focus_title: Label
+var armor_holder: Control
+var eyebrow_label: Label
+var final_score_panel: PanelContainer
+var final_score_caption: Label
 var hud_blur_material: ShaderMaterial
 var weapon_ammo_labels: Array[Label] = []
 var highlighted_weapon_index := -1
@@ -279,7 +322,7 @@ func _apply_hud_scale() -> void:
 
 # Control.scale estira el texto ya rasterizado y lo vuelve borroso. El HUD usa una fuente de sistema cuyo
 # sobremuestreo coincide con los píxeles reales por unidad del HUD, así los glifos se rasterizan a ese tamaño.
-func _add_hud_text_shadow(label: Label) -> void:
+func _add_hud_text_shadow(label: Control) -> void:
 	label.add_theme_color_override("font_shadow_color", HUD_TEXT_SHADOW_COLOR)
 	label.add_theme_constant_override("shadow_offset_x", 0)
 	label.add_theme_constant_override("shadow_offset_y", HUD_TEXT_SHADOW_OFFSET)
@@ -305,7 +348,7 @@ static func hud_font_oversampling(hud_scale: float, window: Window) -> float:
 func _apply_resolution_ui_scale() -> void:
 	var menu_scale := menu_scale_for_window(get_window().size, resolution_scale)
 	var viewport_size := get_viewport_rect().size
-	for center in [menu_center, settings_center, records_center]:
+	for center in [menu_center, settings_center]:
 		if center == null:
 			continue
 		center.scale = Vector2.ONE * menu_scale
@@ -591,13 +634,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		fps_overlay_visible = not fps_overlay_visible
 		fps_label.visible = fps_overlay_visible
 		fps_refresh_timer = 0.0
-	elif event.keycode == KEY_ESCAPE and records_screen.visible:
-		_close_records()
 	elif event.keycode == KEY_ESCAPE and settings_screen.visible:
 		_close_settings()
 	elif (event.keycode == KEY_ESCAPE or key_action == "pause") and started and not settings_screen.visible:
 		_set_paused(not paused)
-	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible and not records_screen.visible:
+	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible:
 		_start_game()
 	elif key_action == "dash" and started and not paused:
 		if player.try_start_dash():
@@ -681,9 +722,22 @@ func movement_keys_label() -> String:
 	return label
 
 func _refresh_controls_label() -> void:
-	if controls_label == null:
+	if controls_label == null or audio_manager == null:
 		return
-	controls_label.text = "%s MOVER   ·   CLIC IZQ. ATACAR   ·   CLIC DER. AUTOAPUNTAR   ·   %s DASH   ·   %s PAUSA" % [movement_keys_label(), audio_manager.get_key_label("dash"), audio_manager.get_key_label("pause")]
+	controls_label.text = controls_bbcode([
+		[movement_keys_label(), "MOVER"],
+		["CLIC IZQ.", "ATACAR"],
+		["CLIC DER.", "AUTOAPUNTAR"],
+		[audio_manager.get_key_label("dash"), "DASH"],
+		[audio_manager.get_key_label("pause"), "PAUSA"]
+	])
+
+# Barra de controles de la web: cada tecla en ámbar y más grande que su descripción, centrada.
+static func controls_bbcode(entries: Array) -> String:
+	var parts: PackedStringArray = []
+	for entry in entries:
+		parts.append("[color=#%s][font_size=14]%s[/font_size][/color] %s" % [CONTROLS_KEY_COLOR, entry[0], entry[1]])
+	return "[center]%s[/center]" % "      ".join(parts)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and started and not paused:
@@ -757,8 +811,11 @@ func _process(delta: float) -> void:
 		waves_item.visible = player.ufo_waves > 0
 		boost_bar.value = player.boost_timer
 		boost_bar.visible = player.boost_timer > 0.0
+		boost_panel.visible = boost_bar.visible
 		focus_bar.value = player.focus_charge
 		focus_bar.visible = player.focus_charge > 0.0
+		focus_holder.visible = focus_bar.visible
+		_sync_focus_meter_style()
 		_sync_boost_visuals()
 		_sync_aim_cursor()
 		_sync_edge_fog()
@@ -821,6 +878,38 @@ func _update_full_resource_feedback(delta: float) -> void:
 		armor_icons[index].visible = index < player.armor
 		armor_icons[index].modulate = base_color.lerp(Color("ffe0a1"), 0.42 * armor_pulse)
 	focus_bar.modulate = Color.WHITE.lerp(Color("d8bfff"), 0.38 * _get_full_resource_pulse(focus_feedback_timer))
+	var armor_shake := full_resource_shake(armor_feedback_timer)
+	armor_row.size = armor_row.get_combined_minimum_size()
+	armor_row.pivot_offset = armor_row.size / 2.0
+	armor_row.position = Vector2(armor_shake.x, 0.0)
+	armor_row.rotation_degrees = armor_shake.y
+	armor_holder.custom_minimum_size = armor_row.size
+	var focus_shake := full_resource_shake(focus_feedback_timer)
+	focus_panel.pivot_offset = focus_panel.size / 2.0
+	focus_panel.offset_left = focus_shake.x
+	focus_panel.offset_right = focus_shake.x
+	focus_panel.rotation_degrees = focus_shake.y
+	focus_holder.custom_minimum_size = focus_panel.get_combined_minimum_size()
+
+# Desplazamiento horizontal (x, px) y giro (y, grados) de la vibración al recoger un recurso lleno.
+static func full_resource_shake(remaining: float) -> Vector2:
+	var elapsed := FULL_RESOURCE_FEEDBACK_DURATION - remaining
+	if remaining <= 0.0 or elapsed >= FULL_RESOURCE_SHAKE_DURATION:
+		return Vector2.ZERO
+	var progress := elapsed / FULL_RESOURCE_SHAKE_DURATION
+	for index in range(1, FULL_RESOURCE_SHAKE_KEYFRAMES.size()):
+		var next_frame: Array = FULL_RESOURCE_SHAKE_KEYFRAMES[index]
+		if progress <= next_frame[0]:
+			var previous_frame: Array = FULL_RESOURCE_SHAKE_KEYFRAMES[index - 1]
+			var weight: float = (progress - float(previous_frame[0])) / (float(next_frame[0]) - float(previous_frame[0]))
+			return Vector2(lerpf(previous_frame[1], next_frame[1], weight), lerpf(previous_frame[2], next_frame[2], weight)) * FULL_RESOURCE_SHAKE_AMPLITUDE
+	return Vector2.ZERO
+
+# El medidor de Ultra Instinto se tiñe de lila claro mientras el efecto está activo, como `.focus-meter.active`.
+func _sync_focus_meter_style() -> void:
+	var active: bool = player.focus_active
+	focus_title.add_theme_color_override("font_color", FOCUS_TITLE_ACTIVE_COLOR if active else FOCUS_TITLE_COLOR)
+	(focus_bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = FOCUS_FILL_ACTIVE_COLOR if active else FOCUS_FILL_COLOR
 
 static func _get_full_resource_pulse(remaining: float) -> float:
 	if remaining <= 0.0:
@@ -869,14 +958,18 @@ func _style_menu_button(button: Button, primary: bool) -> void:
 		button.add_theme_stylebox_override(state_name, menu_button_style(primary, state_name))
 
 func _set_menu_title(text: String, large: bool) -> void:
+	if eyebrow_label != null:
+		eyebrow_label.hide()
 	title_label.text = text
 	var size := MENU_TITLE_SIZE if large else MENU_SUBTITLE_SIZE
 	title_label.add_theme_font_override("font", menu_font(size, 0.16))
 	title_label.add_theme_font_size_override("font_size", size)
 
-func _set_overlay_style(color: Color, radial: float) -> void:
+func _set_overlay_style(color: Color, radial: float, center_color: Color = MENU_CENTER_COLOR) -> void:
 	overlay.color = color
-	(overlay.material as ShaderMaterial).set_shader_parameter("radial", radial)
+	var backdrop := overlay.material as ShaderMaterial
+	backdrop.set_shader_parameter("radial", radial)
+	backdrop.set_shader_parameter("center_color", center_color)
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -946,6 +1039,13 @@ func _create_interface() -> void:
 	layout.custom_minimum_size = Vector2(760, 0)
 	layout.add_theme_constant_override("separation", 14)
 	menu_center.add_child(layout)
+	eyebrow_label = Label.new()
+	eyebrow_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eyebrow_label.add_theme_font_override("font", menu_font(16, 0.2))
+	eyebrow_label.add_theme_font_size_override("font_size", 16)
+	eyebrow_label.add_theme_color_override("font_color", MENU_EYEBROW_COLOR)
+	eyebrow_label.visible = false
+	layout.add_child(eyebrow_label)
 	title_label = Label.new()
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_color_override("font_color", Color("ede3d0"))
@@ -956,16 +1056,42 @@ func _create_interface() -> void:
 	help_label = Label.new()
 	help_label.text = ""
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help_label.add_theme_font_override("font", menu_font(19, 0.0))
 	help_label.add_theme_font_size_override("font_size", 19)
 	help_label.add_theme_color_override("font_color", Color("ded8cb"))
 	help_label.visible = false
 	layout.add_child(help_label)
+	# Recuadro «PUNTAJE FINAL» de la web (`.final-score`): líneas ámbar arriba y abajo, título espaciado y cifra grande.
+	final_score_panel = PanelContainer.new()
+	final_score_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	final_score_panel.visible = false
+	var final_score_style := StyleBoxFlat.new()
+	final_score_style.bg_color = FINAL_SCORE_BACKGROUND_COLOR
+	final_score_style.border_color = FINAL_SCORE_BORDER_COLOR
+	final_score_style.border_width_top = 1
+	final_score_style.border_width_bottom = 1
+	final_score_style.content_margin_left = 34
+	final_score_style.content_margin_right = 34
+	final_score_style.content_margin_top = 10
+	final_score_style.content_margin_bottom = 10
+	final_score_panel.add_theme_stylebox_override("panel", final_score_style)
+	layout.add_child(final_score_panel)
+	var final_score_stack := VBoxContainer.new()
+	final_score_stack.add_theme_constant_override("separation", 4)
+	final_score_panel.add_child(final_score_stack)
+	final_score_caption = Label.new()
+	final_score_caption.text = "PUNTAJE FINAL"
+	final_score_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	final_score_caption.add_theme_font_override("font", menu_font(14, 0.2))
+	final_score_caption.add_theme_font_size_override("font_size", 14)
+	final_score_caption.add_theme_color_override("font_color", Color("c1ac89"))
+	final_score_stack.add_child(final_score_caption)
 	final_score_label = Label.new()
 	final_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	final_score_label.add_theme_font_size_override("font_size", 30)
+	final_score_label.add_theme_font_override("font", menu_font(40, 0.08))
+	final_score_label.add_theme_font_size_override("font_size", 40)
 	final_score_label.add_theme_color_override("font_color", Color("f1cf8c"))
-	final_score_label.visible = false
-	layout.add_child(final_score_label)
+	final_score_stack.add_child(final_score_label)
 	records_label = Label.new()
 	records_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	records_label.add_theme_font_size_override("font_size", 17)
@@ -995,12 +1121,6 @@ func _create_interface() -> void:
 	test_room_button.visible = true
 	test_room_button.pressed.connect(_start_test_room)
 	layout.add_child(test_room_button)
-	records_button = Button.new()
-	records_button.text = "RÉCORDS"
-	_style_menu_button(records_button, false)
-	records_button.visible = true
-	records_button.pressed.connect(_open_records)
-	layout.add_child(records_button)
 	settings_button = Button.new()
 	settings_button.text = "AJUSTES"
 	_style_menu_button(settings_button, false)
@@ -1036,9 +1156,13 @@ func _create_interface() -> void:
 		vitals_row.add_child(heart)
 		health_icons.append(heart)
 	var pickup_cell := PICKUP_ATLAS.get_size() / 4
+	# El contenedor deja mover y girar `armor_row` para la vibración sin que el HBox del HUD recoloque los iconos.
+	armor_holder = Control.new()
+	armor_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals_row.add_child(armor_holder)
 	armor_row = HBoxContainer.new()
 	armor_row.add_theme_constant_override("separation", ARMOR_ICON_SEPARATION)
-	vitals_row.add_child(armor_row)
+	armor_holder.add_child(armor_row)
 	for _index in 3:
 		var armor_icon := TextureRect.new()
 		var armor_texture := AtlasTexture.new()
@@ -1063,36 +1187,7 @@ func _create_interface() -> void:
 	candies_label = candies_item.get_child(1) as Label
 	waves_item = _create_resource_item(resources_row, null, 0, 0, "Ondas expansivas")
 	waves_label = waves_item.get_child(1) as Label
-	boost_bar = ProgressBar.new()
-	boost_bar.anchor_left = 0.5
-	boost_bar.anchor_right = 0.5
-	boost_bar.offset_left = -90.0
-	boost_bar.offset_top = 8.0
-	boost_bar.offset_right = 90.0
-	boost_bar.offset_bottom = 23.0
-	boost_bar.custom_minimum_size = Vector2(180, 15)
-	boost_bar.max_value = 14.0
-	boost_bar.show_percentage = false
-	boost_bar.visible = false
-	boost_bar.tooltip_text = "Duración del subidón"
-	_style_meter(boost_bar, Color("e9a95c"))
-	hud_root.add_child(boost_bar)
-	gameplay_hud.append(boost_bar)
-	focus_bar = ProgressBar.new()
-	focus_bar.anchor_left = 0.5
-	focus_bar.anchor_right = 0.5
-	focus_bar.offset_left = -90.0
-	focus_bar.offset_top = 31.0
-	focus_bar.offset_right = 90.0
-	focus_bar.offset_bottom = 43.0
-	focus_bar.custom_minimum_size = Vector2(180, 12)
-	focus_bar.max_value = 100.0
-	focus_bar.show_percentage = false
-	focus_bar.visible = false
-	focus_bar.tooltip_text = "Carga de Ultra Instinto"
-	_style_meter(focus_bar, Color("b994e8"))
-	hud_root.add_child(focus_bar)
-	gameplay_hud.append(focus_bar)
+	_create_power_indicators(hud_root)
 	energy_bar = ProgressBar.new()
 	energy_bar.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_ENERGY_TOP)
 	energy_bar.custom_minimum_size = Vector2(LEFT_HUD_PANEL_WIDTH - 2.0 * LEFT_HUD_PANEL_PADDING_X, 5)
@@ -1112,7 +1207,6 @@ func _create_interface() -> void:
 	_create_inventory_hud(hud_root)
 	_create_test_room_panel(hud_root)
 	_create_settings_screen(layer)
-	_create_records_screen(layer)
 	_set_gameplay_hud_visible(false)
 	_sync_boost_visuals()
 	_sync_aim_cursor()
@@ -1224,6 +1318,89 @@ func _sync_boost_visuals() -> void:
 	if fill != null:
 		fill.bg_color = Color("dfbd7f") * (1.45 if active else 1.0)
 
+func _create_power_indicators(layer: Control) -> void:
+	power_box = VBoxContainer.new()
+	power_box.name = "PowerIndicators"
+	power_box.anchor_left = 0.5
+	power_box.anchor_right = 0.5
+	power_box.offset_left = -POWER_PANEL_WIDTH / 2.0
+	power_box.offset_right = POWER_PANEL_WIDTH / 2.0
+	power_box.offset_top = POWER_PANEL_TOP
+	power_box.add_theme_constant_override("separation", 8)
+	power_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(power_box)
+	gameplay_hud.append(power_box)
+	boost_panel = PanelContainer.new()
+	boost_panel.name = "BoostPanel"
+	boost_panel.add_theme_stylebox_override("panel", _power_panel_style(false, Vector2(12, 8)))
+	boost_panel.material = _hud_panel_material()
+	boost_panel.visible = false
+	boost_panel.tooltip_text = "Duración del frenesí"
+	power_box.add_child(boost_panel)
+	var boost_content := VBoxContainer.new()
+	boost_content.add_theme_constant_override("separation", 6)
+	boost_panel.add_child(boost_content)
+	boost_title = _power_title("FRENESÍ", 16, 2, BOOST_TITLE_COLOR)
+	boost_content.add_child(boost_title)
+	boost_bar = _create_power_bar(14.0, BOOST_TRACK_COLOR, BOOST_FILL_COLOR, true)
+	boost_content.add_child(boost_bar)
+	focus_holder = Control.new()
+	focus_holder.name = "FocusHolder"
+	focus_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_holder.visible = false
+	power_box.add_child(focus_holder)
+	focus_panel = PanelContainer.new()
+	focus_panel.name = "FocusPanel"
+	focus_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	focus_panel.add_theme_stylebox_override("panel", _power_panel_style(true, Vector2(10, 7)))
+	focus_panel.material = _hud_panel_material()
+	focus_panel.tooltip_text = "Carga de Ultra Instinto"
+	focus_holder.add_child(focus_panel)
+	var focus_content := VBoxContainer.new()
+	focus_content.add_theme_constant_override("separation", 5)
+	focus_panel.add_child(focus_content)
+	focus_title = _power_title("ULTRA INSTINTO", 14, 1, FOCUS_TITLE_COLOR)
+	focus_content.add_child(focus_title)
+	focus_bar = _create_power_bar(100.0, FOCUS_TRACK_COLOR, FOCUS_FILL_COLOR, false)
+	focus_content.add_child(focus_bar)
+	focus_holder.custom_minimum_size = focus_panel.get_combined_minimum_size()
+
+func _power_panel_style(with_top_border: bool, margins: Vector2) -> StyleBoxFlat:
+	var style := _hud_panel_style(false)
+	style.border_width_top = 1 if with_top_border else 0
+	style.border_color = FOCUS_PANEL_BORDER_COLOR
+	style.content_margin_left = margins.x
+	style.content_margin_right = margins.x
+	style.content_margin_top = margins.y
+	style.content_margin_bottom = margins.y
+	return style
+
+func _power_title(text: String, font_size: int, spacing: int, color: Color) -> Label:
+	var title := Label.new()
+	title.text = text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", _hud_spaced_font(spacing))
+	title.add_theme_font_size_override("font_size", font_size)
+	title.add_theme_color_override("font_color", color)
+	return title
+
+func _create_power_bar(max_value: float, track_color: Color, fill_color: Color, rounded: bool) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(0, 5)
+	bar.max_value = max_value
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var track := StyleBoxFlat.new()
+	track.bg_color = track_color
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	if rounded:
+		track.set_corner_radius_all(3)
+		fill.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", track)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
 func _hud_panel_style(with_margins: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = HUD_PANEL_COLOR
@@ -1251,11 +1428,14 @@ static func _shortcut_box_style(active: bool) -> StyleBoxFlat:
 	style.set_content_margin_all(0)
 	return style
 
+func _hud_spaced_font(spacing: int) -> Font:
+	var spaced_font := FontVariation.new()
+	spaced_font.base_font = hud_font
+	spaced_font.spacing_glyph = spacing
+	return spaced_font
+
 func _hud_heading_font() -> Font:
-	var heading_font := FontVariation.new()
-	heading_font.base_font = hud_font
-	heading_font.spacing_glyph = HUD_HEADING_SPACING
-	return heading_font
+	return _hud_spaced_font(HUD_HEADING_SPACING)
 
 func _create_inventory_hud(layer: Control) -> void:
 	var panel_style := _hud_panel_style(true)
@@ -1345,11 +1525,12 @@ func _create_inventory_hud(layer: Control) -> void:
 	clock_label.offset_left = -174.0
 	clock_label.offset_right = -22.0
 	clock_label.offset_top = 102.0
-	clock_label.offset_bottom = 124.0
+	clock_label.offset_bottom = 128.0
+	clock_label.add_theme_font_override("font", _hud_spaced_font(1))
+	clock_label.add_theme_color_override("font_color", CLOCK_COLOR)
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock_label.text = format_game_clock(0.0)
-	clock_label.add_theme_font_size_override("font_size", 13)
-	clock_label.add_theme_color_override("font_color", Color("e8dfce"))
+	clock_label.add_theme_font_size_override("font_size", 18)
 	layer.add_child(clock_label)
 	gameplay_hud.append(clock_label)
 	fps_label = Label.new()
@@ -1368,7 +1549,7 @@ func _create_inventory_hud(layer: Control) -> void:
 	fps_label.tooltip_text = "Fotogramas por segundo · F3 / O"
 	fps_label.visible = false
 	layer.add_child(fps_label)
-	controls_label = Label.new()
+	controls_label = RichTextLabel.new()
 	controls_label.anchor_left = 0.0
 	controls_label.anchor_right = 1.0
 	controls_label.anchor_top = 1.0
@@ -1377,14 +1558,38 @@ func _create_inventory_hud(layer: Control) -> void:
 	controls_label.offset_right = -20.0
 	controls_label.offset_top = -54.0
 	controls_label.offset_bottom = -8.0
-	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls_label.text = "WASD MOVER   ·   CLIC IZQ. ATACAR Y APUNTAR   ·   SHIFT ULTRA INSTINTO   ·   CLIC DER. AUTOAPUNTAR\nESPACIO DASH   ·   E USAR DULCE   ·   R USAR ONDA EXPANSIVA   ·   RUEDA / 1–9 CAMBIAR ARMA   ·   Q CURARSE   ·   P / ESC PAUSA"
+	controls_label.bbcode_enabled = true
+	controls_label.scroll_active = false
+	controls_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls_label.visible = false
-	controls_label.add_theme_font_size_override("font_size", 12)
-	controls_label.add_theme_color_override("font_color", Color("ded8cb"))
+	controls_label.add_theme_font_size_override("normal_font_size", 12)
+	controls_label.add_theme_color_override("default_color", CONTROLS_TEXT_COLOR)
 	_add_hud_text_shadow(controls_label)
+	# Degradado oscuro hacia abajo detrás de la barra, como `.controls` de la web.
+	var backdrop_gradient := Gradient.new()
+	backdrop_gradient.colors = PackedColorArray([Color(CONTROLS_BACKDROP_COLOR, 0.0), CONTROLS_BACKDROP_COLOR])
+	var backdrop_texture := GradientTexture2D.new()
+	backdrop_texture.gradient = backdrop_gradient
+	backdrop_texture.fill_from = Vector2(0.0, 0.0)
+	backdrop_texture.fill_to = Vector2(0.0, 1.0)
+	backdrop_texture.width = 4
+	backdrop_texture.height = 64
+	var controls_backdrop := TextureRect.new()
+	controls_backdrop.name = "ControlsBackdrop"
+	controls_backdrop.texture = backdrop_texture
+	controls_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	controls_backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+	controls_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls_backdrop.show_behind_parent = true
+	controls_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	controls_backdrop.offset_left = -20.0
+	controls_backdrop.offset_right = 20.0
+	controls_backdrop.offset_top = -26.0
+	controls_backdrop.offset_bottom = 8.0
+	controls_label.add_child(controls_backdrop)
 	layer.add_child(controls_label)
 	gameplay_hud.append(controls_label)
+	_refresh_controls_label()
 	hint_panel = PanelContainer.new()
 	hint_panel.name = "HintPanel"
 	hint_panel.anchor_left = 0.5
@@ -1435,14 +1640,29 @@ func _create_test_room_panel(layer: Control) -> void:
 	test_panel.offset_top = 136.0
 	test_panel.offset_bottom = 402.0
 	test_panel.visible = false
+	test_panel.add_theme_stylebox_override("panel", _dialog_panel_style(TEST_PANEL_COLOR, 18, 18))
+	test_panel.material = _hud_panel_material()
 	layer.add_child(test_panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	test_panel.add_child(content)
+	var eyebrow := Label.new()
+	eyebrow.text = "HERRAMIENTA DE DESARROLLO"
+	eyebrow.add_theme_font_override("font", _hud_spaced_font(2))
+	eyebrow.add_theme_font_size_override("font_size", 11)
+	eyebrow.add_theme_color_override("font_color", MENU_EYEBROW_COLOR)
+	content.add_child(eyebrow)
 	var heading := Label.new()
 	heading.text = "SALA DE PRUEBAS"
-	heading.add_theme_font_size_override("font_size", 20)
+	heading.add_theme_font_override("font", _hud_spaced_font(2))
+	heading.add_theme_font_size_override("font_size", 24)
 	content.add_child(heading)
+	var description := Label.new()
+	description.text = "Genera enemigos cerca del jugador. Empiezas con recursos de prueba; la progresión normal está desactivada."
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_font_size_override("font_size", 12)
+	description.add_theme_color_override("font_color", Color("bcb5aa"))
+	content.add_child(description)
 	test_enemy_select = OptionButton.new()
 	for index in TEST_ENEMY_IDS.size():
 		test_enemy_select.add_item(TEST_ENEMY_LABELS[index])
@@ -1470,12 +1690,27 @@ func _create_test_room_panel(layer: Control) -> void:
 	test_status_label = Label.new()
 	test_status_label.text = "Genera personajes cerca del jugador."
 	test_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	test_status_label.add_theme_font_size_override("font_size", 12)
+	test_status_label.add_theme_color_override("font_color", Color("e8c58b"))
 	content.add_child(test_status_label)
+
+# Panel de ajustes y sala de pruebas de la web: borde ámbar `#74634d` y fondo translúcido.
+func _dialog_panel_style(color: Color, margin_x: int, margin_y: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = DIALOG_PANEL_BORDER_COLOR
+	style.set_border_width_all(1)
+	style.content_margin_left = margin_x
+	style.content_margin_right = margin_x
+	style.content_margin_top = margin_y
+	style.content_margin_bottom = margin_y
+	return style
 
 func _create_settings_screen(layer: CanvasLayer) -> void:
 	settings_screen = ColorRect.new()
 	settings_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	settings_screen.color = Color(0.035, 0.04, 0.075, 0.96)
+	settings_screen.color = Color("0d1018ed")
+	settings_screen.material = _hud_panel_material()
 	settings_screen.mouse_filter = Control.MOUSE_FILTER_STOP
 	settings_screen.visible = false
 	layer.add_child(settings_screen)
@@ -1485,6 +1720,7 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	settings_screen.add_child(settings_center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(520, 0)
+	panel.add_theme_stylebox_override("panel", _dialog_panel_style(DIALOG_PANEL_COLOR, 22, 18))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(520, 640)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1496,8 +1732,9 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	var heading := Label.new()
 	heading.text = "AJUSTES"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 32)
-	heading.add_theme_color_override("font_color", Color("d7b9a0"))
+	heading.add_theme_font_override("font", menu_font(28, 0.16))
+	heading.add_theme_font_size_override("font_size", 28)
+	heading.add_theme_color_override("font_color", Color("ede3d0"))
 	content.add_child(heading)
 	var audio_section := _add_settings_section(content, "AUDIO")
 	_add_volume_slider(audio_section, "MÚSICA", "music")
@@ -1513,8 +1750,8 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_graphics_selector(display_section, "ESCALA DE RESOLUCIÓN", "resolution_scale", ["100%", "75%", "50%"], [1.0, 0.75, 0.5])
 	var effects_section := _add_settings_section(content, "EFECTOS VISUALES")
 	_add_settings_toggle(effects_section, "Resplandor de Ultra Instinto", "focus_glow", focus_glow_enabled)
-	_add_settings_toggle(effects_section, "Resplandor de Subidón", "boost_glow", boost_glow_enabled)
-	_add_settings_toggle(effects_section, "Aura de Subidón en el jugador", "boost_aura", boost_aura_enabled)
+	_add_settings_toggle(effects_section, "Resplandor de Frenesí", "boost_glow", boost_glow_enabled)
+	_add_settings_toggle(effects_section, "Aura de Frenesí en el jugador", "boost_aura", boost_aura_enabled)
 	_add_settings_toggle(effects_section, "Destello de realidad", "reality_flash", reality_flash_enabled)
 	_add_settings_toggle(effects_section, "Hojas de otoño", "autumn_leaves", audio_manager.get_display_option("autumn_leaves"))
 	_add_settings_toggle(effects_section, "Niebla de los bordes", "edge_fog", edge_fog_enabled)
@@ -1598,51 +1835,6 @@ func _open_settings() -> void:
 
 func _close_settings() -> void:
 	settings_screen.hide()
-
-func _create_records_screen(layer: CanvasLayer) -> void:
-	records_screen = ColorRect.new()
-	records_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	records_screen.color = Color(0.035, 0.04, 0.075, 0.96)
-	records_screen.mouse_filter = Control.MOUSE_FILTER_STOP
-	records_screen.visible = false
-	layer.add_child(records_screen)
-	records_center = CenterContainer.new()
-	records_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	records_center.resized.connect(_apply_resolution_ui_scale)
-	records_screen.add_child(records_center)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(520, 0)
-	column.add_theme_constant_override("separation", 18)
-	records_center.add_child(column)
-	var heading := Label.new()
-	heading.text = "RÉCORDS"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_override("font", menu_font(MENU_SUBTITLE_SIZE, 0.16))
-	heading.add_theme_font_size_override("font_size", MENU_SUBTITLE_SIZE)
-	heading.add_theme_color_override("font_color", Color("ede3d0"))
-	column.add_child(heading)
-	records_list_label = Label.new()
-	records_list_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	records_list_label.add_theme_font_size_override("font_size", 22)
-	records_list_label.add_theme_color_override("font_color", Color("d9c49a"))
-	column.add_child(records_list_label)
-	var back_button := Button.new()
-	back_button.text = "VOLVER"
-	_style_menu_button(back_button, false)
-	back_button.pressed.connect(_close_records)
-	column.add_child(back_button)
-
-func _open_records() -> void:
-	records_list_label.text = records_screen_text()
-	records_screen.show()
-
-func _close_records() -> void:
-	records_screen.hide()
-
-func records_screen_text() -> String:
-	if records.entries.is_empty():
-		return "Todavía no hay partidas registradas."
-	return "MEJORES PARTIDAS\n%s" % records.format_lines(-1)
 
 func _quit_game() -> void:
 	get_tree().quit()
@@ -1904,10 +2096,8 @@ func _start_game(start_test_mode: bool = false) -> void:
 	help_label.text = ""
 	help_label.hide()
 	controls_label.show()
-	final_score_label.hide()
+	final_score_panel.hide()
 	records_label.hide()
-	records_screen.hide()
-	records_button.hide()
 	menu_button.hide()
 	test_room_button.hide()
 	settings_button.hide()
@@ -2095,15 +2285,13 @@ func _return_to_menu() -> void:
 	help_label.hide()
 	controls_label.hide()
 	_set_gameplay_hud_visible(false)
-	final_score_label.hide()
+	final_score_panel.hide()
 	records_label.hide()
 	action_button.text = "COMENZAR"
 	menu_button.hide()
 	test_room_button.visible = true
 	settings_button.show()
 	exit_button.show()
-	records_button.show()
-	records_screen.hide()
 	_set_overlay_style(MENU_OVERLAY_COLOR, 1.0)
 	overlay.show()
 	_spawn_menu_preview_kids()
@@ -2626,7 +2814,7 @@ func hint_text(hint_id: String) -> String:
 		"weapons":
 			return "ARMAS · Rueda del mouse o teclas 1–9 para cambiar de arma"
 		"candy":
-			return "DULCE · %s lo usa: energía completa y Subidón durante 14 s" % audio_manager.get_key_label("candy")
+			return "DULCE · %s lo usa: energía completa y Frenesí durante 14 s" % audio_manager.get_key_label("candy")
 		"medkit":
 			return "BOTIQUÍN · %s lo usa y recupera hasta 2 corazones" % audio_manager.get_key_label("medkit")
 		"vest":
@@ -3284,15 +3472,14 @@ func on_player_hit() -> void:
 			records_label.hide()
 		else:
 			_refresh_records_label(run_record_rank)
-		final_score_label.text = "PUNTAJE FINAL\n%s" % format_score(score)
-		final_score_label.show()
+		final_score_label.text = format_score(score)
+		final_score_panel.show()
 		action_button.text = "VOLVER A INTENTAR"
 		menu_button.show()
 		test_room_button.hide()
-		records_button.hide()
 		settings_button.hide()
 		exit_button.show()
-		_set_overlay_style(Color(0.32, 0.035, 0.045, 0.26), 0.0)
+		_set_overlay_style(END_OVERLAY_COLOR, 1.0, END_OVERLAY_CENTER_COLOR)
 		overlay.show()
 		_sync_boost_visuals()
 		_sync_aim_cursor()
@@ -3412,7 +3599,6 @@ func _set_paused(value: bool) -> void:
 	player.active = not value
 	test_panel.visible = test_mode and started and not value and not over
 	settings_button.visible = value
-	records_button.visible = false
 	exit_button.visible = value and started and not over
 	pause_restart_button.visible = value and started and not over
 	menu_button.visible = value and started and not over
@@ -3431,11 +3617,13 @@ func _set_paused(value: bool) -> void:
 		if player_flame != null:
 			remove_player_flame(player_flame)
 		_set_menu_title("PAUSA", false)
+		eyebrow_label.text = "NOCHE EN PAUSA"
+		eyebrow_label.show()
 		records_label.hide()
-		help_label.text = "La partida está en pausa."
+		help_label.text = "Pulsa ESC o %s para continuar" % audio_manager.get_key_label("pause")
 		help_label.show()
 		action_button.text = "REANUDAR"
-		_set_overlay_style(Color(0.035, 0.04, 0.075, 0.26), 0.0)
+		_set_overlay_style(PAUSE_OVERLAY_COLOR, 0.0)
 		overlay.show()
 	else:
 		overlay.hide()

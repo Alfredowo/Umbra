@@ -17,7 +17,7 @@ const ui = {
   musicVolume: document.querySelector('#music-volume'), effectsVolume: document.querySelector('#effects-volume'), masterVolume: document.querySelector('#master-volume'),
   musicVolumeValue: document.querySelector('#music-volume-value'), effectsVolumeValue: document.querySelector('#effects-volume-value'), masterVolumeValue: document.querySelector('#master-volume-value'),
   hearts: document.querySelector('#hearts'), armorIcons: document.querySelector('#armor-icons'), fill: document.querySelector('#energy-fill'),
-  focusMeter: document.querySelector('#focus-meter'), focusValue: document.querySelector('#focus-value'), focusFill: document.querySelector('#focus-fill'), focusTrack: document.querySelector('#focus-track'), focusMode: document.querySelector('#focus-mode'),
+  focusMeter: document.querySelector('#focus-meter'), focusFill: document.querySelector('#focus-fill'), focusTrack: document.querySelector('#focus-track'),
   weaponList: document.querySelector('#weapon-list'), resourceItems: document.querySelector('#resource-items'), candy: document.querySelector('#candy-count'), candyItem: document.querySelector('#candy-item'), ufoWaves: document.querySelector('#ufo-wave-count'), ufoWaveItem: document.querySelector('#ufo-wave-item'), heals: document.querySelector('#heal-count'), healItem: document.querySelector('#heal-item'), score: document.querySelector('#score-value'), clock: document.querySelector('#clock')
 };
 const localTestRoom = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
@@ -153,10 +153,8 @@ function updateHud() {
   const focusActive = state.active && !state.over && state.focusActive && !state.paused && p.focus > 0;
   ui.focusMeter.hidden = p.focus <= 0;
   ui.focusMeter.classList.toggle('active', focusActive);
-  ui.focusValue.textContent = Math.ceil(p.focus) + '%';
   ui.focusFill.style.width = (p.focus / FOCUS_METER_MAX * 100) + '%';
   ui.focusTrack.setAttribute('aria-valuenow', String(Math.round(p.focus)));
-  ui.focusMode.textContent = focusActive ? 'ULTRA INSTINTO ACTIVO' : p.focus > 0 ? 'MANTÉN SHIFT' : 'RECOGE DULCE ESPECIAL';
   ui.candy.textContent = 'x ' + p.candy; ui.candyItem.setAttribute('aria-label', `Dulces: ${p.candy}`); ui.candyItem.hidden = p.candy <= 0;
   ui.ufoWaves.textContent = 'x ' + p.ufoWaves; ui.ufoWaveItem.setAttribute('aria-label', `Ondas expansivas: ${p.ufoWaves}`); ui.ufoWaveItem.hidden = p.ufoWaves <= 0;
   ui.heals.textContent = 'x ' + p.heals; ui.healItem.setAttribute('aria-label', `Curaciones: ${p.heals}`); ui.healItem.hidden = p.heals <= 0;
