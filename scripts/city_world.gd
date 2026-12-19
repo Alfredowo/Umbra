@@ -18,7 +18,6 @@ const EXTERIOR_MARGIN := 640.0
 const EXTERIOR_FLOOR_TILE := 150.0
 const EXTERIOR_COLOR := Color("151622")
 const STREET_OVERLAY_COLOR := Color("1b1a2c82")
-const EXTERIOR_STREET_COLOR := STREET_OVERLAY_COLOR
 const ROOF_OCCLUSION_HEIGHT := 32.0
 const ROOF_OCCLUSION_TOP_OFFSET := 0.0
 const ACTOR_FOOT_OVERLAP_START := 10.0
@@ -108,13 +107,7 @@ static func exterior_ground_rect() -> Rect2:
 	return Rect2(Vector2(-EXTERIOR_MARGIN, -EXTERIOR_MARGIN), MAP_SIZE + Vector2(EXTERIOR_MARGIN, EXTERIOR_MARGIN) * 2.0)
 
 static func asphalt_rect() -> Rect2:
-	return Rect2(Vector2.ZERO, MAP_SIZE + Vector2(STREET_WIDTH, STREET_WIDTH))
-
-static func exterior_street_rects() -> Array[Rect2]:
-	return [
-		Rect2(0, MAP_SIZE.y, MAP_SIZE.x + STREET_WIDTH, STREET_WIDTH),
-		Rect2(MAP_SIZE.x, 0, STREET_WIDTH, MAP_SIZE.y + STREET_WIDTH)
-	]
+	return Rect2(Vector2.ZERO, MAP_SIZE)
 
 static func terminal_street_rects() -> Array[Rect2]:
 	return [
@@ -439,10 +432,6 @@ func _draw() -> void:
 		for x in range(sectors.position.x, sectors.end.x):
 			for y in range(sectors.position.y, sectors.end.y):
 				_draw_sector_surface(Vector2i(x, y))
-		for strip in exterior_street_rects():
-			var visible_strip: Rect2 = strip.intersection(covered_bounds).intersection(asphalt_rect())
-			if visible_strip.has_area():
-				_draw_repeating_tile(ASPHALT, visible_strip, Vector2(256, 256))
 		for x in range(sectors.position.x, sectors.end.x):
 			for y in range(sectors.position.y, sectors.end.y):
 				_draw_sector_streets(Vector2i(x, y))
@@ -453,7 +442,6 @@ func _draw() -> void:
 		_draw_lights(covered_bounds)
 		_draw_houses_and_decorations(covered_bounds)
 		_draw_terminal_streets(covered_bounds)
-	_draw_exterior_street(covered_bounds)
 	_draw_map_boundary(covered_bounds)
 
 func _draw_sector_surface(sector: Vector2i) -> void:
@@ -481,25 +469,6 @@ func _draw_block_tint(sectors: Rect2i) -> void:
 			var origin := Vector2(column, row) * BLOCK_SIZE
 			var inset := Vector2(STREET_WIDTH + 9.0, STREET_WIDTH + 10.0)
 			draw_rect(Rect2(origin + inset, Vector2.ONE * (BLOCK_SIZE - STREET_WIDTH - 20.0)), Color("62604a20"))
-
-func _draw_exterior_street(visible_rect: Rect2) -> void:
-	var edge := Color("8b74645c")
-	var shadow := Color("1117229c")
-	var width := MAP_SIZE.x
-	var height := MAP_SIZE.y
-	for rect in exterior_street_rects():
-		if rect.intersects(visible_rect):
-			draw_rect(rect, EXTERIOR_STREET_COLOR)
-	var edge_and_shadow := [
-		{"rect": Rect2(0, height + STREET_WIDTH - 3, width + STREET_WIDTH, 3), "color": edge},
-		{"rect": Rect2(0, height + STREET_WIDTH - 8, width + STREET_WIDTH, 2), "color": shadow},
-		{"rect": Rect2(width + STREET_WIDTH - 3, 0, 3, height + STREET_WIDTH), "color": edge},
-		{"rect": Rect2(width + STREET_WIDTH - 8, 0, 2, height + STREET_WIDTH), "color": shadow},
-	]
-	for item in edge_and_shadow:
-		var rect: Rect2 = item["rect"]
-		if rect.intersects(visible_rect):
-			draw_rect(rect, item["color"])
 
 func _draw_map_boundary(visible_rect: Rect2) -> void:
 	var top := Rect2(Vector2.ZERO, Vector2(MAP_SIZE.x, 5.0))

@@ -13,26 +13,26 @@ Este documento describe las reglas actuales del prototipo. Los valores son pará
 | Ultra Instinto | Mantener Shift (configurable) cuando haya carga |
 | Dash | Espacio (configurable); inicia en la última dirección de movimiento y se puede redirigir mientras dura |
 | Consumir dulce | E (configurable) |
-| Usar onda OVNI (un solo uso por pickup) | R (configurable) |
+| Usar onda expansiva (un solo uso por pickup) | R (configurable) |
 | Cambiar arma | Rueda del mouse o teclas 1–9 (fijas); solo armas cuerpo a cuerpo o con munición |
 | Curarse | Q (configurable) |
 | Pausar | Escape (fija) o `P` (configurable) en la versión web y Godot |
 
 ### Configuración de teclas (Godot)
 
-AJUSTES → CONTROLES permite reasignar mover (arriba, izquierda, abajo, derecha), dash, dulce, curarse, onda OVNI, Ultra Instinto y pausa. Al pulsar una acción, la siguiente tecla queda asignada; `Esc` cancela. Si otra acción ya usa esa tecla, ambas intercambian teclas. Las teclas `Esc`, `Enter`, `F3`, `O`, `F11` y `1`–`9`, y los botones del mouse, son fijas. Los textos de la guía y de las indicaciones usan las teclas vigentes. **RESTABLECER TECLAS** devuelve las predeterminadas.
+AJUSTES → CONTROLES permite reasignar mover (arriba, izquierda, abajo, derecha), dash, dulce, curarse, onda expansiva, Ultra Instinto y pausa. Al pulsar una acción, la siguiente tecla queda asignada; `Esc` cancela. Si otra acción ya usa esa tecla, ambas intercambian teclas. Las teclas `Esc`, `Enter`, `F3`, `O`, `F11` y `1`–`9`, y los botones del mouse, son fijas. Los textos de la guía y de las indicaciones usan las teclas vigentes. **RESTABLECER TECLAS** devuelve las predeterminadas.
 
 ### Selector de armas (Godot)
 
-El panel de armas y la rueda del mouse solo ofrecen puños, la navaja (si se tiene) y las armas de fuego con munición; las teclas `1`–`9` siguen la misma regla. Si el arma equipada se queda sin munición, su fila permanece visible con el contador en rojo y el ataque usa los puños hasta que se cambie de arma. Al recoger un arma nueva su fila parpadea con **¡NUEVA!**, y al recoger munición muestra **+N**.
+El panel de armas muestra siempre todas las armas obtenidas. La rueda del mouse y las teclas `1`–`9` solo eligen puños, la navaja (si se tiene) y las armas de fuego con munición; un arma sin munición sigue en el panel, con el nombre atenuado y el contador en rojo, pero no se puede seleccionar. Si el arma equipada se queda sin munición, el ataque usa los puños hasta que se cambie de arma. Al recoger un arma nueva su fila parpadea con **¡NUEVA!**, y al recoger munición muestra **+N**.
 
 ### Indicaciones contextuales (Godot)
 
-Aparecen sobre la guía de controles, una a la vez durante 6 s (hasta 3 en cola), la primera vez que surge una mecánica: dash (a los 8 s si aún no se usó), autoapuntado (al conectar el primer golpe), cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda OVNI, arma sin munición y energía agotada. Usar la mecánica antes del aviso la marca como aprendida. Se guardan entre partidas, no aparecen en la sala de pruebas y se desactivan o reinician en AJUSTES → CONTROLES. La guía permanente muestra solo mover, atacar, autoapuntar, dash y pausa.
+Aparecen sobre la guía de controles, una a la vez durante 6 s (hasta 3 en cola), la primera vez que surge una mecánica: dash (a los 8 s si aún no se usó), autoapuntado (al conectar el primer golpe), cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda expansiva, arma sin munición y energía agotada. Usar la mecánica antes del aviso la marca como aprendida. Se guardan entre partidas, no aparecen en la sala de pruebas y se desactivan o reinician en AJUSTES → CONTROLES. La guía permanente muestra solo mover, atacar, autoapuntar, dash y pausa.
 
 ### Récords (Godot)
 
-Las partidas normales conservan las 5 mejores (puntaje, tiempo resistido y bajas) en un archivo propio del usuario. Se ordenan por puntaje y, con igualdad, por tiempo; una partida sin puntos no cuenta y la sala de pruebas no registra. El menú principal y la pantalla de derrota muestran la lista; la derrota marca la partida actual y avisa **¡NUEVO RÉCORD!** o su posición.
+Las partidas normales conservan las 5 mejores (puntaje, tiempo resistido y bajas) en un archivo propio del usuario. Se ordenan por puntaje y, con igualdad, por tiempo; una partida sin puntos no cuenta y la sala de pruebas no registra. El menú principal tiene un botón **RÉCORDS** que abre la lista en su propia pantalla (Esc o **VOLVER** la cierran); la pantalla de derrota también la muestra y marca la partida actual y avisa **¡NUEVO RÉCORD!** o su posición.
 
 Al iniciar la partida, el jugador mira hacia el frente de la escena. La velocidad diagonal se normaliza para que no supere la velocidad cardinal. El mouse sirve para apuntar independientemente del movimiento. Mantener clic permite repetir ataques de armas de disparo al terminar cada enfriamiento; los puños y la navaja requieren una nueva pulsación.
 
@@ -82,8 +82,8 @@ Al comenzar una partida, el jugador aparece en `(MAP.width / 2, MAP.height / 2)`
 - Durante el subidón, el dash y los ataques que gastan energía cuestan el **80%** de su costo normal. Así se conserva un gasto visible de energía.
 - Durante el subidón, la velocidad de movimiento y del dash aumenta **25%**: de **243** a **303.75 unidades/s** al caminar y de **690** a **862.5 unidades/s** durante el dash. El enfriamiento de ataque no cambia.
 - El indicador **Subidón** muestra una barra de duración decreciente y un resplandor difuminado en los bordes de la pantalla. En Godot el jugador también muestra un aura ámbar bajo los pies, chispas de azúcar que suben y un leve tinte cálido (ajuste **Aura de Subidón en el jugador**, independiente del resplandor de pantalla).
-- Los contadores de dulces, ondas OVNI y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
-- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. La animación no depende del enfriamiento. Puños y navaja dan un golpe por pulsación en web y Godot; mantener el botón no los repite. Las armas de disparo sí pueden repetir mientras se mantiene el clic.
+- Los contadores de dulces, ondas expansivas y curaciones aparecen en el HUD únicamente mientras el jugador tenga al menos una unidad de ese recurso.
+- La animación de puños y disparo dura **0.16 s**; el tajo de navaja dura **0.28 s** y tiene un arco visual distinto. El golpe de puños dibuja un arco curvo de tres capas (marrón, ámbar y crema) que barre ±0.34 rad delante del jugador, con la misma forma y colores que la versión web. La animación no depende del enfriamiento. Puños y navaja dan un golpe por pulsación en web y Godot; mantener el botón no los repite. Las armas de disparo sí pueden repetir mientras se mantiene el clic.
 
 ### Ultra Instinto
 

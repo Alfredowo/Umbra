@@ -158,7 +158,7 @@ function updateHud() {
   ui.focusTrack.setAttribute('aria-valuenow', String(Math.round(p.focus)));
   ui.focusMode.textContent = focusActive ? 'ULTRA INSTINTO ACTIVO' : p.focus > 0 ? 'MANTÉN SHIFT' : 'RECOGE DULCE ESPECIAL';
   ui.candy.textContent = 'x ' + p.candy; ui.candyItem.setAttribute('aria-label', `Dulces: ${p.candy}`); ui.candyItem.hidden = p.candy <= 0;
-  ui.ufoWaves.textContent = 'x ' + p.ufoWaves; ui.ufoWaveItem.setAttribute('aria-label', `Ondas OVNI: ${p.ufoWaves}`); ui.ufoWaveItem.hidden = p.ufoWaves <= 0;
+  ui.ufoWaves.textContent = 'x ' + p.ufoWaves; ui.ufoWaveItem.setAttribute('aria-label', `Ondas expansivas: ${p.ufoWaves}`); ui.ufoWaveItem.hidden = p.ufoWaves <= 0;
   ui.heals.textContent = 'x ' + p.heals; ui.healItem.setAttribute('aria-label', `Curaciones: ${p.heals}`); ui.healItem.hidden = p.heals <= 0;
   syncResourceItemOrder(p);
   ui.score.textContent = p.score.toLocaleString('es-MX');

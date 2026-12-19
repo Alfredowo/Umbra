@@ -34,7 +34,13 @@ func _initialize() -> void:
 	assert(player.afterimage_layer != null and player.afterimage_layer.get_parent() == player)
 	assert(player.afterimage_layer.show_behind_parent)
 	assert(player.afterimage_layer.material is ShaderMaterial)
-	assert(player.FOCUS_AFTERIMAGE_ALPHA >= 0.5)
+	assert(is_equal_approx(player.FOCUS_AFTERIMAGE_ALPHA, 0.28), "Misma opacidad inicial que la versión web")
+	# La estela parte del tinte puro (color de vértice) y no del sprite oscuro del héroe, que la dejaba apagada.
+	var trail_shader := FileAccess.get_file_as_string("res://shaders/afterimage_tint.gdshader")
+	assert("tint = COLOR" in trail_shader and "tint.rgb" in trail_shader)
+	var trail_material: ShaderMaterial = player.afterimage_layer.material
+	assert(trail_material.get_shader_parameter("base_brightness") >= 0.4 and trail_material.get_shader_parameter("base_brightness") <= 0.5)
+	assert(is_equal_approx(trail_material.get_shader_parameter("luminance_gain"), player.FOCUS_AFTERIMAGE_LUMINANCE_GAIN))
 	for trail_color in player.FOCUS_TRAIL_COLORS:
 		assert(maxf(trail_color.r, maxf(trail_color.g, trail_color.b)) >= 0.95)
 	player.focus_active = false

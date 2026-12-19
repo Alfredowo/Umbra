@@ -55,7 +55,7 @@ const KEY_ACTION_LABELS := {
 	"dash": "Dash",
 	"candy": "Usar dulce",
 	"medkit": "Curarse",
-	"wave": "Onda OVNI",
+	"wave": "Onda expansiva",
 	"focus": "Ultra Instinto",
 	"pause": "Pausa"
 }
@@ -73,6 +73,7 @@ var display_options := {
 	"blood_effects": true,
 	"explosion_particles": true,
 	"edge_fog": true,
+	"vignette": true,
 	"reduced_effects": false,
 	"contextual_hints": true
 }

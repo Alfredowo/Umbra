@@ -50,15 +50,16 @@ func _initialize() -> void:
 	var enemy_wave = scene.enemy_waves[0]
 	assert(enemy_wave.owner_type == "ufo")
 	assert(enemy_wave.damage == 2)
-	assert(enemy_wave.expansion_speed == 430.0)
+	assert(enemy_wave.expansion_speed == 360.0)
+	assert(enemy_wave.expansion_speed < 430.0 and enemy_wave.expansion_speed == scene.UfoWaveScript.UFO_WAVE_SPEED)
 	scene.player.position = enemy_wave.global_position + Vector2.RIGHT * 100.0
-	enemy_wave._process(0.25)
+	enemy_wave._process(0.3)
 	assert(scene.player.health == 3)
 	assert(enemy_wave.hit_player)
 	assert(ufo.health == 30)
 	scene.remove_enemy_wave(enemy_wave)
 	var dodged_wave = WaveScript.new()
-	dodged_wave.configure(scene, "ufo", scene.player.position - Vector2.RIGHT * 100.0, ufo, 2, 430.0)
+	dodged_wave.configure(scene, "ufo", scene.player.position - Vector2.RIGHT * 100.0, ufo, 2, 360.0)
 	scene.add_child(dodged_wave)
 	scene.enemy_waves.append(dodged_wave)
 	scene.player.dash_timer = 0.1

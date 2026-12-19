@@ -19,6 +19,11 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 ### Interfaz y controles
 
 - **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.
+- **Tutorial:** diseñar algún tipo de tutorial que enseñe los controles y las mecánicas principales más allá de las indicaciones contextuales actuales.
+
+### Rendimiento
+
+- **Revisión de optimización:** volver a medir y revisar el rendimiento del juego (FPS, picos con población avanzada y consumo de memoria) con el ejecutable exportado, y corregir los cuellos de botella que aparezcan. Ver `docs/performance.md`.
 
 ### Presentación audiovisual
 

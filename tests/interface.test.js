@@ -23,7 +23,7 @@ test('consumable counters use icons in the top HUD instead of text labels in the
   assert.ok(vitals);
   assert.ok(inventory);
   assert.match(vitals, /id="resource-items"/);
-  assert.doesNotMatch(inventory, /candy-count|ufo-wave-count|heal-count|DULCES|ONDAS OVNI|CURACIONES/);
+  assert.doesNotMatch(inventory, /candy-count|ufo-wave-count|heal-count|DULCES|ONDAS EXPANSIVAS|CURACIONES/);
   assert.match(main, /ui\.candy\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.candy/);
   assert.match(main, /ui\.ufoWaves\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.ufoWaves/);
   assert.match(main, /ui\.heals\.textContent\s*=\s*['"]x ['"]\s*\+\s*p\.heals/);

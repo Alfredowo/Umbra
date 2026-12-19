@@ -37,7 +37,7 @@ Dar a Umbra una identidad nocturna y melancólica con ilustración 2D texturizad
 | Bala común oscura | Cobre mate | #c77955 |
 | Láser del robot | Cian blanco | #8deaff / #ffffff |
 | Láser del jugador | Turquesa claro | #72d7c4 / #ffffff |
-| Onda del OVNI | Centro blanco y borde violeta | #ffffff / #b994e8 |
+| Onda expansiva | Centro blanco y borde violeta | #ffffff / #b994e8 |
 | Onda del jugador | Centro blanco y borde violeta cálido | #ffffff / #c18fe8 |
 | Proyectiles de tropas alienígenas | Verde pálido luminoso, acento localizado | #a4ff88 / #f4ffd9 |
 
@@ -55,11 +55,11 @@ Los tonos de balas comunes deben contrastar con el suelo, pero no emitir luz ni 
 
 El render usa imágenes locales en `assets/sprites/`: texturas de asfalto, césped y banquetas, tejados cenitales, props de ciudad, vehículos enemigos, pickups, hoja animada del protagonista y hojas de policía, soldado, exotraje abierto con el humano visible, niños, alienígena y espectro. El fuselaje del helicóptero se dibuja separado de las palas, que giran continuamente. Los personajes animados tienen cuatro cuadros de movimiento; las filas de cada atlas se documentan en `assets/sprites/README.md`.
 
-La cámara y las reglas de combate siguen siendo top-down 2D. Las hojas caídas aparecen aleatoriamente por celda y permanecen estables al moverse la cámara. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda del OVNI. Las farolas aportan luz ámbar concentrada que se desvanece gradualmente.
+La cámara y las reglas de combate siguen siendo top-down 2D. Las hojas caídas aparecen aleatoriamente por celda y permanecen estables al moverse la cámara. Las balas ordinarias no emiten luz; el brillo fuerte se reserva para los rayos láser y la onda expansiva. Las farolas aportan luz ámbar concentrada que se desvanece gradualmente.
 
 ### Cierre del mapa
 
-El último tramo transitable termina en una guarnición baja de concreto, visible como una línea continua con reflectores ámbar espaciados. Al acercarse al límite, la cámara deja de seguir al jugador y mantiene la guarnición al **75%** de la pantalla en los lados derecho e inferior (al **25%** en los lados opuestos), dejando visible el exterior. La cuadrícula de cuadras y calles conserva su tamaño y alineación hasta este perímetro rectangular. La calle existente se prolonga por fuera de los lados derecho e inferior; arriba e izquierda, la primera calle de la cuadrícula ya llega al límite y no se duplica. Después continúa el pavimento exterior. Se eliminan las azoteas añadidas más allá del mapa. Una niebla azul grisácea visible entra desde los bordes de la pantalla y se refuerza en el lado cuyo límite del mapa está más cerca; se dibuja sobre el escenario y debajo del HUD, sin cubrir al jugador ni los ataques.
+El último tramo transitable termina en una guarnición baja de concreto, visible como una línea continua con reflectores ámbar espaciados. Al acercarse al límite, la cámara deja de seguir al jugador y mantiene la guarnición al **75%** de la pantalla en los lados derecho e inferior (al **25%** en los lados opuestos), dejando visible el exterior. La cuadrícula de cuadras y calles conserva su tamaño y alineación hasta este perímetro rectangular. El límite termina en una calle en los cuatro lados (arriba e izquierda con la primera calle de la cuadrícula; derecha e inferior con una calle terminal) y no hay una segunda calle fuera de él. Después continúa el pavimento exterior. Se eliminan las azoteas añadidas más allá del mapa. Una niebla azul grisácea visible entra desde los bordes de la pantalla y se refuerza en el lado cuyo límite del mapa está más cerca; se dibuja sobre el escenario y debajo del HUD, sin cubrir al jugador ni los ataques.
 
 ## Prueba de legibilidad pendiente
 

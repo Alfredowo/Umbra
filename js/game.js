@@ -39,6 +39,7 @@ const PLAYER_WALK_SPEED = 243;
 const ALIEN_TROOP_COUNT = 3, ALIEN_TROOP_SPAWN_PROTECTION = 1, ALIEN_PROJECTILE_LIFETIME = 3, ALIEN_PROJECTILE_TURN_RATE = 2.4;
 const UFO_DASH_SPEED_MULTIPLIER = 1.7, UFO_DASH_RANGE_MIN = 170, UFO_DASH_RANGE_SPAN = 240, UFO_DASH_DURATION_MIN = .36, UFO_DASH_DURATION_SPAN = .26;
 const AUTO_AIM_SPEED_MULTIPLIER = .85;
+export const UFO_WAVE_SPEED = 360;
 const LASER_WEAPON_INDEX = 7, LASER_WEAPON_AMMO = 15;
 const LASER_MAX_BEAM_FILL_DURATION = .35, LASER_BEAM_SPEED = Math.max(WALK_BOUNDS.width, WALK_BOUNDS.height) / LASER_MAX_BEAM_FILL_DURATION, LASER_BEAM_DURATION = .9, LASER_AMMO_INTERVAL = .3;
 const REALITY_FLASH_CHANCE = .5;
@@ -595,7 +596,7 @@ function useUfoWave(s) {
   p.ufoWaves--;
   const maxRadius = Math.max(Math.hypot(p.x, p.y), Math.hypot(WALK_BOUNDS.width - p.x, p.y), Math.hypot(p.x, WALK_BOUNDS.height - p.y), Math.hypot(WALK_BOUNDS.width - p.x, WALK_BOUNDS.height - p.y));
   s.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, owner: 'player', projectileType: 'ufoWave', damage: 3, radius: 0, maxRadius, expansionSpeed: 620, hitEnemies: new Set() });
-  s.events.push('ufoWave'); tell(s, 'ONDA OVNI ACTIVADA');
+  s.events.push('ufoWave'); tell(s, 'ONDA EXPANSIVA ACTIVADA');
 }
 function cycleWeapon(s, direction = 1) {
   const p = s.player, usable = [];
@@ -943,7 +944,7 @@ export function stepGame(s, input, dt) {
         e.windup -= worldDt;
         if (e.windup <= 0) {
           const maxRadius = Math.max(Math.hypot(e.x, e.y), Math.hypot(WALK_BOUNDS.width - e.x, e.y), Math.hypot(e.x, WALK_BOUNDS.height - e.y), Math.hypot(WALK_BOUNDS.width - e.x, WALK_BOUNDS.height - e.y));
-          s.shots.push({ x: e.x, y: e.y, vx: 0, vy: 0, angle: e.angle, owner: 'ufo', source: e, damage: e.shotDamage, projectileType: 'ufoWave', radius: 0, maxRadius, expansionSpeed: 430, hitPlayer: false, hitEnemies: new Set() });
+          s.shots.push({ x: e.x, y: e.y, vx: 0, vy: 0, angle: e.angle, owner: 'ufo', source: e, damage: e.shotDamage, projectileType: 'ufoWave', radius: 0, maxRadius, expansionSpeed: UFO_WAVE_SPEED, hitPlayer: false, hitEnemies: new Set() });
           s.events.push('ufoWave');
         }
       } else if (d < 720 && e.cool <= 0) {
@@ -1113,7 +1114,7 @@ export function stepGame(s, input, dt) {
         continue;
       }
       if (d.type === 'candy') { p.candy++; s.events.push('candyPickup'); tell(s, 'DULCE GUARDADO') }
-      else if (d.type === 'waveCharge') { p.ufoWaves++; s.events.push('ufoWavePickup'); tell(s, 'ONDA OVNI GUARDADA · R PARA USAR') }
+      else if (d.type === 'waveCharge') { p.ufoWaves++; s.events.push('ufoWavePickup'); tell(s, 'ONDA EXPANSIVA GUARDADA · R PARA USAR') }
       else if (d.type === 'focusCandy') {
         const activeCharge = Math.min(FOCUS_CANDY_CHARGE, FOCUS_METER_MAX - p.focus);
         p.focus += activeCharge;
