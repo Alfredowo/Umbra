@@ -18,7 +18,7 @@ func _initialize() -> void:
 	assert(is_equal_approx(audio_manager.get_volume("master"), 0.8))
 	assert(is_equal_approx(audio_manager.get_graphics_setting("resolution_scale"), 1.0))
 	assert(int(audio_manager.get_graphics_setting("fps_limit")) == 0)
-	for option in ["boost_aura", "explosion_particles", "edge_fog", "contextual_hints"]:
+	for option in ["boost_aura", "explosion_particles", "edge_fog", "vignette", "contextual_hints"]:
 		assert(audio_manager.get_display_option(option), "%s debe estar activo por defecto" % option)
 	assert(audio_manager.music_player.stream is AudioStreamMP3)
 	assert(audio_manager.reality_flash_stream is AudioStreamMP3)
@@ -37,6 +37,7 @@ func _initialize() -> void:
 	audio_manager.set_display_option("boost_aura", false)
 	audio_manager.set_display_option("explosion_particles", false)
 	audio_manager.set_display_option("edge_fog", false)
+	audio_manager.set_display_option("vignette", false)
 	audio_manager.set_display_option("contextual_hints", false)
 	audio_manager.set_graphics_setting("resolution_scale", 0.75)
 	audio_manager.set_graphics_setting("fps_limit", 60)
@@ -54,6 +55,7 @@ func _initialize() -> void:
 	assert(not reloaded_audio.get_display_option("boost_aura"))
 	assert(not reloaded_audio.get_display_option("explosion_particles"))
 	assert(not reloaded_audio.get_display_option("edge_fog"))
+	assert(not reloaded_audio.get_display_option("vignette"))
 	assert(not reloaded_audio.get_display_option("contextual_hints"))
 	assert(is_equal_approx(reloaded_audio.get_graphics_setting("resolution_scale"), 0.75))
 	assert(int(reloaded_audio.get_graphics_setting("fps_limit")) == 60)
@@ -123,7 +125,8 @@ func _initialize() -> void:
 	var scaled_viewport_size: Vector2 = scene.get_viewport_rect().size
 	assert(scaled_viewport_size.x < base_viewport_size.x and scaled_viewport_size.y < base_viewport_size.y)
 	assert(camera.zoom.is_equal_approx(base_camera_zoom * 0.75))
-	assert((scaled_viewport_size / camera.zoom).is_equal_approx(base_world_view_size))
+	# La vista interna se redondea a píxeles enteros; el área visible del mundo solo puede diferir un par de unidades.
+	assert((scaled_viewport_size / camera.zoom).distance_to(base_world_view_size) < 3.0)
 	scene._set_graphics_setting("resolution_scale", 0.6)
 	assert(is_equal_approx(scene.resolution_scale, 0.75))
 	scene._set_graphics_setting("resolution_scale", 1.0)
@@ -157,6 +160,12 @@ func _initialize() -> void:
 	scene._set_display_option("edge_fog", false)
 	assert(not scene.edge_fog_enabled and not scene.edge_fog.visible)
 	scene._set_display_option("edge_fog", true)
+	# La viñeta tiene su propio ajuste: se apaga sin afectar a la niebla ni a otros efectos.
+	assert(scene.vignette_enabled and scene.vignette.visible and scene.vignette.material is ShaderMaterial)
+	scene._set_display_option("vignette", false)
+	assert(not scene.vignette_enabled and not scene.vignette.visible and scene.edge_fog_enabled)
+	scene._set_display_option("vignette", true)
+	assert(scene.vignette.visible)
 	scene._set_display_option("offscreen_indicators", true)
 	scene._set_display_option("focus_glow", true)
 	scene._set_display_option("reality_flash", true)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioSfx } from '../js/audio.js';
-import { createGame, startGame, stepGame, returnToMenu, WEAPONS, ENEMY_RANKS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren } from '../js/game.js';
+import { createGame, startGame, stepGame, returnToMenu, WEAPONS, ENEMY_RANKS, CANDY_BOOST_DURATION, FOCUS_METER_MAX, REALITY_FLASH_DURATION, REALITY_FLASH_PRELUDE, REALITY_FLASH_CHILD_DURATION, realityFlashChildLimit, realityFlashChildrenInRange, realityFlashHasEnoughVisibleChildren, UFO_WAVE_SPEED } from '../js/game.js';
 import { MAP, WALK_BOUNDS, PLAYER_FOOT_OFFSET_Y, blocked, createWorld } from '../js/world.js';
 
 function newTestGame() {
@@ -992,4 +992,19 @@ test('player can move up beside either edge of a lamp base', () => {
   previousY = player.y;
   stepGame(state, { dx: 0, dy: -1 }, .01);
   assert.ok(player.y < previousY);
+});
+
+test('the UFO shockwave expands slower than the player wave', () => {
+  assert.equal(UFO_WAVE_SPEED, 360);
+  const state = newTestGame();
+  state.shots.length = 0;
+  const ufo = {
+    kind: 'cop', rankId: 'ufo', x: state.player.x + 200, y: state.player.y, hp: 30, maxHp: 30, speed: 0, points: 0,
+    weaponIndex: null, vehicleType: 'ufo', airborne: true, cool: 0, fireRate: 1, shotDamage: 2, contactDamage: 0, windup: .001, angle: 0
+  };
+  state.enemies.push(ufo);
+  stepGame(state, {}, .05);
+  const wave = state.shots.find(shot => shot.projectileType === 'ufoWave' && shot.owner === 'ufo');
+  assert.ok(wave, 'the UFO releases its wave when its wind-up ends');
+  assert.equal(wave.expansionSpeed, UFO_WAVE_SPEED);
 });

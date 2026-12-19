@@ -21,6 +21,10 @@ const OffscreenIndicatorsScript := preload("res://scripts/offscreen_indicators.g
 const AimCursorScript := preload("res://scripts/aim_cursor.gd")
 const RecordsScript := preload("res://scripts/records.gd")
 const EDGE_FOG_SHADER := preload("res://shaders/edge_fog.gdshader")
+const VIGNETTE_SHADER := preload("res://shaders/vignette.gdshader")
+# `.shade` de la web: transparente hasta el 47 % y `#070912c7` en las esquinas.
+const VIGNETTE_EDGE_COLOR := Color("070912c7")
+const VIGNETTE_INNER_RADIUS := 0.47
 const REALITY_FLASH_DURATION := 0.75
 const REALITY_FLASH_PRELUDE := 0.1165
 const REALITY_FLASH_TRANSITION_IN := 0.066
@@ -48,13 +52,46 @@ const ACTOR_INDEX_CELL_SIZE := 128.0
 const MAX_ACTOR_RADIUS := PoliceScript.UFO_ACTOR_RADIUS
 const DISTANT_ACTOR_TICK_INTERVAL := 5
 const ACTOR_SIMULATION_MARGIN := 320.0
-const HUD_SCALE := 1.0
+const HUD_SCALE := 1.3
+const MENU_OVERLAY_COLOR := Color("0a0e18e8")
+const MENU_BACKDROP_SHADER := preload("res://shaders/menu_backdrop.gdshader")
+const MENU_FONT_NAMES := ["Arial", "Helvetica", "Liberation Sans", "Noto Sans"]
+const MENU_TITLE_SIZE := 112
+const MENU_SUBTITLE_SIZE := 70
+const MENU_BUTTON_SIZE := Vector2(320, 58)
+const MENU_BUTTON_FONT_SIZE := 18
+const WEAPON_PANEL_MIN_WIDTH := 190.0
+# Paneles del HUD con la transparencia de la web (`#1117254d`, borde superior `#d9c49a25`) y sombra de texto `0 2px 8px #000`.
+const HUD_PANEL_COLOR := Color("1117254d")
+const HUD_PANEL_BORDER_COLOR := Color("d9c49a25")
+const HUD_TEXT_SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.85)
+const HUD_TEXT_SHADOW_OFFSET := 2
+const HINT_PANEL_COLOR := Color("11172580")
+# Los chalecos del HUD se juntan: el sprite tiene margen transparente, así que se pueden solapar ligeramente (antes +3).
+const ARMOR_ICON_SEPARATION := -7
 const MIN_WINDOW_SIZE := Vector2i(1280, 720)
 const LEFT_HUD_X := 22.0
-const LEFT_HUD_TOP := 20.0
-const LEFT_HUD_ENERGY_TOP := 72.0
-const LEFT_HUD_RESOURCES_TOP := 90.0
-const LEFT_HUD_WEAPONS_TOP := 132.0
+# El panel de vitales (como `.vitals` de la web) envuelve corazones, chalecos, energía y recursos con este relleno.
+const LEFT_HUD_PANEL_TOP := 14.0
+const LEFT_HUD_PANEL_PADDING_X := 10.0
+const LEFT_HUD_PANEL_WIDTH := 240.0
+const LEFT_HUD_TOP := 22.0
+const LEFT_HUD_ENERGY_TOP := 74.0
+const LEFT_HUD_RESOURCES_TOP := 92.0
+const LEFT_HUD_WEAPONS_TOP := 136.0
+# `backdrop-filter: blur(4px)` de los paneles del HUD web.
+const HUD_BLUR_SHADER := preload("res://shaders/hud_blur.gdshader")
+# Títulos del HUD web (`.eyebrow`): 14 px, `letter-spacing: .12em`, `#f0ece2`.
+const HUD_HEADING_COLOR := Color("f0ece2")
+const HUD_HEADING_SIZE := 14
+const HUD_HEADING_SPACING := 2
+# Atajo numérico de cada arma dentro de una caja de 22 px con borde `#ffffff55` (activa: `#c79657`).
+const ENERGY_TRACK_COLOR := Color("252b39")
+const WEAPON_SHORTCUT_BOX := 22.0
+const WEAPON_SHORTCUT_BORDER := Color("ffffff55")
+const WEAPON_SHORTCUT_BORDER_ACTIVE := Color("c79657")
+const WEAPON_SHORTCUT_TEXT := Color("f0e9d8")
+const WEAPON_SHORTCUT_TEXT_ACTIVE := Color("f5d393")
 const MAX_POOLED_PLAYER_PROJECTILES := 256
 const MAX_POOLED_ENEMY_PROJECTILES := 512
 const MAX_POOLED_EXPLOSION_EFFECTS := 128
@@ -116,12 +153,18 @@ var blood_effects_enabled := true
 var boost_aura_enabled := true
 var explosion_particles_enabled := true
 var edge_fog_enabled := true
+var vignette_enabled := true
 var contextual_hints_enabled := true
 var reduced_effects_enabled := false
 var records: RefCounted
 var run_record_rank := -1
 var records_label: Label
+var records_button: Button
+var records_screen: ColorRect
+var records_list_label: Label
+var records_center: CenterContainer
 var edge_fog: ColorRect
+var vignette: ColorRect
 var hint_panel: PanelContainer
 var hint_label: Label
 var hint_queue: Array[String] = []
@@ -150,16 +193,22 @@ var fps_overlay_visible := false
 var fps_refresh_timer := 0.0
 var weapon_rows: Array[HBoxContainer] = []
 var weapon_name_labels: Array[Label] = []
+var weapon_shortcut_boxes: Array[PanelContainer] = []
+var weapon_shortcut_labels: Array[Label] = []
+var vitals_panel: Panel
+var hud_blur_material: ShaderMaterial
 var weapon_ammo_labels: Array[Label] = []
 var highlighted_weapon_index := -1
 var actor_simulation_view := Rect2()
-var health_icons: Array[Label] = []
+var health_icons: Array[Control] = []
 var game_elapsed := 0.0
 var audio_manager: Node
 var armor_icons: Array[TextureRect] = []
+var armor_row: HBoxContainer
 var armor_feedback_timer := 0.0
 var focus_feedback_timer := 0.0
 var hud_root: Control
+var hud_font: SystemFont
 var menu_center: CenterContainer
 var settings_center: CenterContainer
 var vitals_row: HBoxContainer
@@ -194,7 +243,10 @@ var flame_trigger_held := false
 
 static func ui_scale_for_window(window_size: Vector2i) -> float:
 	var ratio := minf(float(window_size.x) / REFERENCE_WINDOW_SIZE.x, float(window_size.y) / REFERENCE_WINDOW_SIZE.y)
-	return clampf(floorf(ratio * 4.0) / 4.0, 0.5, 2.0)
+	if ratio < 1.0:
+		# Por debajo de 1080p la interfaz y el mundo se reducen con suavidad para que la ventana siga siendo legible.
+		return clampf(floorf(sqrt(ratio) * 20.0) / 20.0, 0.7, 1.0)
+	return clampf(floorf(ratio * 4.0) / 4.0, 1.0, 2.0)
 
 static func menu_scale_for_window(window_size: Vector2i, render_scale: float) -> float:
 	return render_scale
@@ -223,11 +275,37 @@ func _apply_hud_scale() -> void:
 	hud_root.scale = Vector2.ONE * hud_scale
 	hud_root.position = Vector2.ZERO
 	hud_root.size = get_viewport_rect().size / hud_scale
+	_apply_hud_font_oversampling(hud_scale)
+
+# Control.scale estira el texto ya rasterizado y lo vuelve borroso. El HUD usa una fuente de sistema cuyo
+# sobremuestreo coincide con los píxeles reales por unidad del HUD, así los glifos se rasterizan a ese tamaño.
+func _add_hud_text_shadow(label: Label) -> void:
+	label.add_theme_color_override("font_shadow_color", HUD_TEXT_SHADOW_COLOR)
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", HUD_TEXT_SHADOW_OFFSET)
+
+func _apply_hud_font_oversampling(hud_scale: float) -> void:
+	if hud_font == null:
+		hud_font = SystemFont.new()
+		hud_font.font_names = PackedStringArray(MENU_FONT_NAMES)
+		var hud_theme := Theme.new()
+		hud_theme.default_font = hud_font
+		hud_theme.set_color("font_shadow_color", "Label", HUD_TEXT_SHADOW_COLOR)
+		hud_theme.set_constant("shadow_offset_x", "Label", 0)
+		hud_theme.set_constant("shadow_offset_y", "Label", HUD_TEXT_SHADOW_OFFSET)
+		hud_root.theme = hud_theme
+	hud_font.oversampling = hud_font_oversampling(hud_scale, get_window())
+
+static func hud_font_oversampling(hud_scale: float, window: Window) -> float:
+	var pixels_per_unit := hud_scale
+	if window.content_scale_mode == Window.CONTENT_SCALE_MODE_DISABLED:
+		pixels_per_unit *= window.content_scale_factor
+	return maxf(1.0, pixels_per_unit)
 
 func _apply_resolution_ui_scale() -> void:
 	var menu_scale := menu_scale_for_window(get_window().size, resolution_scale)
 	var viewport_size := get_viewport_rect().size
-	for center in [menu_center, settings_center]:
+	for center in [menu_center, settings_center, records_center]:
 		if center == null:
 			continue
 		center.scale = Vector2.ONE * menu_scale
@@ -285,6 +363,7 @@ func _ready() -> void:
 	boost_aura_enabled = audio_manager.get_display_option("boost_aura")
 	explosion_particles_enabled = audio_manager.get_display_option("explosion_particles")
 	edge_fog_enabled = audio_manager.get_display_option("edge_fog")
+	vignette_enabled = audio_manager.get_display_option("vignette")
 	contextual_hints_enabled = audio_manager.get_display_option("contextual_hints")
 	records = RecordsScript.new()
 	_apply_key_bindings()
@@ -298,7 +377,6 @@ func _ready() -> void:
 	_create_interface()
 	_apply_key_bindings()
 	_update_display_scale()
-	_refresh_records_label()
 	_spawn_menu_preview_kids()
 
 func _create_lamp_posts() -> void:
@@ -513,11 +591,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		fps_overlay_visible = not fps_overlay_visible
 		fps_label.visible = fps_overlay_visible
 		fps_refresh_timer = 0.0
+	elif event.keycode == KEY_ESCAPE and records_screen.visible:
+		_close_records()
 	elif event.keycode == KEY_ESCAPE and settings_screen.visible:
 		_close_settings()
 	elif (event.keycode == KEY_ESCAPE or key_action == "pause") and started and not settings_screen.visible:
 		_set_paused(not paused)
-	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible:
+	elif event.keycode == KEY_ENTER and not started and not settings_screen.visible and not records_screen.visible:
 		_start_game()
 	elif key_action == "dash" and started and not paused:
 		if player.try_start_dash():
@@ -592,7 +672,7 @@ func _apply_key_bindings() -> void:
 	if heals_item != null:
 		heals_item.tooltip_text = "Botiquines · %s para curarte" % audio_manager.get_key_label("medkit")
 		candies_item.tooltip_text = "Dulces · %s para usarlos" % audio_manager.get_key_label("candy")
-		waves_item.tooltip_text = "Ondas OVNI · %s para lanzarla" % audio_manager.get_key_label("wave")
+		waves_item.tooltip_text = "Ondas expansivas · %s para lanzarla" % audio_manager.get_key_label("wave")
 
 func movement_keys_label() -> String:
 	var label := ""
@@ -687,9 +767,9 @@ func _process(delta: float) -> void:
 		_sync_boost_visuals()
 		_sync_edge_fog()
 
-# Una fila del selector se muestra si el arma es cuerpo a cuerpo, conserva munición o es la que está equipada.
+# Las armas obtenidas siempre se muestran en el panel; sin munición solo dejan de poder elegirse.
 func _weapon_row_visible(index: int) -> bool:
-	return player.is_weapon_selectable(index) or (index == player.weapon_index and player.owns_weapons[index])
+	return player.owns_weapons[index]
 
 func _update_weapon_hud(delta: float) -> void:
 	for index in weapon_rows.size():
@@ -698,7 +778,7 @@ func _update_weapon_hud(delta: float) -> void:
 		var flash_remaining: float = weapon_flash_timers[index]
 		var selected: bool = index == player.weapon_index
 		var empty: bool = index >= 2 and player.owns_weapons[index] and player.ammo[index] <= 0
-		var color := Color("f0ca83") if selected else Color("e7e4dc")
+		var color := Color("f0ca83") if selected else (Color("8d8a94") if empty else Color("e7e4dc"))
 		var ammo_color := Color("d7777c") if empty else color
 		if flash_remaining > 0.0:
 			flash_remaining = maxf(0.0, flash_remaining - delta)
@@ -709,11 +789,20 @@ func _update_weapon_hud(delta: float) -> void:
 			weapon_flash_labels[index].modulate.a = clampf(flash_remaining / 0.6, 0.0, 1.0)
 			if flash_remaining <= 0.0:
 				weapon_flash_labels[index].text = ""
+		_update_weapon_shortcut(index, selected)
 		if weapon_name_labels[index].get_theme_color("font_color") != color:
 			weapon_name_labels[index].add_theme_color_override("font_color", color)
 		if weapon_ammo_labels[index].get_theme_color("font_color") != ammo_color:
 			weapon_ammo_labels[index].add_theme_color_override("font_color", ammo_color)
 	highlighted_weapon_index = player.weapon_index
+
+func _update_weapon_shortcut(index: int, active: bool) -> void:
+	var box := weapon_shortcut_boxes[index]
+	var expected_border := WEAPON_SHORTCUT_BORDER_ACTIVE if active else WEAPON_SHORTCUT_BORDER
+	var style := box.get_theme_stylebox("panel") as StyleBoxFlat
+	if style.border_color != expected_border:
+		box.add_theme_stylebox_override("panel", _shortcut_box_style(active))
+		weapon_shortcut_labels[index].add_theme_color_override("font_color", WEAPON_SHORTCUT_TEXT_ACTIVE if active else WEAPON_SHORTCUT_TEXT)
 
 # Marca en el selector que se recogió un arma: la fila parpadea y muestra "NUEVA" o la munición ganada.
 func flash_weapon_row(index: int, text: String) -> void:
@@ -741,18 +830,69 @@ static func _get_full_resource_pulse(remaining: float) -> float:
 	var wave := sin(progress * TAU * 2.0 + PI * 0.5)
 	return wave * wave * envelope
 
-func _style_opaque_menu_button(button: Button, base_color: Color) -> void:
+static func menu_font(size_px: int, spacing_em: float) -> FontVariation:
+	var base := SystemFont.new()
+	base.font_names = PackedStringArray(MENU_FONT_NAMES)
+	var variation := FontVariation.new()
+	variation.base_font = base
+	variation.spacing_glyph = roundi(float(size_px) * spacing_em)
+	return variation
+
+# Botones del menú con el aspecto de `.start-button` (principal) y `.menu-button` (secundario) de la web.
+static func menu_button_style(primary: bool, state: String) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(0)
+	style.set_border_width_all(1)
+	var hovered := state == "hover" or state == "pressed"
+	if primary:
+		style.bg_color = Color("7c5448") if hovered else Color("66443c")
+		style.border_color = Color("dfc08d") if hovered else Color("c49a63")
+	else:
+		style.bg_color = Color("34303e") if hovered else Color("222331")
+		style.border_color = Color("b9a986") if hovered else Color("686575")
+	if state == "focus":
+		style.draw_center = false
+		style.bg_color = Color(0, 0, 0, 0)
+		style.border_color = Color("dfc08d") if primary else Color("b9a986")
+		style.set_expand_margin_all(3)
+	return style
+
+func _style_menu_button(button: Button, primary: bool) -> void:
+	button.custom_minimum_size = MENU_BUTTON_SIZE
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_override("font", menu_font(MENU_BUTTON_FONT_SIZE, 0.16 if primary else 0.14))
+	button.add_theme_font_size_override("font_size", MENU_BUTTON_FONT_SIZE)
+	var text_color := Color("f0e4d0") if primary else Color("e2ddd2")
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		button.add_theme_color_override(color_name, text_color)
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var button_style := StyleBoxFlat.new()
-		button_style.bg_color = base_color
-		button_style.border_color = Color("9b8976")
-		button_style.set_border_width_all(1)
-		button_style.set_corner_radius_all(8)
-		button.add_theme_stylebox_override(state_name, button_style)
+		button.add_theme_stylebox_override(state_name, menu_button_style(primary, state_name))
+
+func _set_menu_title(text: String, large: bool) -> void:
+	title_label.text = text
+	var size := MENU_TITLE_SIZE if large else MENU_SUBTITLE_SIZE
+	title_label.add_theme_font_override("font", menu_font(size, 0.16))
+	title_label.add_theme_font_size_override("font_size", size)
+
+func _set_overlay_style(color: Color, radial: float) -> void:
+	overlay.color = color
+	(overlay.material as ShaderMaterial).set_shader_parameter("radial", radial)
 
 func _create_interface() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	# La viñeta va debajo de todo el HUD, como `.shade` en la web: oscurece el mundo y los paneles la desenfocan.
+	vignette = ColorRect.new()
+	vignette.name = "Vignette"
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.visible = vignette_enabled
+	var vignette_material := ShaderMaterial.new()
+	vignette_material.shader = VIGNETTE_SHADER
+	vignette_material.set_shader_parameter("edge_color", VIGNETTE_EDGE_COLOR)
+	vignette_material.set_shader_parameter("inner_radius", VIGNETTE_INNER_RADIUS)
+	vignette.material = vignette_material
+	layer.add_child(vignette)
 	edge_fog = ColorRect.new()
 	edge_fog.name = "EdgeFog"
 	edge_fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -777,8 +917,11 @@ func _create_interface() -> void:
 	layer.add_child(reality_flash_effect)
 	overlay = ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.035, 0.04, 0.075, 0.9)
+	var backdrop_material := ShaderMaterial.new()
+	backdrop_material.shader = MENU_BACKDROP_SHADER
+	overlay.material = backdrop_material
 	layer.add_child(overlay)
+	_set_overlay_style(MENU_OVERLAY_COLOR, 1.0)
 	focus_glow = ColorRect.new()
 	focus_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	focus_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -801,14 +944,15 @@ func _create_interface() -> void:
 	overlay.add_child(menu_center)
 	var layout := VBoxContainer.new()
 	layout.custom_minimum_size = Vector2(760, 0)
-	layout.add_theme_constant_override("separation", 22)
+	layout.add_theme_constant_override("separation", 14)
 	menu_center.add_child(layout)
 	title_label = Label.new()
-	title_label.text = "UMBRA"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.add_theme_font_size_override("font_size", 72)
-	title_label.add_theme_color_override("font_color", Color("d7b9a0"))
+	title_label.add_theme_color_override("font_color", Color("ede3d0"))
+	title_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.03, 0.07, 0.67))
+	title_label.add_theme_constant_override("shadow_offset_y", 5)
 	layout.add_child(title_label)
+	_set_menu_title("UMBRA", true)
 	help_label = Label.new()
 	help_label.text = ""
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -829,76 +973,72 @@ func _create_interface() -> void:
 	records_label.visible = false
 	layout.add_child(records_label)
 	action_button = Button.new()
-	action_button.text = "INICIAR"
-	action_button.custom_minimum_size = Vector2(300, 62)
-	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	action_button.add_theme_font_size_override("font_size", 22)
-	_style_opaque_menu_button(action_button, Color("77503d"))
+	action_button.text = "COMENZAR"
+	_style_menu_button(action_button, true)
 	action_button.pressed.connect(_on_action_pressed)
 	layout.add_child(action_button)
 	pause_restart_button = Button.new()
 	pause_restart_button.text = "REINICIAR PARTIDA"
-	pause_restart_button.custom_minimum_size = Vector2(300, 52)
-	pause_restart_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	pause_restart_button.add_theme_font_size_override("font_size", 18)
-	_style_opaque_menu_button(pause_restart_button, Color("202638"))
+	_style_menu_button(pause_restart_button, false)
 	pause_restart_button.visible = false
 	pause_restart_button.pressed.connect(_restart_current_run)
 	layout.add_child(pause_restart_button)
 	menu_button = Button.new()
 	menu_button.text = "MENÚ PRINCIPAL"
-	menu_button.custom_minimum_size = Vector2(300, 52)
-	menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	menu_button.add_theme_font_size_override("font_size", 18)
-	_style_opaque_menu_button(menu_button, Color("202638"))
+	_style_menu_button(menu_button, false)
 	menu_button.visible = false
 	menu_button.pressed.connect(_return_to_menu)
 	layout.add_child(menu_button)
 	test_room_button = Button.new()
 	test_room_button.text = "SALA DE PRUEBAS"
-	test_room_button.custom_minimum_size = Vector2(300, 52)
-	test_room_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	test_room_button.add_theme_font_size_override("font_size", 18)
-	_style_opaque_menu_button(test_room_button, Color("202638"))
+	_style_menu_button(test_room_button, false)
 	test_room_button.visible = true
 	test_room_button.pressed.connect(_start_test_room)
 	layout.add_child(test_room_button)
+	records_button = Button.new()
+	records_button.text = "RÉCORDS"
+	_style_menu_button(records_button, false)
+	records_button.visible = true
+	records_button.pressed.connect(_open_records)
+	layout.add_child(records_button)
 	settings_button = Button.new()
 	settings_button.text = "AJUSTES"
-	settings_button.custom_minimum_size = Vector2(300, 52)
-	settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	settings_button.add_theme_font_size_override("font_size", 18)
-	_style_opaque_menu_button(settings_button, Color("202638"))
+	_style_menu_button(settings_button, false)
 	settings_button.pressed.connect(_open_settings)
 	layout.add_child(settings_button)
 	exit_button = Button.new()
 	exit_button.text = "SALIR DEL JUEGO"
-	exit_button.custom_minimum_size = Vector2(300, 52)
-	exit_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	exit_button.add_theme_font_size_override("font_size", 18)
-	_style_opaque_menu_button(exit_button, Color("202638"))
+	_style_menu_button(exit_button, false)
 	exit_button.pressed.connect(_quit_game)
 	layout.add_child(exit_button)
 	hud_root = Control.new()
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud_root)
 	_apply_hud_scale()
+	vitals_panel = Panel.new()
+	vitals_panel.position = Vector2(LEFT_HUD_X, LEFT_HUD_PANEL_TOP)
+	vitals_panel.size = Vector2(LEFT_HUD_PANEL_WIDTH, LEFT_HUD_WEAPONS_TOP - 8.0 - LEFT_HUD_PANEL_TOP)
+	vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals_panel.add_theme_stylebox_override("panel", _hud_panel_style(false))
+	vitals_panel.material = _hud_panel_material()
+	hud_root.add_child(vitals_panel)
+	gameplay_hud.append(vitals_panel)
 	vitals_row = HBoxContainer.new()
-	vitals_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_TOP)
-	vitals_row.add_theme_constant_override("separation", 3)
+	vitals_row.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_TOP)
+	vitals_row.add_theme_constant_override("separation", 0)
 	hud_root.add_child(vitals_row)
 	gameplay_hud.append(vitals_row)
 	for _index in 5:
-		var heart := Label.new()
-		heart.text = "♥"
-		heart.custom_minimum_size = Vector2(26, 34)
-		heart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		heart.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		heart.add_theme_font_size_override("font_size", 30)
+		var heart := HeartIcon.new()
+		# 41 px de alto: la altura que tenía el corazón de texto, para conservar el espacio con la barra de energía.
+		heart.custom_minimum_size = Vector2(26, 41)
 		heart.modulate = Color("a64b50")
 		vitals_row.add_child(heart)
 		health_icons.append(heart)
 	var pickup_cell := PICKUP_ATLAS.get_size() / 4
+	armor_row = HBoxContainer.new()
+	armor_row.add_theme_constant_override("separation", ARMOR_ICON_SEPARATION)
+	vitals_row.add_child(armor_row)
 	for _index in 3:
 		var armor_icon := TextureRect.new()
 		var armor_texture := AtlasTexture.new()
@@ -910,10 +1050,10 @@ func _create_interface() -> void:
 		armor_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		armor_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		armor_icon.tooltip_text = "El chaleco absorbe un impacto"
-		vitals_row.add_child(armor_icon)
+		armor_row.add_child(armor_icon)
 		armor_icons.append(armor_icon)
 	resources_row = HBoxContainer.new()
-	resources_row.position = Vector2(LEFT_HUD_X, LEFT_HUD_RESOURCES_TOP)
+	resources_row.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_RESOURCES_TOP)
 	resources_row.add_theme_constant_override("separation", 12)
 	hud_root.add_child(resources_row)
 	gameplay_hud.append(resources_row)
@@ -921,7 +1061,7 @@ func _create_interface() -> void:
 	heals_label = heals_item.get_child(1) as Label
 	candies_item = _create_resource_item(resources_row, PICKUP_ATLAS, 0, 0, "Dulces")
 	candies_label = candies_item.get_child(1) as Label
-	waves_item = _create_resource_item(resources_row, null, 0, 0, "Ondas OVNI")
+	waves_item = _create_resource_item(resources_row, null, 0, 0, "Ondas expansivas")
 	waves_label = waves_item.get_child(1) as Label
 	boost_bar = ProgressBar.new()
 	boost_bar.anchor_left = 0.5
@@ -954,21 +1094,54 @@ func _create_interface() -> void:
 	hud_root.add_child(focus_bar)
 	gameplay_hud.append(focus_bar)
 	energy_bar = ProgressBar.new()
-	energy_bar.position = Vector2(LEFT_HUD_X, LEFT_HUD_ENERGY_TOP)
-	energy_bar.custom_minimum_size = Vector2(180, 10)
+	energy_bar.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_ENERGY_TOP)
+	energy_bar.custom_minimum_size = Vector2(LEFT_HUD_PANEL_WIDTH - 2.0 * LEFT_HUD_PANEL_PADDING_X, 5)
 	energy_bar.max_value = 100.0
 	energy_bar.show_percentage = false
 	energy_bar.tooltip_text = "Energía para ataques y dash"
 	_style_meter(energy_bar, Color("dfbd7f"))
+	# Barra de energía de la web (`.energy-track`): pista `#252b39`, 5 px de alto, extremos rectos y sin borde.
+	var energy_track := energy_bar.get_theme_stylebox("background") as StyleBoxFlat
+	energy_track.bg_color = ENERGY_TRACK_COLOR
+	energy_track.set_border_width_all(0)
+	energy_track.set_corner_radius_all(0)
+	(energy_bar.get_theme_stylebox("fill") as StyleBoxFlat).set_corner_radius_all(0)
 	hud_root.add_child(energy_bar)
 	gameplay_hud.append(energy_bar)
 	_create_aim_cursor(layer)
 	_create_inventory_hud(hud_root)
 	_create_test_room_panel(hud_root)
 	_create_settings_screen(layer)
+	_create_records_screen(layer)
 	_set_gameplay_hud_visible(false)
 	_sync_boost_visuals()
 	_sync_aim_cursor()
+
+# Corazón del HUD con la misma construcción que `.heart` de la web: un cuadrado de 13 px girado 45° con dos
+# círculos de 13 px en sus lados superior e izquierdo. Se dibuja en blanco y se tiñe con `modulate`.
+class HeartIcon extends Control:
+	const SIDE := 13.0
+	const LOBE_CENTER := 7.0
+	const HALF_DIAGONAL := 9.19238815542512
+
+	static func lobe_centers() -> Array[Vector2]:
+		return [Vector2(-LOBE_CENTER, 0.0).rotated(PI / 4.0), Vector2(0.0, -LOBE_CENTER).rotated(PI / 4.0)]
+
+	static func diamond_points() -> PackedVector2Array:
+		return PackedVector2Array([Vector2(0.0, -HALF_DIAGONAL), Vector2(HALF_DIAGONAL, 0.0), Vector2(0.0, HALF_DIAGONAL), Vector2(-HALF_DIAGONAL, 0.0)])
+
+	# Altura total de la figura: de la cima de los lóbulos a la punta inferior.
+	static func shape_top() -> float:
+		return lobe_centers()[0].y - SIDE / 2.0
+
+	func _draw() -> void:
+		var shape_center_y := (shape_top() + HALF_DIAGONAL) / 2.0
+		var origin := size / 2.0 - Vector2(0.0, shape_center_y)
+		draw_set_transform(origin, 0.0, Vector2.ONE)
+		draw_colored_polygon(diamond_points(), Color.WHITE)
+		for center in lobe_centers():
+			draw_circle(center, SIDE / 2.0, Color.WHITE)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 class WaveIcon extends Control:
 	func _draw() -> void:
@@ -1051,18 +1224,45 @@ func _sync_boost_visuals() -> void:
 	if fill != null:
 		fill.bg_color = Color("dfbd7f") * (1.45 if active else 1.0)
 
+func _hud_panel_style(with_margins: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = HUD_PANEL_COLOR
+	style.border_color = HUD_PANEL_BORDER_COLOR
+	style.border_width_top = 1
+	if with_margins:
+		style.content_margin_left = 10
+		style.content_margin_right = 10
+		style.content_margin_top = 8
+		style.content_margin_bottom = 8
+	return style
+
+# Un único material de desenfoque compartido por todos los paneles del HUD.
+func _hud_panel_material() -> ShaderMaterial:
+	if hud_blur_material == null:
+		hud_blur_material = ShaderMaterial.new()
+		hud_blur_material.shader = HUD_BLUR_SHADER
+	return hud_blur_material
+
+static func _shortcut_box_style(active: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	style.border_color = WEAPON_SHORTCUT_BORDER_ACTIVE if active else WEAPON_SHORTCUT_BORDER
+	style.set_border_width_all(1)
+	style.set_content_margin_all(0)
+	return style
+
+func _hud_heading_font() -> Font:
+	var heading_font := FontVariation.new()
+	heading_font.base_font = hud_font
+	heading_font.spacing_glyph = HUD_HEADING_SPACING
+	return heading_font
+
 func _create_inventory_hud(layer: Control) -> void:
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.055, 0.065, 0.09, 0.78)
-	panel_style.border_color = Color(0.85, 0.77, 0.60, 0.18)
-	panel_style.border_width_top = 1
-	panel_style.content_margin_left = 10
-	panel_style.content_margin_right = 10
-	panel_style.content_margin_top = 8
-	panel_style.content_margin_bottom = 8
+	var panel_style := _hud_panel_style(true)
 	weapon_panel = PanelContainer.new()
+	weapon_panel.material = _hud_panel_material()
 	weapon_panel.position = Vector2(LEFT_HUD_X, LEFT_HUD_WEAPONS_TOP)
-	weapon_panel.custom_minimum_size = Vector2(262, 0)
+	weapon_panel.custom_minimum_size = Vector2(WEAPON_PANEL_MIN_WIDTH, 0)
 	weapon_panel.add_theme_stylebox_override("panel", panel_style)
 	layer.add_child(weapon_panel)
 	gameplay_hud.append(weapon_panel)
@@ -1071,18 +1271,27 @@ func _create_inventory_hud(layer: Control) -> void:
 	weapon_panel.add_child(weapon_content)
 	var heading := Label.new()
 	heading.text = "ARMAS"
-	heading.add_theme_font_size_override("font_size", 13)
-	heading.add_theme_color_override("font_color", Color("c9b8a2"))
+	heading.add_theme_font_override("font", _hud_heading_font())
+	heading.add_theme_font_size_override("font_size", HUD_HEADING_SIZE)
+	heading.add_theme_color_override("font_color", HUD_HEADING_COLOR)
 	weapon_content.add_child(heading)
 	for index in WEAPON_NAMES.size():
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 5)
 		row.visible = index == 0
+		var shortcut_box := PanelContainer.new()
+		shortcut_box.custom_minimum_size = Vector2(WEAPON_SHORTCUT_BOX, WEAPON_SHORTCUT_BOX)
+		shortcut_box.add_theme_stylebox_override("panel", _shortcut_box_style(false))
 		var shortcut := Label.new()
 		shortcut.text = str(index + 1)
-		shortcut.custom_minimum_size = Vector2(18, 0)
-		shortcut.add_theme_color_override("font_color", Color("d3cbbd"))
-		row.add_child(shortcut)
+		shortcut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shortcut.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		shortcut.add_theme_font_size_override("font_size", 13)
+		shortcut.add_theme_color_override("font_color", WEAPON_SHORTCUT_TEXT)
+		shortcut_box.add_child(shortcut)
+		row.add_child(shortcut_box)
+		weapon_shortcut_boxes.append(shortcut_box)
+		weapon_shortcut_labels.append(shortcut)
 		var weapon_name := Label.new()
 		weapon_name.text = WEAPON_NAMES[index]
 		weapon_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1094,9 +1303,9 @@ func _create_inventory_hud(layer: Control) -> void:
 		ammo.add_theme_font_size_override("font_size", 12)
 		row.add_child(ammo)
 		var flag := Label.new()
-		flag.custom_minimum_size = Vector2(48, 0)
+		flag.custom_minimum_size = Vector2(40, 0)
 		flag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		flag.add_theme_font_size_override("font_size", 11)
+		flag.add_theme_font_size_override("font_size", 10)
 		flag.add_theme_color_override("font_color", Color("fff1bd"))
 		row.add_child(flag)
 		weapon_content.add_child(row)
@@ -1113,6 +1322,7 @@ func _create_inventory_hud(layer: Control) -> void:
 	score_panel.offset_top = 18.0
 	score_panel.offset_bottom = 96.0
 	score_panel.add_theme_stylebox_override("panel", panel_style)
+	score_panel.material = _hud_panel_material()
 	layer.add_child(score_panel)
 	gameplay_hud.append(score_panel)
 	var score_stack := VBoxContainer.new()
@@ -1120,8 +1330,9 @@ func _create_inventory_hud(layer: Control) -> void:
 	score_panel.add_child(score_stack)
 	var score_caption := Label.new()
 	score_caption.text = "PUNTOS"
-	score_caption.add_theme_font_size_override("font_size", 12)
-	score_caption.add_theme_color_override("font_color", Color("d9c49a"))
+	score_caption.add_theme_font_override("font", _hud_heading_font())
+	score_caption.add_theme_font_size_override("font_size", HUD_HEADING_SIZE)
+	score_caption.add_theme_color_override("font_color", HUD_HEADING_COLOR)
 	score_stack.add_child(score_caption)
 	score_value_label = Label.new()
 	score_value_label.text = "0"
@@ -1167,10 +1378,11 @@ func _create_inventory_hud(layer: Control) -> void:
 	controls_label.offset_top = -54.0
 	controls_label.offset_bottom = -8.0
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls_label.text = "WASD MOVER   ·   CLIC IZQ. ATACAR Y APUNTAR   ·   SHIFT ULTRA INSTINTO   ·   CLIC DER. AUTOAPUNTAR\nESPACIO DASH   ·   E USAR DULCE   ·   R USAR ONDA OVNI   ·   RUEDA / 1–9 CAMBIAR ARMA   ·   Q CURARSE   ·   P / ESC PAUSA"
+	controls_label.text = "WASD MOVER   ·   CLIC IZQ. ATACAR Y APUNTAR   ·   SHIFT ULTRA INSTINTO   ·   CLIC DER. AUTOAPUNTAR\nESPACIO DASH   ·   E USAR DULCE   ·   R USAR ONDA EXPANSIVA   ·   RUEDA / 1–9 CAMBIAR ARMA   ·   Q CURARSE   ·   P / ESC PAUSA"
 	controls_label.visible = false
 	controls_label.add_theme_font_size_override("font_size", 12)
 	controls_label.add_theme_color_override("font_color", Color("ded8cb"))
+	_add_hud_text_shadow(controls_label)
 	layer.add_child(controls_label)
 	gameplay_hud.append(controls_label)
 	hint_panel = PanelContainer.new()
@@ -1185,7 +1397,9 @@ func _create_inventory_hud(layer: Control) -> void:
 	hint_panel.offset_bottom = -64.0
 	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_panel.add_theme_stylebox_override("panel", panel_style)
+	var hint_style: StyleBoxFlat = panel_style.duplicate()
+	hint_style.bg_color = HINT_PANEL_COLOR
+	hint_panel.add_theme_stylebox_override("panel", hint_style)
 	hint_panel.visible = false
 	layer.add_child(hint_panel)
 	hint_label = Label.new()
@@ -1194,6 +1408,7 @@ func _create_inventory_hud(layer: Control) -> void:
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.add_theme_font_size_override("font_size", 15)
 	hint_label.add_theme_color_override("font_color", Color("ffe0a1"))
+	_add_hud_text_shadow(hint_label)
 	hint_panel.add_child(hint_label)
 
 static func format_game_clock(elapsed: float) -> String:
@@ -1303,6 +1518,7 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_settings_toggle(effects_section, "Destello de realidad", "reality_flash", reality_flash_enabled)
 	_add_settings_toggle(effects_section, "Hojas de otoño", "autumn_leaves", audio_manager.get_display_option("autumn_leaves"))
 	_add_settings_toggle(effects_section, "Niebla de los bordes", "edge_fog", edge_fog_enabled)
+	_add_settings_toggle(effects_section, "Bordes oscuros (viñeta)", "vignette", vignette_enabled)
 	_add_settings_toggle(effects_section, "Salpicaduras de sangre", "blood_effects", blood_effects_enabled)
 	_add_settings_toggle(effects_section, "Explosiones con partículas", "explosion_particles", explosion_particles_enabled)
 	_add_settings_toggle(effects_section, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
@@ -1383,6 +1599,51 @@ func _open_settings() -> void:
 func _close_settings() -> void:
 	settings_screen.hide()
 
+func _create_records_screen(layer: CanvasLayer) -> void:
+	records_screen = ColorRect.new()
+	records_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	records_screen.color = Color(0.035, 0.04, 0.075, 0.96)
+	records_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	records_screen.visible = false
+	layer.add_child(records_screen)
+	records_center = CenterContainer.new()
+	records_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	records_center.resized.connect(_apply_resolution_ui_scale)
+	records_screen.add_child(records_center)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size = Vector2(520, 0)
+	column.add_theme_constant_override("separation", 18)
+	records_center.add_child(column)
+	var heading := Label.new()
+	heading.text = "RÉCORDS"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_override("font", menu_font(MENU_SUBTITLE_SIZE, 0.16))
+	heading.add_theme_font_size_override("font_size", MENU_SUBTITLE_SIZE)
+	heading.add_theme_color_override("font_color", Color("ede3d0"))
+	column.add_child(heading)
+	records_list_label = Label.new()
+	records_list_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	records_list_label.add_theme_font_size_override("font_size", 22)
+	records_list_label.add_theme_color_override("font_color", Color("d9c49a"))
+	column.add_child(records_list_label)
+	var back_button := Button.new()
+	back_button.text = "VOLVER"
+	_style_menu_button(back_button, false)
+	back_button.pressed.connect(_close_records)
+	column.add_child(back_button)
+
+func _open_records() -> void:
+	records_list_label.text = records_screen_text()
+	records_screen.show()
+
+func _close_records() -> void:
+	records_screen.hide()
+
+func records_screen_text() -> String:
+	if records.entries.is_empty():
+		return "Todavía no hay partidas registradas."
+	return "MEJORES PARTIDAS\n%s" % records.format_lines(-1)
+
 func _quit_game() -> void:
 	get_tree().quit()
 
@@ -1424,6 +1685,10 @@ func _set_display_option(option: String, enabled: bool) -> void:
 		"edge_fog":
 			edge_fog_enabled = enabled
 			_sync_edge_fog()
+		"vignette":
+			vignette_enabled = enabled
+			if vignette != null:
+				vignette.visible = enabled
 		"contextual_hints":
 			contextual_hints_enabled = enabled
 			if not enabled:
@@ -1641,6 +1906,8 @@ func _start_game(start_test_mode: bool = false) -> void:
 	controls_label.show()
 	final_score_label.hide()
 	records_label.hide()
+	records_screen.hide()
+	records_button.hide()
 	menu_button.hide()
 	test_room_button.hide()
 	settings_button.hide()
@@ -1823,18 +2090,21 @@ func _return_to_menu() -> void:
 	settings_screen.hide()
 	test_panel.hide()
 	pause_restart_button.hide()
-	title_label.text = "UMBRA"
+	_set_menu_title("UMBRA", true)
 	help_label.text = ""
 	help_label.hide()
 	controls_label.hide()
 	_set_gameplay_hud_visible(false)
 	final_score_label.hide()
-	_refresh_records_label()
-	action_button.text = "INICIAR"
+	records_label.hide()
+	action_button.text = "COMENZAR"
 	menu_button.hide()
 	test_room_button.visible = true
 	settings_button.show()
 	exit_button.show()
+	records_button.show()
+	records_screen.hide()
+	_set_overlay_style(MENU_OVERLAY_COLOR, 1.0)
 	overlay.show()
 	_spawn_menu_preview_kids()
 	_sync_boost_visuals()
@@ -2364,7 +2634,7 @@ func hint_text(hint_id: String) -> String:
 		"focus":
 			return "ULTRA INSTINTO · Mantén %s para ralentizar el mundo" % audio_manager.get_key_label("focus")
 		"wave":
-			return "ONDA OVNI · %s la lanza: daña a los enemigos y elimina espectros" % audio_manager.get_key_label("wave")
+			return "ONDA EXPANSIVA · %s la lanza: daña a los enemigos y elimina espectros" % audio_manager.get_key_label("wave")
 		"no_ammo":
 			return "SIN MUNICIÓN · Sin balas, el arma ataca con los puños"
 		"low_energy":
@@ -2451,7 +2721,7 @@ func _cycle_weapon(direction: int) -> void:
 		return
 	var owned_indices: Array[int] = []
 	for index in player.owns_weapons.size():
-		if _weapon_row_visible(index):
+		if player.is_weapon_selectable(index) or index == player.weapon_index:
 			owned_indices.append(index)
 	var current_index := owned_indices.find(player.weapon_index)
 	if current_index < 0 or owned_indices.size() < 2:
@@ -2544,7 +2814,7 @@ func remove_enemy_laser(laser: Node2D) -> void:
 	enemy_lasers.erase(laser)
 	laser.queue_free()
 
-func spawn_enemy_wave(owner_type: String, at_position: Vector2, source_actor: Node2D = null, damage := 2, speed := 430.0) -> void:
+func spawn_enemy_wave(owner_type: String, at_position: Vector2, source_actor: Node2D = null, damage := 2, speed := UfoWaveScript.UFO_WAVE_SPEED) -> void:
 	audio_manager.play_event("ufoWave")
 	var wave = UfoWaveScript.new()
 	wave.configure(self, owner_type, at_position, source_actor, damage, speed)
@@ -3001,7 +3271,7 @@ func on_player_hit() -> void:
 		pause_restart_button.hide()
 		_sync_focus_visuals()
 		_set_gameplay_hud_visible(false)
-		title_label.text = "TE ALCANZARON"
+		_set_menu_title("TE ALCANZARON", false)
 		run_record_rank = -1 if test_mode else records.add_record(score, floori(game_elapsed), kill_count)
 		help_label.text = "Resististe %d segundos." % floori(game_elapsed)
 		if run_record_rank == 0:
@@ -3019,9 +3289,10 @@ func on_player_hit() -> void:
 		action_button.text = "VOLVER A INTENTAR"
 		menu_button.show()
 		test_room_button.hide()
+		records_button.hide()
 		settings_button.hide()
 		exit_button.show()
-		overlay.color = Color(0.32, 0.035, 0.045, 0.26)
+		_set_overlay_style(Color(0.32, 0.035, 0.045, 0.26), 0.0)
 		overlay.show()
 		_sync_boost_visuals()
 		_sync_aim_cursor()
@@ -3141,6 +3412,7 @@ func _set_paused(value: bool) -> void:
 	player.active = not value
 	test_panel.visible = test_mode and started and not value and not over
 	settings_button.visible = value
+	records_button.visible = false
 	exit_button.visible = value and started and not over
 	pause_restart_button.visible = value and started and not over
 	menu_button.visible = value and started and not over
@@ -3158,12 +3430,12 @@ func _set_paused(value: bool) -> void:
 			remove_player_laser(player_laser)
 		if player_flame != null:
 			remove_player_flame(player_flame)
-		title_label.text = "PAUSA"
+		_set_menu_title("PAUSA", false)
 		records_label.hide()
 		help_label.text = "La partida está en pausa."
 		help_label.show()
 		action_button.text = "REANUDAR"
-		overlay.color = Color(0.035, 0.04, 0.075, 0.26)
+		_set_overlay_style(Color(0.035, 0.04, 0.075, 0.26), 0.0)
 		overlay.show()
 	else:
 		overlay.hide()

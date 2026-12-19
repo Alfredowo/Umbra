@@ -9,6 +9,7 @@ const EXOSUIT := preload("res://assets/sprites/exosuit-walk-sheet.webp")
 const ROBOT := preload("res://assets/sprites/robot-walk-sheet.webp")
 const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp")
 const SpriteFit := preload("res://scripts/sprite_fit.gd")
+const UfoWave := preload("res://scripts/ufo_wave.gd")
 const ActorVisuals := preload("res://scripts/actor_visuals.gd")
 
 const ACTOR_RADIUS := 15.0
@@ -406,7 +407,7 @@ func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 	if ufo_windup > 0.0:
 		ufo_windup = maxf(0.0, ufo_windup - delta)
 		if ufo_windup <= 0.0:
-			game.spawn_enemy_wave("ufo", global_position, self, 2, 430.0)
+			game.spawn_enemy_wave("ufo", global_position, self, 2, UfoWave.UFO_WAVE_SPEED)
 	elif distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		dashing = false
 		dash_timer = 0.55

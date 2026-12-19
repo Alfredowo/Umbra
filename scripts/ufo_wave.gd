@@ -2,6 +2,9 @@ extends Node2D
 
 const CityWorld := preload("res://scripts/city_world.gd")
 
+# Velocidad de expansión de la onda que lanza el OVNI (antes 430).
+const UFO_WAVE_SPEED := 360.0
+
 var game
 var owner_type := "player"
 var source_actor: Node2D

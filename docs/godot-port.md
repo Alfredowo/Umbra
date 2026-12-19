@@ -112,7 +112,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 ### Hito 18: OVNI y ondas expansivas
 
 - Aparece desde 50,000 puntos después de la llegada del robot. Vuela en ráfagas de 0.36–0.62 s, a 1.7× su velocidad, hacia destinos entre 170 y 410 unidades del jugador.
-- Carga una onda durante 0.62 s cada 5 s. La onda enemiga se expande a 430 unidades/s, causa 2 puntos de daño y se puede esquivar con el dash.
+- Carga una onda durante 0.62 s cada 5 s. La onda expansiva enemiga se expande a 360 unidades/s (antes 430), causa 2 puntos de daño y se puede esquivar con el dash.
 - Al derrotarlo deja una carga de onda y puede reaparecer 25 s después. Al recoger la carga, el jugador puede generar una onda con R; se expande a 620 unidades/s y causa 3 puntos de daño a los enemigos.
 
 ### Hito 19: tropas alienígenas y proyectiles guiados
@@ -238,38 +238,38 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 39: cierre de paridad visual
 
-- **Pantalla completa:** el proyecto ya no usa franjas negras: sin escalado fijo, el área visible crece con la ventana igual que en la versión web (zoom 1.7). La ventana mínima es 1280 × 720; desde 1080p la interfaz y el mundo se escalan por pasos de 0.25 para que 4K no muestre un área desproporcionada. F11 alterna pantalla completa.
-- **Fondo exterior:** la cámara puede asomarse un cuarto de la vista fuera del mapa (hasta 640 unidades). Fuera del mapa el piso usa el adoquín de piedra de la primera versión (`night-paving-tile.webp`, a 150 unidades por tile para verse como los 256 px de la primera versión, que no tenía zoom); la calle exterior de los bordes derecho e inferior usa el mismo asfalto y capa translúcida que las calles interiores, y se marca el límite con una línea de reflectores; las banquetas que quedaban fuera del mapa ya no se dibujan. Se añadió también el tinte oliva de las cuadras. El dibujo de texturas repetidas escala cada imagen completa al tamaño de su tile, incluidas las losas de banqueta, el atlas de esquinas y el adoquín exterior; al recortar los bordes visibles conserva la proporción de la textura. En los cruces, las franjas de asfalto se dividen para que la transparencia del tinte se aplique una sola vez y el centro conserve el mismo color que el resto de la calle.
+- **Pantalla completa:** el proyecto ya no usa franjas negras: sin escalado fijo, el área visible crece con la ventana igual que en la versión web (zoom 1.7). La ventana mínima es 1280 × 720; desde 1080p la interfaz y el mundo se escalan por pasos de 0.25 para que 4K no muestre un área desproporcionada. Desde el Hito 49, por debajo de 1080p la escala baja con suavidad (raíz cuadrada de la proporción, en pasos de 0.05, mínimo 0.7): 1600 × 900 usa 0.9 y 1280 × 720 usa 0.8 (antes 0.75 y 0.5). F11 alterna pantalla completa.
+- **Fondo exterior:** la cámara puede asomarse un cuarto de la vista fuera del mapa (hasta 640 unidades). Fuera del mapa el piso usa el adoquín de piedra de la primera versión (`night-paving-tile.webp`, a 150 unidades por tile para verse como los 256 px de la primera versión, que no tenía zoom); las calles terminales de los bordes derecho e inferior (dentro del mapa) usan el mismo asfalto y capa translúcida que las calles interiores y, desde el Hito 48, ya no hay otra calle exterior después del límite; se marca el límite con una línea de reflectores; las banquetas que quedaban fuera del mapa ya no se dibujan. Se añadió también el tinte oliva de las cuadras. El dibujo de texturas repetidas escala cada imagen completa al tamaño de su tile, incluidas las losas de banqueta, el atlas de esquinas y el adoquín exterior; al recortar los bordes visibles conserva la proporción de la textura. En los cruces, las franjas de asfalto se dividen para que la transparencia del tinte se aplique una sola vez y el centro conserve el mismo color que el resto de la calle.
 - **Profundidad de casas:** la fachada tapa a los actores terrestres cuando sus pies entran 10 unidades en la franja del tejado, hasta la colisión; el umbral coincide con la web. El movimiento de los peatones conserva el margen de colisión que los mantiene fuera de las fachadas y los postes.
 - **Soldado y sprites:** soldado, vehículos, jugador y niños usan las anclas y tamaños del renderizador web (centro vertical −2, sombras centradas en y = 8, tanque de 77 × 93, sin balanceo del robot). Todos los actores muestran la barra de vida del prototipo (31 unidades para peatones) incluso con vida completa.
 - **Proyectiles y efectos:** los recortes del atlas de combate usaban bordes del web como posición y tamaño y mostraban una zona casi vacía de la celda; ahora se convierten correctamente. Los disparos enemigos usan sus propios sprites sin teñir, el cuchillo usa su recorte y el golpe de puños dibuja el arco de tres trazos del prototipo. La explosión se ajusta a su radio.
 - **Pickups y colisiones:** los pickups se dibujaban desde su esquina superior izquierda y quedaban a unos 27 píxeles del punto donde se recogen; ahora se centran en ese punto, con 42 × 34 (armas y munición) o 34 × 34 (resto) y los iconos de munición de láser y lanzallamas. Los radios de colisión y de daño coinciden con los del prototipo.
 - **Golpes y navaja:** puños y navaja dan un golpe por clic en web y Godot; el tajo de la navaja en Godot se dibuja 1.8 veces más grande y 26 unidades por delante del jugador.
-- **HUD más grande y legible:** todo el HUD de partida (vida, energía, consumibles, armas, puntaje, reloj, guía y panel de la sala de pruebas) se dibuja 1.25 veces más grande. Solo se muestran los chalecos que se tienen, el icono del botiquín sale del atlas de pickups como en la web (antes salía otro sprite) y el icono de ondas OVNI se dibuja con sus arcos.
+- **HUD más grande y legible:** todo el HUD de partida (vida, energía, consumibles, armas, puntaje, reloj, guía y panel de la sala de pruebas) se dibuja 1.25 veces más grande. Solo se muestran los chalecos que se tienen, el icono del botiquín sale del atlas de pickups como en la web (antes salía otro sprite) y el icono de ondas expansivas se dibuja con sus arcos.
 - **HUD izquierdo:** corazones, energía, consumibles y armas suben 28 píxeles sin solaparse entre sí ni con la guía de controles.
-- **Estelas de Ultra Instinto:** se dibujan con un sombreador de silueta luminosa y 62% de opacidad inicial (antes 28% multiplicado sobre el sprite oscuro).
+- **Estelas de Ultra Instinto:** se dibujan con un sombreador de silueta luminosa. Desde el Hito 49 el sombreador parte del tinte puro (color de vértice) y no del sprite oscuro del héroe, que las dejaba apagadas; la opacidad inicial es 28 %, igual que la versión web (antes 62 %, luego 45 %, que seguían siendo excesivas), con brillo base 0.45 y ganancia de luminancia 1.6. Duración (1 s) e intervalo (0.07 s) ya coincidían con la web.
 - **Población al inicio:** la pantalla de título muestra seis niños cerca del jugador, como la web; al empezar, ese grupo se reemplaza por niños distribuidos por las 48 cuadras con la misma probabilidad por grupo y tamaño. Los indicadores de borde agrupan niños y enemigos fuera de cámara como en la web.
 
 ### Hito 40: récords
 
 - Las partidas normales guardan las **5 mejores** (puntaje, tiempo y bajas) en `user://umbral-records.cfg`, independiente de los ajustes. Se ordenan por puntaje y, a igualdad, por tiempo resistido; una partida sin puntos no entra.
-- El menú principal y la pantalla de derrota muestran **MEJORES PARTIDAS**; la derrota marca la partida recién terminada con `▶` y avisa **¡NUEVO RÉCORD!** o **Récord n.º N**. La sala de pruebas no registra récords.
+- La pantalla de derrota muestra **MEJORES PARTIDAS** (y desde el Hito 49 el menú principal solo tiene un botón **RÉCORDS** que abre la lista); la derrota marca la partida recién terminada con `▶` y avisa **¡NUEVO RÉCORD!** o **Récord n.º N**. La sala de pruebas no registra récords.
 - Implementación en `scripts/records.gd`; sin pantalla (pruebas) usa una ruta vacía para no tocar los récords reales.
 
 ### Hito 41: selector e indicador de armas
 
-- El panel de armas y la rueda del mouse excluyen las armas de fuego sin munición; puños y navaja siempre están disponibles. El arma equipada permanece visible aunque se quede sin balas (con la munición en rojo) hasta que se cambie. Las teclas `1`–`9` tampoco eligen armas vacías.
+- La rueda del mouse y las teclas `1`–`9` excluyen las armas de fuego sin munición; puños y navaja siempre están disponibles. Desde el Hito 48 el panel sigue mostrando las armas vacías (nombre atenuado, munición en rojo), solo que no se pueden elegir.
 - Al recoger un arma, su fila parpadea 2.2 s con **¡NUEVA!**; al recoger munición muestra **+N**, también cuando el arma vuelve al selector tras haberse quedado vacía.
 
 ### Hito 42: aprendizaje y claridad de interfaz
 
-- Indicaciones contextuales breves (6 s, máximo 3 en cola) aparecen sobre la guía de controles la primera vez que surge una mecánica: dash, autoapuntado, cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda OVNI, arma sin munición y energía agotada. Usar la mecánica antes de que aparezca el aviso la da por aprendida. Las indicaciones vistas se guardan en los ajustes; se pueden desactivar o reiniciar en **CONTROLES**. La sala de pruebas no las muestra.
+- Indicaciones contextuales breves (6 s, máximo 3 en cola) aparecen sobre la guía de controles la primera vez que surge una mecánica: dash, autoapuntado, cambio de arma, dulce, botiquín, chaleco, Ultra Instinto, onda expansiva, arma sin munición y energía agotada. Usar la mecánica antes de que aparezca el aviso la da por aprendida. Las indicaciones vistas se guardan en los ajustes; se pueden desactivar o reiniciar en **CONTROLES**. La sala de pruebas no las muestra.
 - La guía permanente de controles queda en una línea: mover, atacar, autoapuntar, dash y pausa, con las teclas vigentes. El resto se enseña de forma contextual.
 - Nombres más claros: **Botiquín** (antes «curación»), **Resplandor de Ultra Instinto**, **Resplandor de Subidón**, **Hojas de otoño**, **Salpicaduras de sangre**; las descripciones del HUD incluyen la tecla.
 
 ### Hito 43: configuración de teclas
 
-- En **AJUSTES → CONTROLES** se reasignan mover (cuatro direcciones), dash, dulce, curarse, onda OVNI, Ultra Instinto y pausa. Si la tecla elegida la usa otra acción, ambas intercambian teclas. Están reservadas `Esc`, `Enter`, `F3`, `O`, `F11` y `1`–`9`. **RESTABLECER TECLAS** vuelve a las predeterminadas.
+- En **AJUSTES → CONTROLES** se reasignan mover (cuatro direcciones), dash, dulce, curarse, onda expansiva, Ultra Instinto y pausa. Si la tecla elegida la usa otra acción, ambas intercambian teclas. Están reservadas `Esc`, `Enter`, `F3`, `O`, `F11` y `1`–`9`. **RESTABLECER TECLAS** vuelve a las predeterminadas.
 - Se guardan en la sección `controls` del archivo de ajustes; un archivo antiguo, dañado o con teclas repetidas vuelve a las predeterminadas.
 
 ### Hito 44: explosión con partículas
@@ -290,6 +290,31 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - Godot añade el resplandor lila del prototipo (`shadowBlur` 9) con arcos translúcidos más anchos tras los arcos nítidos, y la opacidad deja de pulsar para coincidir con la web. **Reducir brillos y transparencias** omite el resplandor.
 - Se restaura el comportamiento del resplandor de Ultra Instinto: permanece visible mientras la partida está en pausa, como el resto de la escena congelada. La prueba `godot_focus_visual_test` pedía lo contrario y se corrigió para describir este comportamiento.
 
+### Hito 48: bordes, armas vacías, onda expansiva, golpe y HUD
+
+- **Bordes inferior y derecho:** el límite del mapa termina en la calle terminal y después solo hay piso, igual que arriba e izquierda. Se elimina la calle exterior que se dibujaba después del límite y producía dos calles juntas (`exterior_street_rects` y su borde); el asfalto cubre solo el mapa.
+- **Armas sin munición:** permanecen en el panel de armas (nombre atenuado y munición en rojo); solo dejan de poder elegirse con la rueda o los números.
+- **Onda expansiva:** «onda OVNI» pasa a llamarse «onda expansiva» en el juego, los ajustes, las indicaciones y la documentación.
+- **Velocidad:** la onda que lanza el OVNI se expande a 360 unidades/s (antes 430); la del jugador sigue en 620. La constante es `UFO_WAVE_SPEED` (Godot y web).
+- **Golpe de puños:** el arco usa la misma curva de tres capas y barrido que `drawPunchArc` de la web.
+- **HUD:** pasa de escala 1.0 a 1.15 (1.3 desde el Hito 49) y el panel de armas se estrecha (226 en lugar de 262) para acercar el nombre del arma y su munición.
+
+### Hito 49: menú como la web, récords en botón, HUD y estelas
+
+- **Menú inicial:** título `UMBRA` en Arial espaciado (112 px, `#ede3d0`) y botones de 320 × 58 con esquinas rectas y los colores de `.start-button` (principal) y `.menu-button` (secundario) de la web; separación de 14 px; foco con contorno separado 3 px; fondo con degradado radial (`shaders/menu_backdrop.gdshader`). Pausa y derrota usan los mismos botones, con título de 70 px y velo plano. El botón principal dice **COMENZAR**, como la web.
+- **Récords:** el menú inicial ya no muestra la lista; hay un botón **RÉCORDS** que abre una pantalla con la lista y **VOLVER**.
+- **HUD:** escala 1.3 (antes 1.15).
+- **Ventana:** menos reducción por debajo de 1080p (ver Pantalla completa).
+- **Texto del HUD nítido:** la escala 1.3 del HUD estiraba el texto ya rasterizado y lo dejaba borroso incluso al 100 % de resolución. Ahora el HUD usa una fuente de sistema (Arial, como la web) con sobremuestreo igual a los píxeles reales por unidad del HUD (`hud_font_oversampling`), de modo que los glifos se rasterizan a su tamaño final.
+- **Panel de armas más angosto:** ancho mínimo 190 (antes 226), separación de columnas 5, columna del atajo 16 y de avisos 40; con todas las armas mide 229 (antes 248).
+- **Paneles más transparentes:** los paneles del HUD (armas, puntos) usan el fondo de la web `#1117254d` (30 % de opacidad; antes 78 %) y su borde superior `#d9c49a25`. Para conservar la legibilidad, el texto del HUD lleva una sombra negra desplazada 2 px (como `text-shadow: 0 2px 8px #000`, sin desenfoque). Las indicaciones contextuales conservan más fondo (`#11172580`).
+- **HUD más cercano a la web:** los paneles del HUD (vitales, armas y puntos) desenfocan lo que tienen detrás con `shaders/hud_blur.gdshader`, equivalente al `backdrop-filter: blur(4px)` de la web; es lo que hace que el texto se distinga sobre el mapa. Corazones, chalecos, barra de energía y recursos van ahora dentro de un panel de vitales propio (`vitals_panel`, 240 de ancho, 8 px por encima del panel de armas). La barra de energía usa pista `#252b39`, 5 px de alto y extremos rectos. Los títulos "ARMAS" y "PUNTOS" usan el estilo `.eyebrow` (14 px, letras espaciadas, `#f0ece2`) y cada atajo de arma va en una caja de 22 px con borde `#ffffff55` (la del arma elegida, `#c79657` con texto `#f5d393`). No se copió el degradado de 135° del fondo ni la sombra de caja; el desenfoque es una aproximación de 9 muestras.
+- **Viñeta (bordes oscuros):** la web oscurece los bordes con `.shade` (`radial-gradient(ellipse at center, transparent 47%, #070912c7 100%)`), y por eso el pasto y el HUD se distinguen mejor. Godot no tenía ese efecto. Ahora `shaders/vignette.gdshader` lo reproduce en un `ColorRect` a pantalla completa (`Vignette`) por debajo de la niebla y del HUD; los paneles desenfocan el mundo ya oscurecido. Tiene su propio ajuste persistente `vignette` ("Bordes oscuros (viñeta)", activo por defecto) en la sección de efectos visuales.
+- **Corazones como la web:** los corazones del HUD ya no son el carácter `♥`; se dibujan con la misma construcción que `.heart` (cuadrado de 13 px girado 45° y dos círculos de 13 px, `HeartIcon` en `scripts/main.gd`), en rojo `#a64b50` o gris `#44434a` cuando se pierden.
+- **Chalecos más juntos:** los iconos de chaleco del HUD van en su propio contenedor con separación −7 (antes +3 en la fila de vida), de modo que casi se tocan sin taparse.
+- **Sangre más notoria:** 18 partículas (antes 12), radios 2.2–4.6 (antes 1.5–3.5), velocidad 30–110 y duración 0.5 s (antes 0.38 s), más una mancha breve en el punto del impacto.
+- **Estelas de Ultra Instinto:** más brillo (ver Estelas de Ultra Instinto). Además se corrige un defecto: al volver al menú tras una derrota el fondo conservaba el tinte rojo.
+
 ### Revisión posterior: colisiones entre enemigos
 
 - Los enemigos evitan superponerse con otros de su grupo de movimiento: terrestres con terrestres y aéreos con aéreos. La separación usa el radio de cada actor e incluye policías, vehículos, tropas alienígenas, espectros y niños; los dos grupos no se bloquean entre sí.
@@ -297,7 +322,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Validación ejecutada hasta ahora
 
-- Las 56 pruebas de Godot y las 123 pruebas del prototipo web pasan (las pruebas sin pantalla no leen ni escriben los ajustes ni los récords reales del jugador); también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
+- Las 58 pruebas de Godot y las 124 pruebas del prototipo web pasan (las pruebas sin pantalla no leen ni escriben los ajustes ni los récords reales del jugador); también pasan la importación del proyecto y las pruebas del lanzador de escritorio. Esto no certifica paridad visual completa.
 - El preset `Windows Desktop` genera `builds/Umbra.exe`. La revisión visual se hizo con capturas a 1280 × 720 de la partida, la sala de pruebas y todas las familias de enemigos; `builds/Umbra.exe` se regeneró tras la revisión de colisiones entre enemigos sin errores, pero no se abrió a mano.
 
 ### Medición de rendimiento posterior a la migración
@@ -306,7 +331,7 @@ Este procedimiento no es un criterio de término de la migración.
 
 Los niños siguen caminando en toda la ciudad. Las áreas de colisión gestionan el contacto entre ellos y aplican un impulso de 4 unidades para que sigan caminando. La cuadrícula compartida marca las celdas que pueden contener obstáculos. Para elegir un recorrido directo se conservan las comprobaciones de colisión cada 8 unidades y se omiten los tramos que no pueden tocar obstáculos.
 
-Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Subidón, el destello de realidad, las hojas de otoño, la niebla de los bordes, la sangre y las explosiones con partículas. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
+Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Subidón, el destello de realidad, las hojas de otoño, la niebla de los bordes, los bordes oscuros (viñeta), la sangre y las explosiones con partículas. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. La reducción de efectos dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164) y baja a 55 % la opacidad de las estelas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
 
 La ciudad dibuja los sectores de 640 × 640 unidades que tocan el área visible más un margen de 128 unidades. Actualiza el conjunto cuando cambia la cobertura de la cámara. Jardines, farolas, fachadas y aceras fuera de los sectores cubiertos quedan fuera del dibujo.
 

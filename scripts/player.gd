@@ -24,7 +24,13 @@ const BOOST_ENERGY_COST_MULTIPLIER := 0.8
 const AUTO_AIM_SPEED_MULTIPLIER := 0.85
 const FOCUS_AFTERIMAGE_LIFETIME := 1.0
 const FOCUS_AFTERIMAGE_INTERVAL := 0.07
-const FOCUS_AFTERIMAGE_ALPHA := 0.62
+# Misma opacidad inicial que la versión web (`.28` en advanceUltraInstinctAfterimages).
+const FOCUS_AFTERIMAGE_ALPHA := 0.28
+# Brillo de la silueta de la estela El shader ahora parte del tinte puro y no del sprite oscuro del héroe,
+# que dejaba las estelas apagadas; la silueta ronda el color pleno y la luminancia solo añade relieve.
+const FOCUS_AFTERIMAGE_BASE_BRIGHTNESS := 0.45
+const FOCUS_AFTERIMAGE_LUMINANCE_GAIN := 1.6
+const FOCUS_AFTERIMAGE_GLOW := 0.0
 const AFTERIMAGE_SHADER := preload("res://shaders/afterimage_tint.gdshader")
 const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const FOCUS_TRAIL_COLORS := [Color(0.34, 0.92, 1.0), Color(0.34, 0.52, 1.0), Color(0.66, 0.4, 1.0), Color(1.0, 0.34, 0.76)]
@@ -369,6 +375,9 @@ func _ready() -> void:
 	afterimage_layer.show_behind_parent = true
 	afterimage_layer.material = ShaderMaterial.new()
 	afterimage_layer.material.shader = AFTERIMAGE_SHADER
+	afterimage_layer.material.set_shader_parameter("base_brightness", FOCUS_AFTERIMAGE_BASE_BRIGHTNESS)
+	afterimage_layer.material.set_shader_parameter("luminance_gain", FOCUS_AFTERIMAGE_LUMINANCE_GAIN)
+	afterimage_layer.material.set_shader_parameter("glow", FOCUS_AFTERIMAGE_GLOW)
 	add_child(afterimage_layer)
 
 static func knife_slash_rect() -> Rect2:
@@ -382,6 +391,38 @@ static func punch_arc_point(t: float) -> Vector2:
 	var p3 := Vector2(11, 12)
 	var u := 1.0 - t
 	return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
+
+# Arco del golpe de puños, igual que drawPunchArc de la versión web.
+const PUNCH_ARC_ORIGIN_OFFSET := 7.0
+const PUNCH_ARC_SWEEP := 0.34
+const PUNCH_ARC_PEAK_ALPHA := 0.78
+const PUNCH_ARC_LAYERS := [
+	{"color": Color("9d6246"), "width": 9.0},
+	{"color": Color("d49a5b"), "width": 6.0},
+	{"color": Color("ead1a1"), "width": 2.0},
+]
+
+static func punch_arc_points(segments: int) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for index in segments + 1:
+		points.append(punch_arc_point(float(index) / float(segments)))
+	return points
+
+# Prolonga los extremos media anchura para imitar los remates redondeados sin duplicar la transparencia.
+static func punch_arc_capped_points(points: PackedVector2Array, width: float) -> PackedVector2Array:
+	var count := points.size()
+	if count < 2:
+		return points
+	var capped := points.duplicate()
+	capped[0] = points[0] - (points[1] - points[0]).normalized() * width * 0.5
+	capped[count - 1] = points[count - 1] + (points[count - 1] - points[count - 2]).normalized() * width * 0.5
+	return capped
+
+static func punch_arc_rotation(facing_angle: float, progress: float) -> float:
+	return facing_angle + PUNCH_ARC_SWEEP - progress * PUNCH_ARC_SWEEP * 2.0
+
+static func punch_arc_alpha(progress: float) -> float:
+	return PUNCH_ARC_PEAK_ALPHA * maxf(0.0, sin(PI * progress))
 
 const BOOST_SPARK_COUNT := 7
 const BOOST_SPARK_PERIOD := 1.1
@@ -488,6 +529,13 @@ func _draw() -> void:
 			draw_texture_rect_region(COMBAT_EFFECTS, knife_slash_rect(), knife_source, Color(1, 1, 1, sin(PI * progress) * 0.9))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		elif attack_weapon == 0:
-			var alpha := sin(progress * PI) * 0.85
-			var center := attack_facing * 8.0
-			draw_arc(center, 28.0, attack_facing.angle() - 0.62 + progress * 0.18, attack_facing.angle() + 0.62 + progress * 0.18, 18, Color(1.0, 0.78, 0.48, alpha), 3.0, true)
+			var arc_alpha := punch_arc_alpha(progress)
+			if arc_alpha > 0.0:
+				draw_set_transform(attack_facing * PUNCH_ARC_ORIGIN_OFFSET, punch_arc_rotation(attack_facing.angle(), progress), Vector2.ONE)
+				var arc_points := punch_arc_points(14)
+				for layer in PUNCH_ARC_LAYERS:
+					var layer_color: Color = layer.color
+					layer_color.a = arc_alpha
+					var layer_width: float = layer.width
+					draw_polyline(punch_arc_capped_points(arc_points, layer_width), layer_color, layer_width, true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
