@@ -10,9 +10,13 @@ func _initialize() -> void:
 	await process_frame
 	scene._start_game()
 	var player = scene.player
-	assert(is_equal_approx(MainScript.get_candy_drop_chance(0), 0.12))
-	assert(is_equal_approx(MainScript.get_candy_drop_chance(1), 0.21))
-	assert(is_equal_approx(MainScript.get_candy_drop_chance(9), 0.65))
+	assert(is_equal_approx(MainScript.get_candy_drop_chance(0), 0.08))
+	assert(is_equal_approx(MainScript.get_candy_drop_chance(1), 0.14))
+	assert(is_equal_approx(MainScript.get_candy_drop_chance(9), 0.5))
+	assert(is_equal_approx(MainScript.get_vehicle_candy_drop_chance(2), 0.3))
+	assert(is_equal_approx(MainScript.get_vehicle_candy_drop_chance(8), 0.4))
+	assert(MainScript.get_vehicle_candy_drop_chance(8) + MainScript.get_second_candy_drop_chance(8) * (1.0 - MainScript.get_vehicle_candy_drop_chance(8)) < 0.8)
+	assert(is_equal_approx(MainScript.get_vehicle_focus_candy_drop_chance(8), 0.12))
 	assert(is_equal_approx(MainScript.get_second_candy_drop_chance(2), 0.1))
 	assert(is_equal_approx(MainScript.get_second_candy_drop_chance(8), 0.4))
 	assert(player.candies == 0)
@@ -68,7 +72,30 @@ func _initialize() -> void:
 	scene.add_child(patrol)
 	scene.police.append(patrol)
 	scene._apply_attack_damage(patrol, patrol.health)
-	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type in ["candy", "focusCandy"]))
+	scene.pickups.clear()
+	var alien_ranks := ["ufo", "alienTroop"]
+	for alien_rank in alien_ranks:
+		var alien := PoliceScript.new()
+		alien.configure_rank(alien_rank)
+		alien.city_world = scene.city
+		alien.player = player
+		alien.game = scene
+		alien.global_position = player.global_position + Vector2(100, 0)
+		scene.add_child(alien)
+		scene.police.append(alien)
+		scene._apply_attack_damage(alien, alien.health)
+		assert(not scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type in ["ammo", "medkit", "vest"]), "%s must not drop ammo, medkits, or vests" % alien_rank)
+	var specter := PoliceScript.new()
+	specter.configure_rank("specter")
+	specter.city_world = scene.city
+	specter.player = player
+	specter.game = scene
+	specter.global_position = player.global_position + Vector2(100, 0)
+	scene.add_child(specter)
+	scene.police.append(specter)
+	var pickup_count_before_specter: int = scene.pickups.size()
+	scene._apply_attack_damage(specter, specter.health)
+	assert(scene.pickups.size() == pickup_count_before_specter, "specters must not drop any items")
 	scene.free()
 	print("Godot candy tests passed")
 	quit()

@@ -69,10 +69,8 @@ func _initialize() -> void:
 	van.health = 1
 	scene._apply_attack_damage(van, 1)
 	assert(scene.score == 9200)
-	assert(scene.pickups.size() == 3)
-	assert(scene.pickups[0].weapon_index == 6 and scene.pickups[0].amount == 30)
-	assert(scene.pickups[1].weapon_index == 6 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 30)
-	assert(scene.pickups[2].pickup_type == "candy")
+	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.weapon_index == 6 and pickup.amount == 30))
+	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.weapon_index == 6 and pickup.is_ammo and pickup.amount == 30))
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false

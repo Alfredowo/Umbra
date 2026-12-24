@@ -2339,13 +2339,19 @@ static func get_vest_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.10 + maxi(0, rank_tier) * 0.025)
 
 static func get_candy_drop_chance(rank_tier: int) -> float:
-	return minf(0.65, 0.12 + maxi(0, rank_tier) * 0.09)
+	return minf(0.50, 0.08 + maxi(0, rank_tier) * 0.06)
+
+static func get_vehicle_candy_drop_chance(rank_tier: int) -> float:
+	return minf(0.40, 0.30 + maxi(0, rank_tier - 2) * 0.025)
 
 static func get_second_candy_drop_chance(rank_tier: int) -> float:
 	return 0.0 if rank_tier < 2 else minf(0.40, 0.10 + (rank_tier - 2) * 0.05)
 
 static func get_focus_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.15 + maxi(0, rank_tier) * 0.025)
+
+static func get_vehicle_focus_candy_drop_chance(rank_tier: int) -> float:
+	return minf(0.12, get_vehicle_candy_drop_chance(rank_tier) * get_focus_candy_drop_chance(rank_tier))
 
 static func get_grenade_drop_chance(rank_tier: int) -> float:
 	return minf(0.50, 0.18 + maxi(0, rank_tier) * 0.04)
@@ -3284,46 +3290,51 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 				_spawn_alien_troops(target.global_position)
 			score += target.score_value
 			_try_call_reinforcement()
-			if rank_id == "mech":
-				_spawn_weapon_pickup(7, target.global_position, 15)
-			elif rank_id == "exosuit":
-				_spawn_weapon_pickup(8, target.global_position, 50)
-			elif weapon_index >= 0:
-				if rng.randf() < weapon_drop_chance(rank_tier, weapon_drop_pity()):
-					weapon_drop_misses = 0
-					var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
-					var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
-					var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
-					_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
-				else:
-					weapon_drop_misses = 0 if player_has_firearm() else weapon_drop_misses + 1
-			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
-				var owned_ammo_weapons: Array[int] = []
-				for ammo_weapon in get_ammo_drop_weapon_indexes(rank_id):
-					if player.owns_weapons[ammo_weapon]:
-						owned_ammo_weapons.append(ammo_weapon)
-				var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
-				var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
-				if owned_ammo_weapons.is_empty():
-					_spawn_weapon_pickup(fallback_ammo_weapon, target.global_position + Vector2(-12, 8), ammo_drop_amounts[fallback_ammo_weapon])
-				else:
-					var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)]
-					_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amounts[ammo_weapon_index])
-			if rng.randf() < get_medkit_drop_chance(rank_tier):
-				_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
-			if rng.randf() < get_vest_drop_chance(rank_tier):
-				_spawn_vest_pickup(target.global_position + Vector2(-10, -12))
-			if target.vehicle_type != "":
-				if rng.randf() < get_focus_candy_drop_chance(rank_tier):
-					_spawn_focus_candy_pickup(target.global_position + Vector2(0, 14))
-				else:
+			if rank_id != "specter":
+				if rank_id == "mech":
+					_spawn_weapon_pickup(7, target.global_position, 15)
+				elif rank_id == "exosuit":
+					_spawn_weapon_pickup(8, target.global_position, 50)
+				elif weapon_index >= 0:
+					if rng.randf() < weapon_drop_chance(rank_tier, weapon_drop_pity()):
+						weapon_drop_misses = 0
+						var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
+						var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+						var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
+						_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
+					else:
+						weapon_drop_misses = 0 if player_has_firearm() else weapon_drop_misses + 1
+				if rank_id not in ["ufo", "alienTroop"]:
+					if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
+						var owned_ammo_weapons: Array[int] = []
+						for ammo_weapon in get_ammo_drop_weapon_indexes(rank_id):
+							if player.owns_weapons[ammo_weapon]:
+								owned_ammo_weapons.append(ammo_weapon)
+						var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
+						var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+						if owned_ammo_weapons.is_empty():
+							_spawn_weapon_pickup(fallback_ammo_weapon, target.global_position + Vector2(-12, 8), ammo_drop_amounts[fallback_ammo_weapon])
+						else:
+							var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)]
+							_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amounts[ammo_weapon_index])
+					if rng.randf() < get_medkit_drop_chance(rank_tier):
+						_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
+					if rng.randf() < get_vest_drop_chance(rank_tier):
+						_spawn_vest_pickup(target.global_position + Vector2(-10, -12))
+				if target.vehicle_type != "":
+					var vehicle_candy_chance := get_vehicle_candy_drop_chance(rank_tier)
+					if rng.randf() < vehicle_candy_chance:
+						var focus_chance := get_vehicle_focus_candy_drop_chance(rank_tier) / vehicle_candy_chance
+						if rng.randf() < focus_chance:
+							_spawn_focus_candy_pickup(target.global_position + Vector2(0, 14))
+						else:
+							_spawn_candy_pickup(target.global_position + Vector2(0, 14))
+					if rng.randf() < get_grenade_drop_chance(rank_tier):
+						_spawn_weapon_pickup(5, target.global_position + Vector2(14, -10), 2)
+					if rng.randf() < get_second_candy_drop_chance(rank_tier):
+						_spawn_candy_pickup(target.global_position + Vector2(14, 14))
+				elif rng.randf() < get_candy_drop_chance(rank_tier):
 					_spawn_candy_pickup(target.global_position + Vector2(0, 14))
-				if rng.randf() < get_grenade_drop_chance(rank_tier):
-					_spawn_weapon_pickup(5, target.global_position + Vector2(14, -10), 2)
-				if rng.randf() < get_second_candy_drop_chance(rank_tier):
-					_spawn_candy_pickup(target.global_position + Vector2(14, 14))
-			elif rng.randf() < get_candy_drop_chance(rank_tier):
-				_spawn_candy_pickup(target.global_position + Vector2(0, 14))
 		if target.get("kind") == "kid":
 			kids.erase(target)
 		else:
