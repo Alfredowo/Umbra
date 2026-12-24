@@ -78,7 +78,7 @@ func _initialize() -> void:
 	assert(scene.kill_count == 1)
 	assert(scene.pickups.size() == 2)
 	assert(scene.pickups[0].weapon_index == 3 and not scene.pickups[0].is_ammo and scene.pickups[0].amount == 5)
-	assert(scene.pickups[1].weapon_index == 3 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 5)
+	assert(scene.pickups[1].weapon_index == 3 and not scene.pickups[1].is_ammo and scene.pickups[1].amount == 5, "Sin armas elegibles, Soldado entrega otra escopeta en vez de munición")
 	scene.free()
 	print("Godot shotgun and soldier tests passed")
 	quit()

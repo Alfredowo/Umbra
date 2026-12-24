@@ -60,9 +60,9 @@ func _initialize() -> void:
 	quit()
 
 func _reference_blocked(city, position: Vector2) -> bool:
-	if position.x < 0 or position.y < 0 or position.x > CityScript.MAP_SIZE.x or position.y > CityScript.MAP_SIZE.y:
-		return true
 	var foot := position + Vector2(0, 12)
+	if foot.x < 5.0 or foot.y < 5.0 or foot.x > CityScript.MAP_SIZE.x - 5.0 or foot.y > CityScript.MAP_SIZE.y - 5.0:
+		return true
 	for entry in city.buildings:
 		var bounds: Rect2 = CityScript.building_collision_rect(entry["rect"])
 		if CityScript.circle_intersects_rect(foot, 5.0, bounds):

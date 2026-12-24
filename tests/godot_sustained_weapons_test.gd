@@ -2,8 +2,18 @@ extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
 const PickupScript := preload("res://scripts/weapon_pickup.gd")
+const FlameScript := preload("res://scripts/player_flame.gd")
+const LaserScript := preload("res://scripts/player_laser.gd")
 
 func _initialize() -> void:
+	# Daño por segundo contra un solo enemigo: el fuego supera por poco a la ametralladora (2 de daño cada 0.105 s) y el láser sube a 3 cada 0.3 s.
+	var machinegun_dps := 2.0 / 0.105
+	var flame_dps := float(FlameScript.DAMAGE) / FlameScript.INTERVAL
+	var laser_dps := float(LaserScript.DAMAGE) / LaserScript.DAMAGE_INTERVAL
+	assert(flame_dps > machinegun_dps, "El lanzallamas debe superar a la ametralladora")
+	assert(flame_dps < machinegun_dps * 1.25, "El lanzallamas no debe superarla por mucho")
+	assert(LaserScript.DAMAGE == 3)
+	assert(laser_dps > 2.0 / 0.3 and laser_dps < flame_dps, "El láser sube un poco sin igualar al fuego")
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -36,10 +46,10 @@ func _initialize() -> void:
 	assert(scene.player_laser != null)
 	scene.player_laser._process(0.35)
 	assert(is_equal_approx(scene.player_laser.visible_length, scene.player_laser.beam_length))
-	assert(laser_target.health == 8)
+	assert(laser_target.health == 7)
 	assert(scene.player.ammo[7] == 13)
 	scene.player_laser._process(0.31)
-	assert(laser_target.health == 6)
+	assert(laser_target.health == 4)
 	assert(scene.player.ammo[7] == 12)
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
@@ -72,10 +82,10 @@ func _initialize() -> void:
 	scene.player_flame._process(0.12)
 	assert(is_equal_approx(scene.player_flame.active_range, 130.0))
 	assert(is_equal_approx(scene.player_flame.visual_range, 112.0))
-	assert(flame_target.health == 9)
+	assert(flame_target.health == 8)
 	assert(scene.player.ammo[8] == 48)
 	scene.player_flame._process(0.11)
-	assert(flame_target.health == 8)
+	assert(flame_target.health == 6)
 	assert(scene.player.ammo[8] == 47)
 	scene._unhandled_input(release)
 	assert(scene.player_flame == null)

@@ -17,8 +17,10 @@ const CROWD_SIDESTEP_DISTANCE := SPACING * 0.7
 const CROWD_SIDESTEP_SPEED := WALK_SPEED * 1.5
 const NAV_CELL_SIZE := 16.0
 const PATH_SAMPLE_STEP := 8.0
-const MAP_EDGE_RADIUS := 0.0
 const HOME_ARRIVAL_RADIUS := 4.0
+# Al acercarse a su casa a esta distancia, un niño o grupo comprueba si ya hay otro esperando en ella.
+const OCCUPIED_CHECK_DISTANCE := 140.0
+const OCCUPIED_DOOR_RADIUS := 80.0
 const HOME_FADE_DURATION := 0.48
 const PLAYER_AVOID_RADIUS := 54.0
 const PLAYER_HOME_BLOCK_RADIUS := 58.0
@@ -157,11 +159,11 @@ static func choose_home_building(buildings: Array[Dictionary], visit: Dictionary
 	measured.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["distance"] > b["distance"])
 	return measured[0]["building"] if not measured.is_empty() else visit
 
-static func choose_next_building(buildings: Array[Dictionary], current: Dictionary, previous: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+static func choose_next_building(buildings: Array[Dictionary], current: Dictionary, previous: Dictionary, rng: RandomNumberGenerator, excluded: Array = []) -> Dictionary:
 	var measured: Array[Dictionary] = []
 	var current_exit := building_exit(current)
 	for building in buildings:
-		if building == current or building == previous:
+		if building == current or building == previous or excluded.has(building):
 			continue
 		var distance := building_exit(building).distance_to(current_exit)
 		if distance <= BLOCK_SIZE * 2.0:
@@ -225,10 +227,6 @@ func _physics_process(delta: float) -> void:
 		going_home = true
 	if _advance_crowd_sidestep(delta):
 		moving = true
-	elif game.enemy_actors_are_crowded(self):
-		var separation: Vector2 = game.enemy_separation_vector(self).normalized()
-		var separation_step: Vector2 = game.move_enemy_with_collision(self, separation * WALK_SPEED * 1.35 * delta)
-		moving = separation_step.length_squared() > 0.0001
 	elif going_home:
 		var player_position: Vector2 = game.player.global_position
 		if _player_blocks_home_route(player_position):
@@ -265,13 +263,13 @@ func _physics_process(delta: float) -> void:
 	elif not group_state.is_empty():
 		_advance_group_routine(delta)
 	elif waiting_at_house:
-		house_wait -= delta
 		moving = false
+		house_wait -= delta
 		if house_wait <= 0.0:
 			if group_state.is_empty() or group_leader:
 				var from_building: Dictionary = group_state.get("visit_building", visit_building)
 				var old_building: Dictionary = group_state.get("previous_building", previous_building)
-				var next_building := choose_next_building(city_world.buildings, from_building, old_building, game.rng)
+				var next_building := _choose_next_visit(from_building, old_building)
 				if not group_state.is_empty():
 					group_state["previous_building"] = from_building
 					group_state["visit_building"] = next_building
@@ -283,6 +281,7 @@ func _physics_process(delta: float) -> void:
 			visit_position = _door_position(visit_building)
 			waiting_at_house = false
 	else:
+		_try_leave_occupied_house()
 		if global_position.distance_to(visit_position) <= HOME_ARRIVAL_RADIUS:
 			global_position = visit_position
 			crowd_sidestep_remaining = 0.0
@@ -332,10 +331,8 @@ func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
 			return false
 	path_blocked_sample = 0
 	var first := _path_sample(start, target, distance, 1)
-	var edge_bounds := Rect2(Vector2.ZERO, CityWorld.MAP_SIZE).grow(-MAP_EDGE_RADIUS)
-	if not edge_bounds.has_point(first) or not edge_bounds.has_point(target):
-		if _blocked(first) or _blocked(target):
-			return false
+	if not CityWorld.pedestrian_inside_map(first) or not CityWorld.pedestrian_inside_map(target):
+		return false
 	var foot_start := start + FOOT
 	var foot_target := target + FOOT
 	var path_bounds := Rect2(foot_start.min(foot_target), (foot_target - foot_start).abs()).grow(0.01)
@@ -389,13 +386,17 @@ func _build_navigation() -> AStarGrid2D:
 	grid.offset = grid.cell_size * 0.5
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	var edge_cells := ceili((MAP_EDGE_RADIUS - grid.offset.x) / NAV_CELL_SIZE)
 	var width := grid.region.size.x
 	var height := grid.region.size.y
-	grid.fill_solid_region(Rect2i(0, 0, edge_cells, height))
-	grid.fill_solid_region(Rect2i(width - edge_cells, 0, edge_cells, height))
-	grid.fill_solid_region(Rect2i(0, 0, width, edge_cells))
-	grid.fill_solid_region(Rect2i(0, height - edge_cells, width, edge_cells))
+	# Son sólidas las celdas cuyos pies quedarían fuera del mapa; solo pueden ser las filas y columnas de los bordes.
+	for x in width:
+		for y in [0, 1, 2, height - 3, height - 2, height - 1]:
+			if not CityWorld.pedestrian_inside_map(grid.get_point_position(Vector2i(x, y))):
+				grid.set_point_solid(Vector2i(x, y), true)
+	for y in height:
+		for x in [0, 1, 2, width - 3, width - 2, width - 1]:
+			if not CityWorld.pedestrian_inside_map(grid.get_point_position(Vector2i(x, y))):
+				grid.set_point_solid(Vector2i(x, y), true)
 	for entry in city_world.buildings:
 		_mark_navigation_cells(grid, CityWorld.pedestrian_building_collision_rect(entry["rect"]), COLLISION_RADIUS)
 	for lamp in city_world.lamps:
@@ -574,6 +575,74 @@ func _choose_retreat_target(player_position: Vector2, distance: float) -> Vector
 			best_target = candidate
 	return best_target
 
+# Próxima casa libre; si las cercanas están ocupadas, busca en el resto de la ciudad.
+func _choose_next_visit(from_building: Dictionary, previous: Dictionary) -> Dictionary:
+	var occupied := _occupied_buildings()
+	var next_building := choose_next_building(city_world.buildings, from_building, previous, game.rng, occupied)
+	if next_building != from_building:
+		return next_building
+	var measured: Array[Dictionary] = []
+	var origin := building_exit(from_building)
+	for building in city_world.buildings:
+		if building == from_building or building == previous or occupied.has(building):
+			continue
+		measured.append({"building": building, "distance": building_exit(building).distance_to(origin)})
+	if measured.is_empty():
+		# Si todas están ocupadas, sigue caminando a otra y vuelve a comprobar; no espera en una ocupada.
+		for building in city_world.buildings:
+			if building != from_building and building != previous:
+				measured.append({"building": building, "distance": building_exit(building).distance_to(origin)})
+	measured.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["distance"] < b["distance"])
+	if measured.is_empty():
+		return from_building
+	if measured.size() > 6:
+		measured.resize(6)
+	return measured[game.rng.randi_range(0, measured.size() - 1)]["building"]
+
+# Casas donde ya espera algún niño ajeno a mi grupo.
+func _occupied_buildings() -> Array:
+	var occupied: Array = []
+	var members: Array = group_state.get("members", [])
+	for other in game.kids:
+		if other == self or not is_instance_valid(other) or members.has(other):
+			continue
+		if other.waiting_at_house and not other.going_home and not occupied.has(other.visit_building):
+			occupied.append(other.visit_building)
+	return occupied
+
+func _visit_is_occupied() -> bool:
+	var members: Array = group_state.get("members", [])
+	var bounds := Rect2(visit_position, Vector2.ZERO).grow(OCCUPIED_DOOR_RADIUS)
+	for other in game._collect_actors_in_bounds(bounds):
+		if other == self or members.has(other) or other.get("kind") != "kid":
+			continue
+		if other.waiting_at_house and not other.going_home and other.visit_building == visit_building:
+			return true
+	return false
+
+# Si la casa a la que se acerca ya tiene a otro niño esperando, sigue caminando hacia otra casa.
+func _try_leave_occupied_house() -> bool:
+	if game == null or city_world == null:
+		return false
+	if global_position.distance_to(visit_position) > OCCUPIED_CHECK_DISTANCE or not _visit_is_occupied():
+		return false
+	var old_building := visit_building
+	var next_building := _choose_next_visit(old_building, previous_building)
+	if next_building == old_building:
+		return false
+	var members: Array = group_state.get("members", [])
+	if members.is_empty():
+		members = [self]
+	else:
+		group_state["previous_building"] = old_building
+		group_state["visit_building"] = next_building
+	for member in members:
+		member.previous_building = old_building
+		member.visit_building = next_building
+		member.visit_position = member._door_position(next_building)
+		member.waiting_at_house = false
+	return true
+
 func _advance_group_routine(delta: float) -> void:
 	var members: Array = group_state.get("members", [])
 	members = members.filter(func(member: Variant) -> bool: return is_instance_valid(member) and not member.fleeing_home)
@@ -584,6 +653,8 @@ func _advance_group_routine(delta: float) -> void:
 	group_leader = members[0] == self
 	var phase: String = group_state.get("phase", "walking")
 	if phase == "walking":
+		if group_leader:
+			_try_leave_occupied_house()
 		if global_position.distance_to(visit_position) <= HOME_ARRIVAL_RADIUS:
 			global_position = visit_position
 			crowd_sidestep_remaining = 0.0
@@ -591,7 +662,7 @@ func _advance_group_routine(delta: float) -> void:
 			moving = false
 			waiting_at_house = true
 			for member in members:
-				if member.global_position.distance_to(member.visit_position) > HOME_ARRIVAL_RADIUS:
+				if not member.waiting_at_house:
 					return
 			if group_leader:
 				group_state["phase"] = "waiting"
@@ -611,7 +682,7 @@ func _advance_group_routine(delta: float) -> void:
 		return
 	var current_building: Dictionary = group_state["visit_building"]
 	var previous: Dictionary = group_state.get("previous_building", {})
-	var next_building := choose_next_building(city_world.buildings, current_building, previous, game.rng)
+	var next_building := _choose_next_visit(current_building, previous)
 	group_state["previous_building"] = current_building
 	group_state["visit_building"] = next_building
 	group_state["phase"] = "walking"

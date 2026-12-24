@@ -4,7 +4,7 @@ const CityWorld := preload("res://scripts/city_world.gd")
 const FILL_DURATION := 0.35
 const AMMO_INTERVAL := 0.3
 const DAMAGE_INTERVAL := 0.3
-const DAMAGE := 2
+const DAMAGE := 3
 
 var game
 var beam_length := 0.0

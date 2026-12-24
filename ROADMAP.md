@@ -11,15 +11,10 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 ### Combate y objetos
 
 - **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
-- **DPS del fuego:** revisar su daño por segundo; podría superar al de la ametralladora, sin llegar a ser tan desequilibrado.
-- **Daño del láser:** revisar su daño; podría subir un poco, sin llegar a ser tan desequilibrado.
-- **Soltar armas por parte de los polis:** revisar por qué a veces tardan tanto en soltar un arma del jugador.
 
 ### Mundo y población
 
-- **Niños amontonados:** revisar por qué a veces los niños se amontonan en las casas sin avanzar.
-- **Borde inferior del mapa:** el jugador puede salirse del mapa por la parte de abajo; revisar también el resto de los bordes.
-- **Enemigos dentro de la vista:** siguen apareciendo enemigos dentro del campo visible del jugador, sobre todo cerca de los bordes; revisar cuándo y dónde se generan.
+- **Niños amontonados:** revisar por qué algunos niños se bloquean entre sí al caminar por pasillos entre casas.
 
 ### Interfaz y controles
 
@@ -33,8 +28,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 ### Presentación audiovisual
 
 - **Audio:** ampliar la variedad musical y sustituir o complementar sonidos provisionales con recursos de mayor calidad.
-- **Volumen del glitch:** bajar aún más el volumen del efecto de glitch de Godot para equilibrarlo con los demás efectos de sonido.
-- **Glitch según niños en el centro:** hacer que aparezca cuando hay más niños en el centro y aumentar la probabilidad de que los niños resulten afectados.
 - **Sprites y animaciones:** mejorar de forma general los sprites y las animaciones de todo el juego.
 
 ## Criterio para cerrar un pendiente

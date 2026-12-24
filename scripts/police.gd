@@ -471,6 +471,10 @@ func _choose_patrol_target() -> void:
 			return
 	patrol_target = block_origin + Vector2(66, 66)
 
+# Los espectros se dibujan opacos; solo la onda de emergencia da el efecto de aparición.
+static func specter_alpha(_emergence_progress: float) -> float:
+	return 1.0
+
 func _redraw_frame() -> int:
 	return int(animation_time / 125.0) % 4 if moving or vehicle_type in ["helicopter", "ufo"] else 0
 
@@ -480,7 +484,7 @@ func _draw() -> void:
 	var shadow_source := Rect2(Vector2(2, 2) * shadow_cell, shadow_cell)
 	if rank_id == "specter":
 		var emergence_progress := 1.0 - emerging / 0.9
-		var ghost_alpha := 0.12 + 0.48 * emergence_progress
+		var ghost_alpha := specter_alpha(emergence_progress)
 		draw_texture_rect_region(UI, ActorVisuals.shadow_rect(ActorVisuals.shadow_size("")), shadow_source, Color(1, 1, 1, ghost_alpha))
 		if emerging > 0.0:
 			var effect_cell := COMBAT_EFFECTS.get_size() / 4

@@ -40,6 +40,13 @@ const DASH_HINT_DELAY := 8.0
 const FOG_REFERENCE_VIEWPORT := Vector2(1280.0, 720.0)
 
 const INITIAL_CITY_PATROL_COUNT := 6
+# Los enemigos nuevos aparecen al menos a esta distancia fuera del rectángulo visible (más su propio radio).
+const SPAWN_VIEW_MARGIN := 24.0
+# Un niño nuevo sale de una casa a lo sumo a esta distancia extra más allá de la media diagonal de la vista.
+const KID_SPAWN_EXTRA_DISTANCE := 480.0
+# Cada arma que un policía no suelta suma esta probabilidad al siguiente; tras `WEAPON_DROP_GUARANTEE_MISSES` fallos el drop es seguro.
+const WEAPON_DROP_MISS_BONUS := 0.10
+const WEAPON_DROP_GUARANTEE_MISSES := 8
 const REINFORCEMENT_SCORE_STEP := 500
 const MAX_ACTIVE_MECHS := 3
 const FOCUS_METER_MAX := 100.0
@@ -143,6 +150,7 @@ var test_mode := false
 var alerted := false
 var score := 0
 var kill_count := 0
+var weapon_drop_misses := 0
 var next_reinforcement_score := REINFORCEMENT_SCORE_STEP
 var patrol_spawn_timer := 0.0
 var helicopter_spawn_count := 0
@@ -207,7 +215,6 @@ var rebinding_action := ""
 var key_buttons: Dictionary = {}
 var key_status_label: Label
 var weapon_flash_timers: Array[float] = []
-var weapon_flash_labels: Array[Label] = []
 var resolution_scale := 1.0
 var fps_limit := 0
 var base_camera_zoom := Vector2.ONE
@@ -569,9 +576,14 @@ func enemy_group_position_is_crowded(position: Vector2, radius: float, airborne:
 			return true
 	return false
 
+# Los actores aéreos e intangibles ignoran edificios, pero no salen del mapa.
+func _clamp_to_map(actor: Node2D, position: Vector2) -> Vector2:
+	var radius := _actor_collision_radius(actor)
+	return Vector2(clampf(position.x, radius, CityWorld.MAP_SIZE.x - radius), clampf(position.y, radius, CityWorld.MAP_SIZE.y - radius))
+
 func _enemy_position_is_blocked(actor: Node2D, candidate: Vector2) -> bool:
 	if actor.get("airborne") == true or actor.get("intangible") == true:
-		return false
+		return _clamp_to_map(actor, candidate) != candidate
 	if actor is PoliceScript:
 		return actor._is_position_blocked(candidate)
 	if actor is KidScript:
@@ -586,8 +598,8 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 	var start_position := actor.global_position
 	var direct_candidate := start_position + direction.normalized() * step_length
 	if actor is PoliceScript and (actor as PoliceScript).intangible:
-		actor.global_position = direct_candidate
-		return direct_candidate - start_position
+		actor.global_position = _clamp_to_map(actor, direct_candidate)
+		return actor.global_position - start_position
 	var separation := enemy_separation_vector(actor)
 	var actor_radius := _actor_collision_radius(actor)
 	if separation == Vector2.ZERO and _enemy_can_step(actor, actor_radius, start_position, direct_candidate):
@@ -801,8 +813,7 @@ func _process(delta: float) -> void:
 		clock_label.text = format_game_clock(game_elapsed)
 		_update_weapon_hud(delta)
 		_update_hints(delta)
-		for index in health_icons.size():
-			health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
+		_sync_health_icons()
 		heals_label.text = "× %d" % player.heals
 		heals_item.visible = player.heals > 0
 		candies_label.text = "× %d" % player.candies
@@ -843,9 +854,6 @@ func _update_weapon_hud(delta: float) -> void:
 			var pulse := 0.5 + 0.5 * sin(flash_remaining * 16.0)
 			color = color.lerp(Color.WHITE, 0.45 + 0.45 * pulse)
 			ammo_color = color
-			weapon_flash_labels[index].modulate.a = clampf(flash_remaining / 0.6, 0.0, 1.0)
-			if flash_remaining <= 0.0:
-				weapon_flash_labels[index].text = ""
 		_update_weapon_shortcut(index, selected)
 		if weapon_name_labels[index].get_theme_color("font_color") != color:
 			weapon_name_labels[index].add_theme_color_override("font_color", color)
@@ -861,13 +869,11 @@ func _update_weapon_shortcut(index: int, active: bool) -> void:
 		box.add_theme_stylebox_override("panel", _shortcut_box_style(active))
 		weapon_shortcut_labels[index].add_theme_color_override("font_color", WEAPON_SHORTCUT_TEXT_ACTIVE if active else WEAPON_SHORTCUT_TEXT)
 
-# Marca en el selector que se recogió un arma: la fila parpadea y muestra "NUEVA" o la munición ganada.
-func flash_weapon_row(index: int, text: String) -> void:
+# Marca en el selector que se recogió un arma: la fila parpadea, sin textos adicionales.
+func flash_weapon_row(index: int) -> void:
 	if index < 0 or index >= weapon_flash_timers.size():
 		return
 	weapon_flash_timers[index] = WEAPON_FLASH_DURATION
-	weapon_flash_labels[index].text = text
-	weapon_flash_labels[index].modulate.a = 1.0
 
 func _update_full_resource_feedback(delta: float) -> void:
 	armor_feedback_timer = maxf(0.0, armor_feedback_timer - delta)
@@ -1291,6 +1297,10 @@ func _create_aim_cursor(layer: CanvasLayer) -> void:
 	aim_cursor.visible = false
 	layer.add_child(aim_cursor)
 
+func _sync_health_icons() -> void:
+	for index in health_icons.size():
+		health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
+
 func _set_gameplay_hud_visible(value: bool) -> void:
 	for item in gameplay_hud:
 		item.visible = value
@@ -1482,17 +1492,10 @@ func _create_inventory_hud(layer: Control) -> void:
 		ammo.custom_minimum_size = Vector2(26, 0)
 		ammo.add_theme_font_size_override("font_size", 12)
 		row.add_child(ammo)
-		var flag := Label.new()
-		flag.custom_minimum_size = Vector2(40, 0)
-		flag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		flag.add_theme_font_size_override("font_size", 10)
-		flag.add_theme_color_override("font_color", Color("fff1bd"))
-		row.add_child(flag)
 		weapon_content.add_child(row)
 		weapon_rows.append(row)
 		weapon_name_labels.append(weapon_name)
 		weapon_ammo_labels.append(ammo)
-		weapon_flash_labels.append(flag)
 		weapon_flash_timers.append(0.0)
 	var score_panel := PanelContainer.new()
 	score_panel.anchor_left = 1.0
@@ -2001,10 +2004,11 @@ static func reality_flash_child_limit(visible_child_count: int, roll: float) -> 
 	var count := maxi(0, visible_child_count)
 	if count <= 1:
 		return count
-	var minimum_reveal_count := ceili(float(count) / 2.0)
+	var minimum_reveal_count := ceili(float(count) * 0.75)
 	var weights: Array[int] = []
 	var total_weight := 0
-	for reveal_count in range(minimum_reveal_count, count):
+	# Conserva la distribución original y cambia solo el mínimo y el máximo permitido.
+	for reveal_count in range(minimum_reveal_count, count + 1):
 		var distance := absf(float(reveal_count) - float(count) / 2.0)
 		var weight := maxi(1, floori(float(count + 1) / 2.0) - ceili(distance))
 		weights.append(weight)
@@ -2014,10 +2018,10 @@ static func reality_flash_child_limit(visible_child_count: int, roll: float) -> 
 		weighted_roll -= weights[index]
 		if weighted_roll < 0.0:
 			return minimum_reveal_count + index
-	return count - 1
+	return count
 
 static func reality_flash_has_enough_visible_actors(visible_actor_count: int, visible_kid_count: int) -> bool:
-	return visible_actor_count > 0 and visible_kid_count * 2 >= visible_actor_count
+	return visible_actor_count > 0 and visible_kid_count * 4 >= visible_actor_count * 3
 
 static func reality_flash_visual_state(progress: float) -> Dictionary:
 	var t := clampf(progress, 0.0, 1.0)
@@ -2037,7 +2041,6 @@ static func _reality_flash_pulse(center: float, width: float, value: float) -> f
 
 func _select_reality_flash_kids() -> void:
 	var visible_kids: Array[Node2D] = []
-	var visible_actor_count := 0
 	var center: Vector2 = player.global_position
 	var viewport_size := get_viewport().get_visible_rect().size
 	var camera := get_viewport().get_camera_2d()
@@ -2048,13 +2051,10 @@ func _select_reality_flash_kids() -> void:
 		if not is_instance_valid(actor) or _is_reality_flash_actor_emerging(actor):
 			continue
 		var offset: Vector2 = actor.global_position - center
-		if absf(offset.x) > viewport_size.x * 0.3 or absf(offset.y) > viewport_size.y * 0.3:
+		if absf(offset.x) > viewport_size.x * 0.5 or absf(offset.y) > viewport_size.y * 0.5:
 			continue
-		visible_actor_count += 1
 		if kids.has(actor):
 			visible_kids.append(actor)
-	if not reality_flash_has_enough_visible_actors(visible_actor_count, visible_kids.size()):
-		return
 	for index in range(visible_kids.size() - 1, 0, -1):
 		var swap_index := rng.randi_range(0, index)
 		var swap := visible_kids[index]
@@ -2316,6 +2316,22 @@ static func get_patrol_target(current_score: int) -> int:
 		return CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS * quota
 	return 24 if current_score >= 1500 else INITIAL_CITY_PATROL_COUNT
 
+# Las armas de fuego son los índices 2 a 8; el cuchillo (1) no cuenta.
+func player_has_firearm() -> bool:
+	for index in range(2, player.owns_weapons.size()):
+		if player.owns_weapons[index]:
+			return true
+	return false
+
+# El empuje por fallos solo ayuda mientras el jugador no tiene ningún arma de fuego.
+func weapon_drop_pity() -> int:
+	return 0 if player_has_firearm() else weapon_drop_misses
+
+# Probabilidad de que un policía armado suelte su arma; crece con cada arma que no cayó para evitar rachas largas.
+static func weapon_drop_chance(rank_tier: int, consecutive_misses: int) -> float:
+	var base := minf(0.52, 0.28 + 0.035 * rank_tier)
+	return minf(1.0, base + WEAPON_DROP_MISS_BONUS * maxi(0, consecutive_misses))
+
 static func get_medkit_drop_chance(rank_tier: int) -> float:
 	return minf(0.48, 0.18 + maxi(0, rank_tier) * 0.04)
 
@@ -2366,7 +2382,7 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 	var spent_now: float = focus_before - player.focus_charge if can_activate else 0.0
 	var spent_total: float = spent_before + spent_now
 	var flash_focus_required := REALITY_FLASH_DURATION * FOCUS_DRAIN_RATE
-	if focus_active and player.focus_charge >= flash_focus_required and float(reality_flash_trigger if reality_flash_trigger != null else -1.0) >= 0.0 and spent_before < float(reality_flash_trigger) and spent_total >= float(reality_flash_trigger) and _has_enough_visible_reality_flash_actors():
+	if focus_active and player.focus_charge >= flash_focus_required and float(reality_flash_trigger if reality_flash_trigger != null else -1.0) >= 0.0 and spent_before < float(reality_flash_trigger) and spent_total >= float(reality_flash_trigger) and _reality_flash_roll_succeeds():
 		reality_flash_timer = REALITY_FLASH_DURATION
 		audio_manager.play_event("realityFlashGlitch", REALITY_FLASH_DURATION)
 	reality_flash_spent = spent_total
@@ -2375,7 +2391,12 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 		reality_flash_trigger = null
 	reality_flash_active = focus_active and reality_flash_timer > 0.0
 
-func _has_enough_visible_reality_flash_actors() -> bool:
+func _reality_flash_roll_succeeds() -> bool:
+	var kid_count := _reality_flash_central_kid_count()
+	return kid_count > 0 and rng.randf() < 0.5
+
+# Niños de la zona central si al menos el 75 % de los actores centrales son niños; 0 si no se cumple.
+func _reality_flash_central_kid_count() -> int:
 	var visible_actor_count := 0
 	var visible_kid_count := 0
 	var center: Vector2 = player.global_position
@@ -2393,7 +2414,7 @@ func _has_enough_visible_reality_flash_actors() -> bool:
 		visible_actor_count += 1
 		if kids.has(actor):
 			visible_kid_count += 1
-	return reality_flash_has_enough_visible_actors(visible_actor_count, visible_kid_count)
+	return visible_kid_count if reality_flash_has_enough_visible_actors(visible_actor_count, visible_kid_count) else 0
 
 func _is_reality_flash_actor_emerging(actor: Node2D) -> bool:
 	if actor is KidScript:
@@ -2455,7 +2476,7 @@ static func choose_reinforcement_rank(current_score: int, roll: float, allow_mec
 		{"id": "helicopter", "min_score": 16000, "weight": 0.8},
 		{"id": "exosuit", "min_score": 24000, "weight": 0.6},
 		{"id": "mech", "min_score": 35000, "weight": 0.4},
-		{"id": "specter", "min_score": 70000, "weight": 0.2}
+		{"id": "specter", "min_score": 70000, "weight": 0.4}
 	]
 	for rank in ranks:
 		if current_score >= rank["min_score"] and (rank["id"] != "mech" or allow_mech) and (rank["id"] != "specter" or allow_specter):
@@ -2470,20 +2491,44 @@ static func choose_reinforcement_rank(current_score: int, roll: float, allow_mec
 			return rank["id"]
 	return available.back()["id"]
 
+# Rectángulo del mundo que muestra la cámara ahora mismo.
+func camera_view_rect() -> Rect2:
+	var camera: Camera2D = player.get_node("Camera2D")
+	var view_size: Vector2 = get_viewport_rect().size / camera.zoom
+	var active_camera: Camera2D = get_viewport().get_camera_2d()
+	var center: Vector2 = active_camera.get_screen_center_position() if active_camera != null else player.global_position
+	return Rect2(center - view_size * 0.5, view_size)
+
+static func position_is_inside_view(position: Vector2, view: Rect2, margin: float) -> bool:
+	return view.grow(margin).has_point(position)
+
+static func can_spawn_kid_at_building(building: Dictionary, existing_kids: Array) -> bool:
+	for kid in existing_kids:
+		if is_instance_valid(kid) and kid.waiting_at_house and not kid.going_home and kid.visit_building == building:
+			return false
+	return true
+
 func _spawn_initial_police() -> void:
 	var sectors := range(CityWorld.CITY_COLUMNS * CityWorld.CITY_ROWS)
 	sectors.shuffle()
-	for sector in sectors.slice(0, INITIAL_CITY_PATROL_COUNT):
+	var view := camera_view_rect()
+	var spawned := 0
+	for sector in sectors:
+		if spawned >= INITIAL_CITY_PATROL_COUNT:
+			break
 		var sector_index: int = int(sector)
 		var column: int = sector_index % CityWorld.CITY_COLUMNS
 		var row: int = int(sector_index / CityWorld.CITY_COLUMNS)
 		var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
-		var spawn := block_origin + Vector2(320, 320)
+		var spawn := Vector2(-1.0, -1.0)
 		for attempt in 80:
 			var candidate := block_origin + Vector2(rng.randf_range(40, 600), rng.randf_range(40, 600))
-			if player.position.distance_to(candidate) >= 520.0 and not city.is_pedestrian_position_blocked(candidate):
+			if player.position.distance_to(candidate) >= 520.0 and not position_is_inside_view(candidate, view, SPAWN_VIEW_MARGIN + PoliceScript.ACTOR_RADIUS) and not city.is_pedestrian_position_blocked(candidate):
 				spawn = candidate
 				break
+		if spawn.x < 0.0:
+			continue
+		spawned += 1
 		var officer = PoliceScript.new()
 		officer.city_world = city
 		officer.player = player
@@ -2532,23 +2577,32 @@ func _random_kid_variants(count: int) -> Array[int]:
 	variants.resize(count)
 	return variants
 
+# Los niños nuevos salen de casas fuera de la vista y a una distancia razonable del jugador.
 func _spawn_kid() -> void:
+	var view := camera_view_rect()
+	var max_distance := view.size.length() * 0.5 + KID_SPAWN_EXTRA_DISTANCE
 	var candidates: Array[Dictionary] = []
 	for building in city.buildings:
 		var exit_position: Vector2 = KidScript.building_exit(building)
-		var distance := exit_position.distance_to(player.position)
-		if distance >= 150.0 and distance <= 720.0 and not city.is_pedestrian_position_blocked(exit_position):
+		if position_is_inside_view(exit_position, view, SPAWN_VIEW_MARGIN):
+			continue
+		if exit_position.distance_to(player.position) <= max_distance and not city.is_pedestrian_position_blocked(exit_position) and can_spawn_kid_at_building(building, kids):
 			candidates.append(building)
-	if candidates.is_empty():
-		candidates = city.buildings.duplicate()
-	if candidates.is_empty():
+	for attempt in 6:
+		if candidates.is_empty():
+			return
+		var visit: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+		var home := KidScript.choose_home_building(city.buildings, visit, rng)
+		var kid = KidScript.new()
+		kid.configure(city, self, visit, home, Vector2.ZERO, rng.randi_range(0, 3), rng)
+		# La puerta de aproximación puede desplazarse hacia la vista; en ese caso se descarta y se elige otra casa.
+		if position_is_inside_view(kid.position, view, 0.0):
+			kid.free()
+			candidates.erase(visit)
+			continue
+		add_child(kid)
+		kids.append(kid)
 		return
-	var visit: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
-	var home := KidScript.choose_home_building(city.buildings, visit, rng)
-	var kid = KidScript.new()
-	kid.configure(city, self, visit, home, Vector2.ZERO, rng.randi_range(0, 3), rng)
-	add_child(kid)
-	kids.append(kid)
 
 func _update_world_population(delta: float) -> void:
 	if test_mode:
@@ -2764,8 +2818,11 @@ func _spawn_city_patrol(column: int, row: int) -> bool:
 	var block_origin := Vector2(column, row) * CityWorld.BLOCK_SIZE
 	var best_position := Vector2.ZERO
 	var best_clearance := -INF
+	var view := camera_view_rect()
 	for attempt in 80:
 		var candidate := block_origin + Vector2(rng.randf_range(40.0, 600.0), rng.randf_range(40.0, 600.0))
+		if position_is_inside_view(candidate, view, SPAWN_VIEW_MARGIN + actor_radius):
+			continue
 		var blocked: bool = city.is_actor_position_blocked(candidate, 0.0, collision_radius, collision_radius, 0.0, 0.0) if is_vehicle else city.is_pedestrian_position_blocked(candidate)
 		if blocked:
 			continue
@@ -3050,10 +3107,10 @@ func collect_weapon(pickup: Node2D) -> void:
 	audio_manager.play_event("ammoPickup" if pickup.is_ammo else "weaponPickup")
 	player.ammo[pickup.weapon_index] += pickup.amount
 	if not pickup.is_ammo and not was_owned:
-		flash_weapon_row(pickup.weapon_index, "¡NUEVA!")
+		flash_weapon_row(pickup.weapon_index)
 		show_hint("weapons")
 	elif pickup.amount > 0:
-		flash_weapon_row(pickup.weapon_index, "+%d" % pickup.amount)
+		flash_weapon_row(pickup.weapon_index)
 	remove_pickup(pickup)
 
 func collect_medkit(pickup: Node2D) -> void:
@@ -3231,21 +3288,27 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 				_spawn_weapon_pickup(7, target.global_position, 15)
 			elif rank_id == "exosuit":
 				_spawn_weapon_pickup(8, target.global_position, 50)
-			elif weapon_index >= 0 and rng.randf() < minf(0.52, 0.28 + 0.035 * rank_tier):
-				var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
-				var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
-				var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
-				_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
+			elif weapon_index >= 0:
+				if rng.randf() < weapon_drop_chance(rank_tier, weapon_drop_pity()):
+					weapon_drop_misses = 0
+					var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
+					var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+					var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
+					_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
+				else:
+					weapon_drop_misses = 0 if player_has_firearm() else weapon_drop_misses + 1
 			if rng.randf() < minf(0.72, 0.32 + 0.055 * rank_tier):
 				var owned_ammo_weapons: Array[int] = []
 				for ammo_weapon in get_ammo_drop_weapon_indexes(rank_id):
 					if player.owns_weapons[ammo_weapon]:
 						owned_ammo_weapons.append(ammo_weapon)
 				var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
-				var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)] if not owned_ammo_weapons.is_empty() else fallback_ammo_weapon
 				var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
-				var ammo_drop_amount: int = ammo_drop_amounts[ammo_weapon_index]
-				_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amount)
+				if owned_ammo_weapons.is_empty():
+					_spawn_weapon_pickup(fallback_ammo_weapon, target.global_position + Vector2(-12, 8), ammo_drop_amounts[fallback_ammo_weapon])
+				else:
+					var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)]
+					_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amounts[ammo_weapon_index])
 			if rng.randf() < get_medkit_drop_chance(rank_tier):
 				_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
 			if rng.randf() < get_vest_drop_chance(rank_tier):
@@ -3458,7 +3521,7 @@ func on_player_hit() -> void:
 		test_panel.hide()
 		pause_restart_button.hide()
 		_sync_focus_visuals()
-		_set_gameplay_hud_visible(false)
+		_sync_health_icons()
 		_set_menu_title("TE ALCANZARON", false)
 		run_record_rank = -1 if test_mode else records.add_record(score, floori(game_elapsed), kill_count)
 		help_label.text = "Resististe %d segundos." % floori(game_elapsed)
@@ -3492,7 +3555,6 @@ func _reset_run() -> void:
 	_clear_hints()
 	for index in weapon_flash_timers.size():
 		weapon_flash_timers[index] = 0.0
-		weapon_flash_labels[index].text = ""
 	_clear_menu_preview_kids()
 	for officer in police:
 		officer.set_process(false)
@@ -3550,6 +3612,7 @@ func _reset_run() -> void:
 	reality_flash_trigger = null
 	reality_flash_timer = 0.0
 	reality_flash_active = false
+	weapon_drop_misses = 0
 	_clear_reality_flash_kids()
 	auto_aim_active = false
 	auto_aim_target = null

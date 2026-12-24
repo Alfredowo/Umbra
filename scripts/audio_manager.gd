@@ -3,7 +3,7 @@ extends Node
 const MUSIC_TRACK := preload("res://assets/audio/umbral-loop0.mp3")
 const REALITY_FLASH_SOUND := preload("res://assets/audio/reality-flash-glitch.mp3")
 const SETTINGS_PATH := "user://umbral-settings.cfg"
-const REALITY_FLASH_ATTENUATION_DB := -24.0
+const REALITY_FLASH_ATTENUATION_DB := -30.0
 const SAMPLE_RATE := 22050
 const SFX_PROFILES := {
 	"attack": [145.0, 0.075, "triangle", 0.032, -65.0, 0.25],

@@ -81,8 +81,8 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 13: láser y lanzallamas del jugador
 
-- El láser alcanza el borde del mapa en hasta 0.35 s, consume una carga al iniciar y otra cada 0.3 s, y daña cada objetivo cada 0.3 s mientras se mantiene el clic.
-- El lanzallamas conserva la llamarada animada; crece hasta 130 unidades en 0.12 s, consume combustible y daña cada 0.1 s mientras se mantiene el clic.
+- El láser alcanza el borde del mapa en hasta 0.35 s, consume una carga al iniciar y otra cada 0.3 s, y daña cada objetivo (3 puntos) cada 0.3 s mientras se mantiene el clic.
+- El lanzallamas conserva la llamarada animada; crece hasta 130 unidades en 0.12 s, consume combustible y daña 2 puntos cada 0.1 s mientras se mantiene el clic.
 - Al soltar el botón o pausar, ambos ataques se detienen. Sin munición, el ataque vuelve a los puños.
 
 ### Hito 14: tanque y cohete policial
@@ -107,7 +107,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - Aparece al llegar a 35,000 puntos después de la llegada del helicóptero. Conserva 34 puntos de vida, velocidad de 62, sprite animado y daño de contacto 2.
 - A distancia de 70–900 unidades, carga el rayo durante 0.9 s; sigue al jugador a un máximo de 260 unidades/s durante los primeros 0.7 s y fija el apuntado en los últimos 0.2 s.
-- El rayo atraviesa la ciudad, se extiende hasta el borde, inflige 2 puntos de daño y permanece 0.9 s. El robot siempre deja el láser del jugador con 15 disparos.
+- El rayo atraviesa la ciudad, se extiende hasta el borde, inflige 2 puntos de daño y permanece 0.9 s (es el rayo del robot enemigo; el del jugador hace 3). El robot siempre deja el láser del jugador con 15 disparos.
 
 ### Hito 18: OVNI y ondas expansivas
 
@@ -175,9 +175,9 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 28: destello de realidad
 
-- Al mantener Ultra Instinto, existe una probabilidad del 50% de programar un destello al azar dentro del gasto de la carga actual.
-- El destello dura 0.75 s y solo se activa cuando al menos la mitad de los actores visibles son niños y queda carga suficiente para completar el efecto.
-- Una selección aleatoria revela entre la mitad y todos menos uno de los niños visibles como sus sprites originales; el filtro de pantalla aplica separación de color, desplazamiento de líneas, doble exposición y pulso de exposición.
+- Al mantener Ultra Instinto, existe una probabilidad del 50% de programar un destello al azar dentro del gasto de carga actual.
+- El destello dura 0.75 s y solo se activa cuando al menos el 75% de los actores de la zona central son niños y queda carga suficiente para completar el efecto. La zona central cubre el 60% del ancho y el 60% de la altura de la vista.
+- Una selección aleatoria de todos los niños dentro de la vista revela como mínimo el 75% (redondeando hacia arriba) y puede incluirlos a todos; el filtro de pantalla aplica separación de color, desplazamiento de líneas, doble exposición y pulso de exposición.
 - El efecto es visual, se pausa junto con la partida y no cambia colisiones, daño ni movimiento.
 
 ### Hito 29: sala de pruebas
@@ -259,7 +259,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 ### Hito 41: selector e indicador de armas
 
 - La rueda del mouse y las teclas `1`–`9` excluyen las armas de fuego sin munición; puños y navaja siempre están disponibles. Desde el Hito 48 el panel sigue mostrando las armas vacías (nombre atenuado, munición en rojo), solo que no se pueden elegir.
-- Al recoger un arma, su fila parpadea 2.2 s con **¡NUEVA!**; al recoger munición muestra **+N**, también cuando el arma vuelve al selector tras haberse quedado vacía.
+- Al recoger un arma o munición, su fila parpadea 2.2 s, también cuando el arma vuelve al selector tras haberse quedado vacía. Desde el Hito 51 ya no se muestran los textos **¡NUEVA!** ni **+N**.
 
 ### Hito 42: aprendizaje y claridad de interfaz
 
@@ -319,6 +319,31 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - **Chalecos más juntos:** los iconos de chaleco del HUD van en su propio contenedor con separación −7 (antes +3 en la fila de vida), de modo que casi se tocan sin taparse.
 - **Sangre más notoria:** 18 partículas (antes 12), radios 2.2–4.6 (antes 1.5–3.5), velocidad 30–110 y duración 0.5 s (antes 0.38 s), más una mancha breve en el punto del impacto.
 - **Estelas de Ultra Instinto:** más brillo (ver Estelas de Ultra Instinto). Además se corrige un defecto: al volver al menú tras una derrota el fondo conservaba el tinte rojo.
+
+### Hito 50: bordes, apariciones, niños atascados, drops y glitch
+
+- **Borde del mapa:** la colisión contra el borde usa los pies (círculo de 5 unidades, 12 por debajo del centro) en lugar del centro del sprite; antes el jugador, los niños y los policías podían salirse por abajo. La cuadrícula de navegación de los niños marca como sólidas las celdas cuyos pies quedarían fuera, y los enemigos aéreos y el espectro se mantienen dentro del mapa (`move_enemy_with_collision`).
+- **Apariciones fuera de la vista:** las patrullas iniciales y de reposición, y los niños nuevos, se descartan si su punto cae dentro de la vista de la cámara más 24 unidades (`camera_view_rect()`, `position_is_inside_view()`). Antes solo se exigía una distancia mínima de 520 unidades, un círculo que cabe en gran parte dentro del rectángulo visible.
+- **Niños amontonados:** el niño amontonado ya no pierde su turno de espera en casa, cuenta como llegado a 30 unidades de su puerta si otro la ocupa y retoma su rutina si no puede separarse; si pasa 1 s sin alejarse 8 unidades de un punto, atraviesa a los demás niños 1.5 s (dos niños cara a cara en un pasillo se bloqueaban en vaivén). El bug era que la rama de separación evitaba que llegaran, esperaran o salieran.
+- **Drops de armas de policías:** la probabilidad sube 10 puntos por cada arma que no cae (`weapon_drop_chance`), garantizada tras 8 fallos.
+- **Glitch:** atenuación de −30 dB (antes −24), probabilidad de aparición según los niños del centro y reparto de revelados hasta todos los niños, favoreciendo más niños afectados.
+- **Daño de armas:** lanzallamas 2 por impacto (20 por segundo) y láser 3 por impacto (10 por segundo).
+
+### Hito 51: espectros opacos, HUD en la derrota, casas ocupadas y pity de armas
+
+- **Espectros:** se dibujan opacos (`specter_alpha` devuelve 1.0; antes entre 12% y 60%); la onda de emergencia se mantiene. Su peso de selección sube de 0.2 a 0.4.
+- **Pantalla de derrota:** el HUD de juego (armas, vida, puntaje, reloj) ya no se oculta; solo desaparece la mira. Los corazones se refrescan para mostrar la vida final.
+- **Panel de armas:** se elimina la columna de textos a la derecha (**¡NUEVA!**, **+N**); la fila solo parpadea.
+- **Niños y casas ocupadas:** un niño o grupo que llega a menos de 140 unidades de una casa donde espera otro niño ajeno busca la casa libre más cercana; si no hay, sigue a la ocupada. El contador de espera del grupo corre aunque su líder esté amontonado (`_tick_group_wait`).
+- **Pity de armas:** el empuje de 10 puntos por fallo solo cuenta mientras el jugador no tiene ningún arma de fuego (`player_has_firearm`, `weapon_drop_pity`); con una arma de fuego el contador no avanza.
+- **Glitch:** se corrige la cifra del promedio de niños revelados (cerca de 83%–89%, no tres cuartas partes).
+
+### Hito 52: revisión de puertas ocupadas y destello de realidad
+
+- Si un niño o grupo se acerca a una puerta ocupada, vuelve a buscar otra casa libre, incluso más lejos. Si todas están ocupadas, sigue caminando hacia otra puerta y vuelve a comprobar al acercarse; no espera en una casa ocupada. Los spawns nuevos excluyen puertas donde ya espera otro niño.
+- El umbral del destello conserva su programación original del 50% y el sonido queda atenuado a -30 dB. Se conserva la condición de que el 75% de los actores de la zona central sean niños; cuando se activa, revela como mínimo al 75% de todos los niños dentro de la vista y puede revelar más.
+- Si no hay armas elegibles en el inventario para los drops de munición, el enemigo entrega un arma con su carga inicial en vez de munición para un arma que todavía no se posee.
+- Se retiró la corrección temporal para niños atascados por empujones; ese comportamiento vuelve a quedar pendiente en `ROADMAP.md`.
 
 ### Revisión posterior: colisiones entre enemigos
 

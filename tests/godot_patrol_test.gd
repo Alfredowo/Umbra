@@ -61,7 +61,7 @@ func _initialize() -> void:
 	assert(scene.pickups.size() == 3)
 	assert(not scene.pickups[0].is_ammo and scene.pickups[0].weapon_index in [2, 3])
 	assert(scene.pickups[0].amount == (5 if scene.pickups[0].weapon_index == 3 else 8))
-	assert(scene.pickups[1].is_ammo and scene.pickups[1].weapon_index in [2, 3])
+	assert(not scene.pickups[1].is_ammo and scene.pickups[1].weapon_index in [2, 3], "Sin armas elegibles, el segundo drop también debe ser un arma")
 	assert(scene.pickups[1].amount == (5 if scene.pickups[1].weapon_index == 3 else 8))
 	assert(scene.pickups[2].pickup_type == "candy")
 	var grenade_drop_found := false

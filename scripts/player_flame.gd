@@ -6,6 +6,7 @@ const DAMAGE_RANGE := 130.0
 const VISUAL_RANGE := 112.0
 const SPREAD := 0.58
 const INTERVAL := 0.1
+const DAMAGE := 2
 
 var game
 var age := 0.0
@@ -52,7 +53,7 @@ func _process(delta: float) -> void:
 		if distance >= 16.0 and offset.normalized().dot(direction) < minimum_dot:
 			continue
 		target_cooldowns[target_id] = age + INTERVAL
-		game._apply_attack_damage(target, 1)
+		game._apply_attack_damage(target, DAMAGE)
 	queue_redraw()
 
 func _draw() -> void:

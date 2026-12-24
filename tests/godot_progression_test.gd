@@ -26,6 +26,9 @@ func _initialize() -> void:
 	assert(MainScript.choose_reinforcement_rank(1500, 0.99) == "soldier")
 	assert(MainScript.choose_reinforcement_rank(16000, 0.99) == "helicopter")
 	assert(MainScript.choose_reinforcement_rank(70000, 0.99, true, true) == "specter")
+	# El espectro pesa 0.4 (antes 0.2): con todos los rangos desbloqueados ocupa el último 4 % de la tirada en lugar del 2 %.
+	assert(MainScript.choose_reinforcement_rank(70000, 0.97, true, true) == "specter")
+	assert(MainScript.choose_reinforcement_rank(70000, 0.95, true, true) == "mech")
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame

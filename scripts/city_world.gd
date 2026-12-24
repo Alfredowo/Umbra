@@ -341,8 +341,17 @@ func is_pedestrian_position_blocked(position: Vector2, radius := PLAYER_COLLISIO
 static func lamp_collision_rect(lamp: Vector2) -> Rect2:
 	return Rect2(lamp + Vector2(0, LAMP_BASE_OFFSET) - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2.0)
 
+# El borde del mapa se mide con los pies del peatón (círculo de colisión a `foot_offset` bajo el centro del sprite),
+# igual que los edificios; medirlo con el centro dejaba salir a los personajes por abajo.
+static func footprint_inside_map(position: Vector2, radius: float, foot_offset: float) -> bool:
+	var foot := position + Vector2(0, foot_offset)
+	return foot.x >= radius and foot.y >= radius and foot.x <= MAP_SIZE.x - radius and foot.y <= MAP_SIZE.y - radius
+
+static func pedestrian_inside_map(position: Vector2) -> bool:
+	return footprint_inside_map(position, PLAYER_COLLISION_RADIUS, PLAYER_FOOT_OFFSET)
+
 func _is_position_blocked(position: Vector2, radius: float, foot_offset: float, pedestrian: bool) -> bool:
-	if position.x < 0 or position.y < 0 or position.x > MAP_SIZE.x or position.y > MAP_SIZE.y:
+	if not footprint_inside_map(position, radius, foot_offset):
 		return true
 	var foot := position + Vector2(0, foot_offset)
 	var query_radius := maxf(radius, LAMP_COLLISION_HALF_SIZE.x)

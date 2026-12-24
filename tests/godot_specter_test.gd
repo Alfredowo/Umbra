@@ -3,8 +3,13 @@ extends SceneTree
 const MainScene := preload("res://scenes/main.tscn")
 const WaveScript := preload("res://scripts/ufo_wave.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
+const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
+	# El espectro se dibuja opaco, también mientras emerge.
+	assert(is_equal_approx(PoliceScript.specter_alpha(0.0), 1.0))
+	assert(is_equal_approx(PoliceScript.specter_alpha(0.5), 1.0))
+	assert(is_equal_approx(PoliceScript.specter_alpha(1.0), 1.0))
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame

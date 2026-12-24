@@ -41,10 +41,10 @@ func _initialize() -> void:
 	_pickup(scene, 3, false, 5)
 	scene._update_weapon_hud(0.0)
 	assert(scene.weapon_rows[1].visible and scene.weapon_rows[2].visible and scene.weapon_rows[3].visible)
-	assert(scene.weapon_flash_labels[2].text == "¡NUEVA!" and scene.weapon_flash_timers[2] > 0.0, "Recoger un arma nueva marca su fila")
-	assert(scene.weapon_flash_labels[3].text == "¡NUEVA!")
+	assert(scene.weapon_flash_timers[2] > 0.0 and scene.weapon_flash_timers[3] > 0.0, "Recoger un arma nueva hace parpadear su fila")
+	assert(scene.get("weapon_flash_labels") == null, "Ya no se muestran textos como ¡NUEVA! ni +N junto a las armas")
 	_pickup(scene, 2, true, 8)
-	assert(scene.weapon_flash_labels[2].text == "+8" and player.ammo[2] == 16)
+	assert(player.ammo[2] == 16 and scene.weapon_flash_timers[2] > 0.0)
 
 	player.ammo[3] = 0
 	scene.weapon_flash_timers[3] = 0.0
@@ -82,10 +82,10 @@ func _initialize() -> void:
 	assert(player.weapon_index == 0, "Un arma vacía no se puede elegir con el número")
 	_pickup(scene, 3, true, 5)
 	scene._update_weapon_hud(0.0)
-	assert(scene.weapon_rows[3].visible and scene.weapon_flash_labels[3].text == "+5", "Al recuperar munición el arma vuelve a poder elegirse")
+	assert(scene.weapon_rows[3].visible and scene.weapon_flash_timers[3] > 0.0, "Al recuperar munición el arma vuelve a poder elegirse")
 	assert(player.is_weapon_selectable(3) and scene.weapon_name_labels[3].get_theme_color("font_color") != Color("8d8a94"))
 	scene._update_weapon_hud(MainScript.WEAPON_FLASH_DURATION)
-	assert(scene.weapon_flash_labels[3].text == "" and is_zero_approx(scene.weapon_flash_timers[3]))
+	assert(is_zero_approx(scene.weapon_flash_timers[3]))
 	scene._unhandled_input(_wheel(MOUSE_BUTTON_WHEEL_DOWN))
 	assert(player.weapon_index == 1)
 

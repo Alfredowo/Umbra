@@ -11,8 +11,19 @@ func _initialize() -> void:
 	scene.score = 1234
 	scene.game_elapsed = 65.0
 	scene.player.health = 0
+	var visible_before_death: Array[CanvasItem] = []
+	for item in scene.gameplay_hud:
+		if item != scene.aim_cursor and item.visible:
+			visible_before_death.append(item)
+	assert(visible_before_death.size() >= 5)
 	scene.on_player_hit()
 	assert(scene.over and not scene.started)
+	# El HUD sigue en pantalla bajo el velo de derrota (con la vida a cero); solo se oculta la mira.
+	for item in visible_before_death:
+		assert(item.visible, "El HUD no debe desaparecer en la pantalla de derrota: %s" % item.name)
+	assert(not scene.aim_cursor.visible)
+	for icon in scene.health_icons:
+		assert(icon.modulate == Color("44434a"), "Los corazones muestran la vida final (cero)")
 	assert(scene.title_label.text == "TE ALCANZARON")
 	assert(scene.help_label.text == "Resististe 65 segundos.")
 	assert(scene.final_score_panel.visible and scene.final_score_caption.text == "PUNTAJE FINAL")
