@@ -3,6 +3,7 @@ extends SceneTree
 const MainScene := preload("res://scenes/main.tscn")
 const MainScript := preload("res://scripts/main.gd")
 const PoliceScript := preload("res://scripts/police.gd")
+const PlayerScript := preload("res://scripts/player.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -10,6 +11,46 @@ func _initialize() -> void:
 	await process_frame
 	scene._start_game()
 	var player = scene.player
+	assert(is_equal_approx(MainScript.HIT_EDGE_FLASH_DURATION, 0.24))
+	assert(is_equal_approx(MainScript.HIT_HUD_FEEDBACK_DURATION, 0.42))
+	assert(is_equal_approx(MainScript.HIT_CAMERA_SHAKE_DURATION, 0.18))
+	assert(MainScript.hit_feedback_pulse(0.2, MainScript.HIT_HUD_FEEDBACK_DURATION) > 0.0)
+	assert(is_equal_approx(MainScript.hit_feedback_pulse(0.2, MainScript.HIT_HUD_FEEDBACK_DURATION, true), MainScript.hit_feedback_pulse(0.2, MainScript.HIT_HUD_FEEDBACK_DURATION, false) * 0.45))
+	assert(is_zero_approx(MainScript.hit_feedback_pulse(0.0, MainScript.HIT_HUD_FEEDBACK_DURATION)))
+	assert(MainScript.hit_camera_shake_offset(0.0, false) != Vector2.ZERO)
+	assert(MainScript.hit_camera_shake_offset(0.0, true) == Vector2.ZERO)
+	scene.on_player_hit()
+	assert(scene.hit_edge_flash.visible)
+	assert(scene.hit_hud_feedback_timer > 0.0)
+	scene._update_hit_feedback(0.03)
+	assert((scene.hit_edge_flash.material as ShaderMaterial).get_shader_parameter("strength") > 0.0)
+	assert(player.get_node("Camera2D").offset != Vector2.ZERO)
+	assert(scene.health_icons[0].modulate != Color("a64b50"))
+	scene._update_hit_feedback(MainScript.HIT_CAMERA_SHAKE_DURATION)
+	assert(player.get_node("Camera2D").offset == Vector2.ZERO)
+	scene._update_hit_feedback(MainScript.HIT_EDGE_FLASH_DURATION)
+	assert(not scene.hit_edge_flash.visible)
+	scene._set_damage_feedback_level("off")
+	assert(scene.damage_feedback_level == "off")
+	player.health = 3
+	player.invulnerability_timer = 0.0
+	assert(player.take_hit(1))
+	assert(is_equal_approx(player.invulnerability_timer, 1.1))
+	assert(PlayerScript.is_hit_sprite_hidden(200))
+	scene.on_player_hit()
+	assert(not scene.hit_edge_flash.visible)
+	assert(is_zero_approx(scene.hit_hud_feedback_timer))
+	assert(player.get_node("Camera2D").offset == Vector2.ZERO)
+	scene._set_damage_feedback_level("normal")
+	assert(scene.damage_feedback_level == "normal")
+	scene._set_damage_feedback_level("reduced")
+	player.last_hit_absorbed = false
+	scene.on_player_hit()
+	scene._update_hit_feedback(0.0)
+	assert(is_equal_approx((scene.hit_edge_flash.material as ShaderMaterial).get_shader_parameter("strength"), 0.45))
+	assert(player.get_node("Camera2D").offset == Vector2.ZERO)
+	scene._set_damage_feedback_level("normal")
+	player.invulnerability_timer = 0.0
 	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0), 0.18))
 	assert(is_equal_approx(MainScript.get_medkit_drop_chance(9), 0.48))
 	assert(is_equal_approx(MainScript.get_vest_drop_chance(0), 0.1))
@@ -49,6 +90,17 @@ func _initialize() -> void:
 	vest._process(0.01)
 	assert(player.armor == 3)
 	assert(not scene.pickups.has(vest))
+	player.health = 3
+	player.invulnerability_timer = 0.0
+	assert(player.take_hit(1))
+	assert(player.last_hit_absorbed)
+	scene.on_player_hit()
+	scene._update_full_resource_feedback(0.0)
+	assert(scene.armor_icons[0].visible)
+	assert(scene.armor_icons[0].modulate != Color.WHITE)
+	player.invulnerability_timer = 0.0
+	player.armor = 0
+	scene._update_hit_feedback(MainScript.HIT_HUD_FEEDBACK_DURATION)
 	player.armor = 3
 	scene._spawn_vest_pickup(player.global_position)
 	var full_vest = scene.pickups.back()

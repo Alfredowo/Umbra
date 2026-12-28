@@ -4,6 +4,7 @@ const MUSIC_TRACK := preload("res://assets/audio/umbral-loop0.mp3")
 const REALITY_FLASH_SOUND := preload("res://assets/audio/reality-flash-glitch.mp3")
 const SETTINGS_PATH := "user://umbral-settings.cfg"
 const REALITY_FLASH_ATTENUATION_DB := -30.0
+const DAMAGE_FEEDBACK_LEVELS := ["off", "reduced", "normal"]
 const SAMPLE_RATE := 22050
 const SFX_PROFILES := {
 	"attack": [145.0, 0.075, "triangle", 0.032, -65.0, 0.25],
@@ -77,6 +78,7 @@ var display_options := {
 	"reduced_effects": false,
 	"contextual_hints": true
 }
+var damage_feedback_level := "normal"
 var key_bindings: Dictionary = DEFAULT_KEY_BINDINGS.duplicate()
 var hints_seen: Dictionary = {}
 var graphics_settings := {"resolution_scale": 1.0, "fps_limit": 0}
@@ -138,6 +140,15 @@ func set_display_option(option: String, enabled: bool) -> void:
 	if not display_options.has(option):
 		return
 	display_options[option] = enabled
+	_save_settings()
+
+func get_damage_feedback_level() -> String:
+	return damage_feedback_level
+
+func set_damage_feedback_level(level: String) -> void:
+	if level not in DAMAGE_FEEDBACK_LEVELS:
+		return
+	damage_feedback_level = level
 	_save_settings()
 
 static func is_key_allowed(keycode: int) -> bool:
@@ -323,6 +334,11 @@ func _load_settings() -> void:
 	if config.load(settings_path) != OK:
 		return
 	var legacy_effects_enabled := bool(config.get_value("display", "fullscreen_effects", true))
+	if config.has_section_key("display", "damage_feedback_level"):
+		var stored_damage_level := str(config.get_value("display", "damage_feedback_level", "normal"))
+		damage_feedback_level = stored_damage_level if stored_damage_level in DAMAGE_FEEDBACK_LEVELS else "normal"
+	else:
+		damage_feedback_level = "normal" if bool(config.get_value("display", "damage_feedback", true)) else "off"
 	for channel in volumes.keys():
 		volumes[channel] = clampf(float(config.get_value("audio", channel, volumes[channel])), 0.0, 1.0)
 	for option in display_options.keys():
@@ -365,6 +381,7 @@ func _save_settings() -> void:
 		config.set_value("audio", channel, volumes[channel])
 	for option in display_options.keys():
 		config.set_value("display", option, display_options[option])
+	config.set_value("display", "damage_feedback_level", damage_feedback_level)
 	for setting in graphics_settings.keys():
 		config.set_value("display", setting, graphics_settings[setting])
 	for action in KEY_ACTION_ORDER:

@@ -16,6 +16,8 @@ const WALK_SPEED := 243.0
 const DASH_SPEED := 690.0
 const DASH_DURATION := 0.19
 const DASH_ENERGY_COST := 23.0
+const NORMAL_DASH_AFTERIMAGE_DISTANCES := [54.0, 36.0, 18.0]
+const NORMAL_DASH_AFTERIMAGE_OPACITIES := [0.24, 0.37, 0.50]
 const ENERGY_REGEN_RATE := 15.0
 const FIST_ENERGY_COST := 8.0
 const BOOST_DURATION := 14.0
@@ -44,6 +46,9 @@ const KNIFE_ANIMATION_DURATION := 0.28
 const KNIFE_SLASH_SCALE := 1.8
 const KNIFE_SLASH_OFFSET := 26.0
 const HIT_INVULNERABILITY := 1.1
+const HIT_FLASH_STEP_MSEC := 50
+const HIT_FLASH_PERIOD_STEPS := 6
+const HIT_FLASH_HIDE_FROM_STEP := 4
 const MAX_HEALTH := 5
 const VEST_DURABILITY := 3
 const FOOT_OFFSET := 12.0
@@ -281,6 +286,9 @@ func take_hit(damage: int) -> bool:
 		armor = 0
 	return true
 
+static func is_hit_sprite_hidden(ticks_msec: int) -> bool:
+	return wrapi(floori(float(ticks_msec) / HIT_FLASH_STEP_MSEC), 0, HIT_FLASH_PERIOD_STEPS) >= HIT_FLASH_HIDE_FROM_STEP
+
 func heal(amount: int) -> int:
 	if amount <= 0 or health <= 0:
 		return 0
@@ -508,14 +516,21 @@ func _draw() -> void:
 	var frame := int(animation_time / FRAME_DURATION) % 4 if moving else 0
 	var cell := HERO.get_size() / 4
 	var source := Rect2(Vector2(frame, row) * cell, cell)
-	var flashing := invulnerability_timer > 0.0 and wrapi(int(Time.get_ticks_msec() / 100), 0, 8) >= 5
+	var flashing := invulnerability_timer > 0.0 and is_hit_sprite_hidden(Time.get_ticks_msec())
 	var shadow_cell := UI_ATLAS.get_size() / 4
 	draw_texture_rect_region(UI_ATLAS, Rect2(-15, 1.5, 30, 13), Rect2(Vector2(2, 2) * shadow_cell, shadow_cell))
 	var boosted := boost_aura_enabled and boost_timer > 0.0
 	if boosted:
 		_draw_boost_aura()
 	if dash_timer > 0.0 and not focus_active:
-		draw_texture_rect_region(HERO, Rect2(-24 - dash_direction.x * 23, -26 - dash_direction.y * 23, 48, 48), source, Color(1, 1, 1, 0.24))
+		var dash_alpha_scale := 1.0
+		var parent := get_parent()
+		if parent != null and parent.has_method("is_reduced_effects_enabled") and parent.is_reduced_effects_enabled():
+			dash_alpha_scale = 0.55
+		for index in NORMAL_DASH_AFTERIMAGE_DISTANCES.size():
+			var trail_offset: Vector2 = -dash_direction * NORMAL_DASH_AFTERIMAGE_DISTANCES[index]
+			var trail_alpha: float = NORMAL_DASH_AFTERIMAGE_OPACITIES[index] * dash_alpha_scale
+			draw_texture_rect_region(HERO, Rect2(-24 + trail_offset.x, -26 + trail_offset.y, 48, 48), source, Color(1, 1, 1, trail_alpha))
 	if not flashing:
 		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else (Color(1.0, 0.95, 0.82) if boosted else Color.WHITE))
 	if attack_timer > 0.0:

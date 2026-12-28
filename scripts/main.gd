@@ -22,6 +22,7 @@ const AimCursorScript := preload("res://scripts/aim_cursor.gd")
 const RecordsScript := preload("res://scripts/records.gd")
 const EDGE_FOG_SHADER := preload("res://shaders/edge_fog.gdshader")
 const VIGNETTE_SHADER := preload("res://shaders/vignette.gdshader")
+const DAMAGE_EDGE_FLASH_SHADER := preload("res://shaders/damage_edge_flash.gdshader")
 # `.shade` de la web: transparente hasta el 47 % y `#070912c7` en las esquinas.
 const VIGNETTE_EDGE_COLOR := Color("070912c7")
 const VIGNETTE_INNER_RADIUS := 0.47
@@ -139,6 +140,10 @@ const WEAPON_SHORTCUT_TEXT_ACTIVE := Color("f5d393")
 const MAX_POOLED_PLAYER_PROJECTILES := 256
 const MAX_POOLED_ENEMY_PROJECTILES := 512
 const MAX_POOLED_EXPLOSION_EFFECTS := 128
+const HIT_EDGE_FLASH_DURATION := 0.24
+const HIT_HUD_FEEDBACK_DURATION := 0.42
+const HIT_CAMERA_SHAKE_DURATION := 0.18
+const HIT_CAMERA_SHAKE_AMPLITUDE := 3.5
 
 @onready var city = $City
 @onready var player = $Player
@@ -206,6 +211,12 @@ var run_record_rank := -1
 var records_label: Label
 var edge_fog: ColorRect
 var vignette: ColorRect
+var hit_edge_flash: ColorRect
+var hit_edge_flash_timer := 0.0
+var hit_hud_feedback_timer := 0.0
+var hit_camera_shake_timer := 0.0
+var hit_feedback_was_absorbed := false
+var damage_feedback_level := "normal"
 var hint_panel: PanelContainer
 var hint_label: Label
 var hint_queue: Array[String] = []
@@ -419,6 +430,7 @@ func _ready() -> void:
 	_apply_key_bindings()
 	player.boost_aura_enabled = boost_aura_enabled
 	reduced_effects_enabled = audio_manager.get_display_option("reduced_effects")
+	damage_feedback_level = audio_manager.get_damage_feedback_level()
 	resolution_scale = float(audio_manager.get_graphics_setting("resolution_scale"))
 	fps_limit = int(audio_manager.get_graphics_setting("fps_limit"))
 	Engine.max_fps = fps_limit
@@ -807,6 +819,7 @@ func _process(delta: float) -> void:
 		_update_auto_aim()
 		if attack_held and player.attack_cooldown <= 0.0 and not _selected_attack_is_melee():
 			_attack_with_fists()
+		_update_hit_feedback(delta)
 		_update_full_resource_feedback(delta)
 		energy_bar.value = player.energy
 		score_value_label.text = format_score(score)
@@ -879,10 +892,13 @@ func _update_full_resource_feedback(delta: float) -> void:
 	armor_feedback_timer = maxf(0.0, armor_feedback_timer - delta)
 	focus_feedback_timer = maxf(0.0, focus_feedback_timer - delta)
 	var armor_pulse := _get_full_resource_pulse(armor_feedback_timer)
+	var hit_pulse := hit_feedback_pulse(hit_hud_feedback_timer, HIT_HUD_FEEDBACK_DURATION, damage_feedback_level == "reduced")
 	for index in armor_icons.size():
 		var base_color := Color.WHITE if index < player.armor else Color(0.36, 0.39, 0.46, 0.72)
 		armor_icons[index].visible = index < player.armor
 		armor_icons[index].modulate = base_color.lerp(Color("ffe0a1"), 0.42 * armor_pulse)
+		if hit_feedback_was_absorbed:
+			armor_icons[index].modulate = armor_icons[index].modulate.lerp(Color("ff665f"), 0.82 * hit_pulse)
 	focus_bar.modulate = Color.WHITE.lerp(Color("d8bfff"), 0.38 * _get_full_resource_pulse(focus_feedback_timer))
 	var armor_shake := full_resource_shake(armor_feedback_timer)
 	armor_row.size = armor_row.get_combined_minimum_size()
@@ -896,6 +912,52 @@ func _update_full_resource_feedback(delta: float) -> void:
 	focus_panel.offset_right = focus_shake.x
 	focus_panel.rotation_degrees = focus_shake.y
 	focus_holder.custom_minimum_size = focus_panel.get_combined_minimum_size()
+
+func _update_hit_feedback(delta: float) -> void:
+	if damage_feedback_level == "off":
+		_clear_hit_feedback()
+		return
+	hit_edge_flash_timer = maxf(0.0, hit_edge_flash_timer - delta)
+	hit_hud_feedback_timer = maxf(0.0, hit_hud_feedback_timer - delta)
+	hit_camera_shake_timer = maxf(0.0, hit_camera_shake_timer - delta)
+	if hit_edge_flash != null:
+		hit_edge_flash.visible = hit_edge_flash_timer > 0.0
+		var edge_strength := hit_edge_flash_timer / HIT_EDGE_FLASH_DURATION
+		if damage_feedback_level == "reduced":
+			edge_strength *= 0.45
+		(hit_edge_flash.material as ShaderMaterial).set_shader_parameter("strength", edge_strength)
+	var camera: Camera2D = player.get_node("Camera2D")
+	var shake_elapsed := HIT_CAMERA_SHAKE_DURATION - hit_camera_shake_timer
+	camera.offset = hit_camera_shake_offset(shake_elapsed, damage_feedback_level == "reduced") if hit_camera_shake_timer > 0.0 else Vector2.ZERO
+	if hit_hud_feedback_timer <= 0.0:
+		hit_feedback_was_absorbed = false
+	_sync_health_icons()
+
+func _clear_hit_feedback() -> void:
+	hit_edge_flash_timer = 0.0
+	hit_hud_feedback_timer = 0.0
+	hit_camera_shake_timer = 0.0
+	hit_feedback_was_absorbed = false
+	if player != null:
+		(player.get_node("Camera2D") as Camera2D).offset = Vector2.ZERO
+	if hit_edge_flash != null:
+		hit_edge_flash.visible = false
+		(hit_edge_flash.material as ShaderMaterial).set_shader_parameter("strength", 0.0)
+	if not health_icons.is_empty():
+		_sync_health_icons()
+
+static func hit_feedback_pulse(remaining: float, duration: float, reduced := false) -> float:
+	if remaining <= 0.0 or duration <= 0.0:
+		return 0.0
+	var progress := clampf(1.0 - remaining / duration, 0.0, 1.0)
+	var scale := 0.45 if reduced else 1.0
+	return (remaining / duration) * (0.65 + 0.35 * cos(progress * TAU * 2.0)) * scale
+
+static func hit_camera_shake_offset(elapsed: float, reduced: bool) -> Vector2:
+	if reduced or elapsed < 0.0 or elapsed >= HIT_CAMERA_SHAKE_DURATION:
+		return Vector2.ZERO
+	var envelope := 1.0 - elapsed / HIT_CAMERA_SHAKE_DURATION
+	return Vector2(sin(elapsed * TAU * 31.0), sin(elapsed * TAU * 43.0 + 1.2)) * HIT_CAMERA_SHAKE_AMPLITUDE * envelope
 
 # Desplazamiento horizontal (x, px) y giro (y, grados) de la vibración al recoger un recurso lleno.
 static func full_resource_shake(remaining: float) -> Vector2:
@@ -1001,6 +1063,16 @@ func _create_interface() -> void:
 	fog_material.shader = EDGE_FOG_SHADER
 	edge_fog.material = fog_material
 	layer.add_child(edge_fog)
+	hit_edge_flash = ColorRect.new()
+	hit_edge_flash.name = "DamageEdgeFlash"
+	hit_edge_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hit_edge_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hit_edge_flash.visible = false
+	var hit_flash_material := ShaderMaterial.new()
+	hit_flash_material.shader = DAMAGE_EDGE_FLASH_SHADER
+	hit_flash_material.set_shader_parameter("strength", 0.0)
+	hit_edge_flash.material = hit_flash_material
+	layer.add_child(hit_edge_flash)
 	offscreen_indicators = OffscreenIndicatorsScript.new()
 	offscreen_indicators.name = "OffscreenIndicators"
 	offscreen_indicators.configure(self)
@@ -1298,8 +1370,12 @@ func _create_aim_cursor(layer: CanvasLayer) -> void:
 	layer.add_child(aim_cursor)
 
 func _sync_health_icons() -> void:
+	var pulse := hit_feedback_pulse(hit_hud_feedback_timer, HIT_HUD_FEEDBACK_DURATION, damage_feedback_level == "reduced")
 	for index in health_icons.size():
-		health_icons[index].modulate = Color("a64b50") if index < player.health else Color("44434a")
+		var base_color := Color("a64b50") if index < player.health else Color("44434a")
+		health_icons[index].modulate = base_color.lerp(Color("ff6a60"), pulse * (0.9 if not hit_feedback_was_absorbed else 0.32))
+		health_icons[index].pivot_offset = health_icons[index].size * 0.5
+		health_icons[index].scale = Vector2.ONE * (1.0 + pulse * 0.13)
 
 func _set_gameplay_hud_visible(value: bool) -> void:
 	for item in gameplay_hud:
@@ -1761,6 +1837,7 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_settings_toggle(effects_section, "Bordes oscuros (viñeta)", "vignette", vignette_enabled)
 	_add_settings_toggle(effects_section, "Salpicaduras de sangre", "blood_effects", blood_effects_enabled)
 	_add_settings_toggle(effects_section, "Explosiones con partículas", "explosion_particles", explosion_particles_enabled)
+	_add_settings_choice(effects_section, "Avisos de daño al jugador", audio_manager.get_damage_feedback_level(), ["Apagados", "Reducidos", "Normales"], ["off", "reduced", "normal"], _set_damage_feedback_level)
 	_add_settings_toggle(effects_section, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
 	var performance_section := _add_settings_section(content, "RENDIMIENTO")
 	_add_graphics_selector(performance_section, "LÍMITE DE FPS", "fps_limit", ["Sin límite", "30", "60", "90", "120", "144"], [0, 30, 60, 90, 120, 144])
@@ -1852,6 +1929,23 @@ func _add_settings_toggle(parent: VBoxContainer, title: String, option: String, 
 	toggle.toggled.connect(func(value: bool) -> void: _set_display_option(option, value))
 	parent.add_child(toggle)
 
+func _add_settings_choice(parent: VBoxContainer, title: String, selected: String, labels: Array, values: Array, on_selected: Callable) -> void:
+	var control := VBoxContainer.new()
+	control.add_theme_constant_override("separation", 4)
+	parent.add_child(control)
+	var heading := Label.new()
+	heading.text = title
+	control.add_child(heading)
+	var selector := OptionButton.new()
+	var selected_index := 0
+	for index in labels.size():
+		selector.add_item(str(labels[index]))
+		if values[index] == selected:
+			selected_index = index
+	selector.select(selected_index)
+	selector.item_selected.connect(func(index: int) -> void: on_selected.call(str(values[index])))
+	control.add_child(selector)
+
 func _set_display_option(option: String, enabled: bool) -> void:
 	audio_manager.set_display_option(option, enabled)
 	match option:
@@ -1897,6 +1991,16 @@ func _set_display_option(option: String, enabled: bool) -> void:
 
 func is_reduced_effects_enabled() -> bool:
 	return reduced_effects_enabled
+
+func _set_damage_feedback_level(level: String) -> void:
+	if level not in AudioManagerScript.DAMAGE_FEEDBACK_LEVELS:
+		return
+	damage_feedback_level = level
+	audio_manager.set_damage_feedback_level(level)
+	if level == "off":
+		_clear_hit_feedback()
+	elif hit_edge_flash_timer > 0.0 or hit_hud_feedback_timer > 0.0:
+		_update_hit_feedback(0.0)
 
 func _add_graphics_selector(parent: VBoxContainer, title: String, setting: String, labels: Array, values: Array) -> void:
 	var control := VBoxContainer.new()
@@ -3520,8 +3624,20 @@ func _return_node_to_pool(instance: Node2D, pool: Array[Node2D], max_size: int) 
 	pool.append(instance)
 
 func on_player_hit() -> void:
+	if damage_feedback_level != "off":
+		hit_edge_flash_timer = HIT_EDGE_FLASH_DURATION
+		hit_hud_feedback_timer = HIT_HUD_FEEDBACK_DURATION
+		hit_feedback_was_absorbed = player.last_hit_absorbed
+		hit_camera_shake_timer = 0.0 if damage_feedback_level == "reduced" else HIT_CAMERA_SHAKE_DURATION
+		_update_hit_feedback(0.0)
+	else:
+		_clear_hit_feedback()
 	audio_manager.play_event("armorHit" if player.last_hit_absorbed else "playerHit")
 	if player.health <= 0:
+		hit_camera_shake_timer = 0.0
+		hit_hud_feedback_timer = 0.0
+		hit_feedback_was_absorbed = false
+		(player.get_node("Camera2D") as Camera2D).offset = Vector2.ZERO
 		over = true
 		started = false
 		paused = false
@@ -3650,6 +3766,14 @@ func _reset_run() -> void:
 	player.last_attack_started = false
 	armor_feedback_timer = 0.0
 	focus_feedback_timer = 0.0
+	hit_edge_flash_timer = 0.0
+	hit_hud_feedback_timer = 0.0
+	hit_camera_shake_timer = 0.0
+	hit_feedback_was_absorbed = false
+	(player.get_node("Camera2D") as Camera2D).offset = Vector2.ZERO
+	if hit_edge_flash != null:
+		hit_edge_flash.visible = false
+		(hit_edge_flash.material as ShaderMaterial).set_shader_parameter("strength", 0.0)
 	attack_held = false
 	laser_trigger_held = false
 	flame_trigger_held = false

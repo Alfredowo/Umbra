@@ -20,6 +20,7 @@ func _initialize() -> void:
 	assert(int(audio_manager.get_graphics_setting("fps_limit")) == 0)
 	for option in ["boost_aura", "explosion_particles", "edge_fog", "vignette", "contextual_hints"]:
 		assert(audio_manager.get_display_option(option), "%s debe estar activo por defecto" % option)
+	assert(audio_manager.get_damage_feedback_level() == "normal")
 	assert(audio_manager.music_player.stream is AudioStreamMP3)
 	assert(audio_manager.reality_flash_stream is AudioStreamMP3)
 	assert(audio_manager._build_sound([420.0, 0.1, "sine", 0.04, -100.0, 0.2]).data.size() > 0)
@@ -39,6 +40,7 @@ func _initialize() -> void:
 	audio_manager.set_display_option("edge_fog", false)
 	audio_manager.set_display_option("vignette", false)
 	audio_manager.set_display_option("contextual_hints", false)
+	audio_manager.set_damage_feedback_level("reduced")
 	audio_manager.set_graphics_setting("resolution_scale", 0.75)
 	audio_manager.set_graphics_setting("fps_limit", 60)
 	var reloaded_audio := AudioManagerScript.new()
@@ -57,8 +59,18 @@ func _initialize() -> void:
 	assert(not reloaded_audio.get_display_option("edge_fog"))
 	assert(not reloaded_audio.get_display_option("vignette"))
 	assert(not reloaded_audio.get_display_option("contextual_hints"))
+	assert(reloaded_audio.get_damage_feedback_level() == "reduced")
 	assert(is_equal_approx(reloaded_audio.get_graphics_setting("resolution_scale"), 0.75))
 	assert(int(reloaded_audio.get_graphics_setting("fps_limit")) == 60)
+	var legacy_settings_path := "user://codex-legacy-damage-settings-test.cfg"
+	var legacy_config := ConfigFile.new()
+	legacy_config.set_value("display", "damage_feedback", false)
+	assert(legacy_config.save(legacy_settings_path) == OK)
+	var legacy_audio := AudioManagerScript.new()
+	legacy_audio.settings_path = legacy_settings_path
+	root.add_child(legacy_audio)
+	await process_frame
+	assert(legacy_audio.get_damage_feedback_level() == "off")
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -94,6 +106,14 @@ func _initialize() -> void:
 	assert("Indicaciones contextuales" in display_labels)
 	assert("Pantalla completa" in display_labels)
 	assert("Reducir brillos y transparencias" in display_labels)
+	var damage_feedback_selector: OptionButton = scene.settings_screen.find_children("", "OptionButton", true, false).filter(func(selector: OptionButton) -> bool: return selector.get_parent().get_child(0) is Label and selector.get_parent().get_child(0).text == "Avisos de daño al jugador")[0]
+	assert(damage_feedback_selector.item_count == 3)
+	assert(damage_feedback_selector.get_item_text(0) == "Apagados")
+	assert(damage_feedback_selector.get_item_text(1) == "Reducidos")
+	assert(damage_feedback_selector.get_item_text(2) == "Normales")
+	assert(damage_feedback_selector.selected == 2)
+	damage_feedback_selector.item_selected.emit(1)
+	assert(scene.damage_feedback_level == "reduced")
 	var fullscreen_toggle: CheckButton = scene.settings_screen.find_children("", "CheckButton", true, false).filter(func(toggle: CheckButton) -> bool: return toggle.text == "Pantalla completa")[0]
 	assert(fullscreen_toggle.button_pressed == (scene.get_window().mode == Window.MODE_FULLSCREEN))
 	fullscreen_toggle.button_pressed = false
@@ -105,8 +125,17 @@ func _initialize() -> void:
 	assert(scene.graphics_selectors["resolution_scale"].item_count == 3)
 	assert(scene.graphics_selectors["fps_limit"].item_count == 6)
 	scene.audio_manager.settings_path = test_settings_path
+	scene._set_damage_feedback_level("reduced")
+	assert(scene.damage_feedback_level == "reduced")
 	scene._set_display_option("reduced_effects", true)
 	assert(scene.city.reduced_glow_transparency)
+	assert(scene.damage_feedback_level == "reduced")
+	scene._set_damage_feedback_level("normal")
+	scene.on_player_hit()
+	scene._update_hit_feedback(0.0)
+	assert(is_equal_approx((scene.hit_edge_flash.material as ShaderMaterial).get_shader_parameter("strength"), 1.0))
+	assert(scene.player.get_node("Camera2D").offset != Vector2.ZERO)
+	scene._set_damage_feedback_level("off")
 	scene._set_graphics_setting("fps_limit", 60)
 	assert(Engine.max_fps == 60)
 	scene._set_graphics_setting("fps_limit", 0)
