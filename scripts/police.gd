@@ -350,7 +350,7 @@ func _physics_process(delta: float) -> void:
 				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, false, 0.0, true, self)
 			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
 	var angle_changed := absf(wrapf(vehicle_angle - previous_angle, -PI, PI)) > 0.001
-	if _redraw_frame() != previous_frame or angle_changed or laser_windup > 0.0 or spawn_protection > 0.0:
+	if _redraw_frame() != previous_frame or angle_changed or rocket_windup > 0.0 or laser_windup > 0.0 or spawn_protection > 0.0:
 		queue_redraw()
 
 func _process_mech_attack(delta: float, distance_to_player: float) -> void:
@@ -432,6 +432,7 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 		if helicopter_shot_count % 3 == 0:
 			rocket_target_position = player.global_position
 			rocket_windup = 1.2
+			game.audio_manager.play_event("helicopterLock")
 		else:
 			var direction := to_player.normalized()
 			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true, 0.0, false, self)
@@ -474,6 +475,9 @@ func _choose_patrol_target() -> void:
 # Los espectros se dibujan opacos; solo la onda de emergencia da el efecto de aparición.
 static func specter_alpha(_emergence_progress: float) -> float:
 	return 1.0
+
+static func rocket_warning_size(time: float) -> float:
+	return 42.0 + sin(time / 50.0) * 8.0
 
 func _redraw_frame() -> int:
 	return int(animation_time / 125.0) % 4 if moving or vehicle_type in ["helicopter", "ufo"] else 0
@@ -543,6 +547,13 @@ func _draw() -> void:
 			draw_texture_rect_region(ACTORS, ActorVisuals.pedestrian_sprite_rect(actor_sprite_size(kind, rank_id)), actor_source)
 
 	ActorVisuals.draw_health_bar(self, vehicle_type, health, max_health)
+	if vehicle_type == "helicopter" and rocket_windup > 0.0:
+		var warning_cell := UI.get_size() / 4
+		var warning_size := rocket_warning_size(animation_time)
+		var warning_offset := rocket_target_position - global_position
+		var warning_pulse := 0.35 + 0.35 * (0.5 + 0.5 * sin(animation_time / 45.0))
+		var warning_source := Rect2(Vector2(3, 0) * warning_cell, warning_cell)
+		draw_texture_rect_region(UI, Rect2(warning_offset - Vector2.ONE * warning_size / 2.0, Vector2.ONE * warning_size), warning_source, Color(1.0, 1.0, 1.0, warning_pulse))
 	if laser_windup > 0.0:
 		var direction := (laser_target_position - global_position).normalized()
 		var beam_length: float = game.ray_length_to_world_edge(global_position, direction)

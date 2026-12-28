@@ -258,6 +258,11 @@ func play_event(event: String, target_duration: float = 0.0) -> void:
 	if event == "realityFlashGlitch":
 		player.stream = reality_flash_stream
 		player.pitch_scale = reality_flash_stream.get_length() / target_duration if target_duration > 0.0 else 1.0
+	elif event == "helicopterLock":
+		if not effect_streams.has(event):
+			effect_streams[event] = _build_helicopter_lock_sound()
+		player.stream = effect_streams[event]
+		player.pitch_scale = 1.0
 	else:
 		var profile: Array = _profile_for(event)
 		if profile.is_empty():
@@ -267,6 +272,30 @@ func play_event(event: String, target_duration: float = 0.0) -> void:
 		player.stream = effect_streams[event]
 		player.pitch_scale = 1.0
 	player.play()
+
+func _build_helicopter_lock_sound() -> AudioStreamWAV:
+	var notes := [[0.0, 0.075, 680.0], [0.12, 0.075, 860.0], [0.24, 0.09, 1040.0]]
+	var frame_count := ceili(0.33 * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(frame_count * 2)
+	for index in frame_count:
+		var time := float(index) / SAMPLE_RATE
+		var sample := 0.0
+		for note in notes:
+			var start: float = note[0]
+			var duration: float = note[1]
+			if time >= start and time < start + duration:
+				sample = sin(TAU * float(note[2]) * (time - start)) * 0.025
+				break
+		var signed_sample := roundi(sample * 32767.0)
+		data[index * 2] = signed_sample & 0xff
+		data[index * 2 + 1] = (signed_sample >> 8) & 0xff
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = SAMPLE_RATE
+	stream.stereo = false
+	stream.data = data
+	return stream
 
 func _next_effect_player() -> AudioStreamPlayer:
 	var player := effect_players[next_player]

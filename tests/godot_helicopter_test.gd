@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
+const AudioManagerScript := preload("res://scripts/audio_manager.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -51,6 +52,12 @@ func _initialize() -> void:
 	assert(scene.enemy_projectiles.is_empty())
 	assert(is_equal_approx(helicopter.rocket_windup, 1.2))
 	assert(helicopter.rocket_target_position == scene.player.position)
+	assert(helicopter.rocket_warning_size(PI * 25.0) > helicopter.rocket_warning_size(PI * 75.0))
+	assert(helicopter.rocket_warning_size(PI * 25.0) == 50.0)
+	var audio_manager = AudioManagerScript.new()
+	var lock_sound := audio_manager._build_helicopter_lock_sound()
+	assert(lock_sound.get_length() > 0.32 and lock_sound.get_length() < 0.34)
+	audio_manager.free()
 	scene.player.position = Vector2(1000, 500)
 	helicopter._physics_process(1.2)
 	assert(scene.enemy_projectiles.size() == 1)

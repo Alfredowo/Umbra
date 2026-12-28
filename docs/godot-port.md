@@ -94,7 +94,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 ### Hito 15: helicóptero
 
 - Aparece automáticamente al llegar a 16,000 puntos; vuela hacia el jugador, se detiene a 210 unidades y evita colisiones con edificios.
-- Conserva el fuselaje y rotor animado originales; dispara dos trazadoras de ametralladora y, cada tercer ciclo, fija la posición durante 1.2 s antes de lanzar un cohete explosivo.
+- Conserva el fuselaje y rotor animado originales; dispara dos trazadoras de ametralladora y, cada tercer ciclo, fija la posición durante 1.2 s antes de lanzar un cohete explosivo. Durante esa carga muestra una mira pulsante sobre el punto fijado y reproduce el aviso de tres tonos ascendentes.
 - Las trazadoras viajan a 410 unidades/s y los cohetes a 330, con daño 2 y radio de explosión 58; el helicóptero no daña por contacto. Puede dejar ametralladora y munición.
 
 ### Hito 16: soldado exotraje
