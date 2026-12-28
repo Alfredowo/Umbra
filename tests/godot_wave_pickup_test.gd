@@ -13,12 +13,11 @@ func _initialize() -> void:
 	assert(is_equal_approx(WeaponPickup.WAVE_CORE_RADIUS, 2.5))
 	# La opacidad es constante, como en el prototipo web.
 	assert(is_equal_approx(WeaponPickup.wave_charge_alpha(0.0), WeaponPickup.wave_charge_alpha(1.7)))
-	# El resplandor lila del prototipo se dibuja con arcos translúcidos más anchos y se omite al reducir efectos.
-	var glow := WeaponPickup.wave_glow_layers(false)
+	# El resplandor lila del prototipo se dibuja con arcos translúcidos más anchos.
+	var glow := WeaponPickup.wave_glow_layers()
 	assert(glow.size() >= 2)
 	for layer in glow:
 		assert(layer.width > 2.5 and layer.alpha > 0.0 and layer.alpha < 0.5)
-	assert(WeaponPickup.wave_glow_layers(true).is_empty())
 	# El pickup configurado como carga de onda usa el tipo y la bandera esperados.
 	var pickup := WeaponPickup.new()
 	pickup.configure_wave_charge(null)

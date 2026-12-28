@@ -62,7 +62,7 @@ func _initialize() -> void:
 	scene._reset_run()
 	scene._start_game()
 	assert(scene.hud_root.scale == Vector2(MainScript.HUD_SCALE, MainScript.HUD_SCALE))
-	# Los paneles del HUD son tan transparentes como los de la web (`#1117254d`) y el texto lleva sombra para leerse.
+	# Los paneles del HUD conservan la transparencia que tenían antes.
 	for panel in [scene.weapon_panel, scene.score_value_label.get_parent().get_parent()]:
 		var panel_style: StyleBoxFlat = panel.get_theme_stylebox("panel")
 		assert(panel_style.bg_color == MainScript.HUD_PANEL_COLOR and is_equal_approx(panel_style.bg_color.a, 77.0 / 255.0))
@@ -96,8 +96,9 @@ func _initialize() -> void:
 	assert((scene.weapon_shortcut_boxes[0].get_theme_stylebox("panel") as StyleBoxFlat).border_color == MainScript.WEAPON_SHORTCUT_BORDER_ACTIVE)
 	assert((scene.weapon_shortcut_boxes[1].get_theme_stylebox("panel") as StyleBoxFlat).border_color == MainScript.WEAPON_SHORTCUT_BORDER)
 	assert(scene.weapon_shortcut_labels[0].get_theme_color("font_color") == MainScript.WEAPON_SHORTCUT_TEXT_ACTIVE)
-	assert(MainScript.HUD_PANEL_COLOR.a < 0.35, "Antes 0.78")
+	assert(MainScript.HUD_PANEL_COLOR.a < 0.35, "Los paneles conservan su fondo translúcido")
 	assert(scene.hint_panel.get_theme_stylebox("panel").bg_color.a > MainScript.HUD_PANEL_COLOR.a, "Las indicaciones conservan más fondo para leerse")
+	assert(is_equal_approx(MainScript.CONTROLS_BACKDROP_COLOR.a, 85.0 / 255.0))
 	assert(scene.hud_root.theme.get_color("font_shadow_color", "Label") == MainScript.HUD_TEXT_SHADOW_COLOR)
 	assert(scene.hud_root.theme.get_constant("shadow_offset_y", "Label") == MainScript.HUD_TEXT_SHADOW_OFFSET)
 	assert(scene.controls_label.get_theme_color("font_shadow_color") == MainScript.HUD_TEXT_SHADOW_COLOR)

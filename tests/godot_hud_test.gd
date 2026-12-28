@@ -12,6 +12,8 @@ func _initialize() -> void:
 	await process_frame
 	assert(scene.weapon_rows.size() == 9)
 	assert(scene.energy_bar.max_value == 100.0)
+	assert(is_equal_approx(MainScript.HUD_PANEL_COLOR.a, 77.0 / 255.0), "Los paneles conservan su transparencia original")
+	assert(scene.find_child("ClockPanel", true, false) == null, "El reloj conserva su presentación original sin panel nuevo")
 	# Los indicadores centrales van en un contenedor de 250 px centrado arriba, como `.power-indicators` de la web.
 	assert(scene.power_box.anchor_left == 0.5 and scene.power_box.anchor_right == 0.5)
 	assert(scene.power_box.offset_left == -125.0 and scene.power_box.offset_right == 125.0)

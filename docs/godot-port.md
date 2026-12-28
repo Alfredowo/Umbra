@@ -278,16 +278,16 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 45: aura de Frenesí en el jugador
 
-- Mientras dura el Frenesí, el jugador muestra un halo ámbar pulsante bajo los pies, siete chispas de azúcar que suben y un leve tinte cálido. Es independiente del resplandor de pantalla; el ajuste se llama **Aura de Frenesí en el jugador** y **Reducir brillos y transparencias** baja su opacidad a 55 %.
+- Mientras dura el Frenesí, el jugador muestra un halo ámbar pulsante bajo los pies, siete chispas de azúcar que suben y un leve tinte cálido. Es independiente del resplandor de pantalla; el ajuste **Aura de Frenesí en el jugador** controla su visibilidad y el aura conserva su opacidad original.
 
-### Hito 46: niebla de los bordes
+### Hito 46: niebla de los bordes (retirada)
 
-- Se porta la niebla de `.map-fog`: dos capas de elipses suaves grisáceas en los cuatro bordes de la pantalla, con deriva lenta (23 s y 31 s). Su opacidad base es 0.06 a los lados y 0.04 arriba y abajo, y sube hasta 0.56 / 0.38 al acercarse el jugador al borde del mapa (alcance de 0.95 × 1280 y 0.7 × 720 unidades). Ajuste: **Niebla de los bordes**; con reducción de efectos se atenúa a 55 %.
+- La niebla gris que aparecía al acercarse a los límites del mapa y su ajuste **Niebla de los bordes** se retiraron. Los demás efectos visuales conservan su comportamiento; los paneles translúcidos del HUD mantienen su apariencia original.
 
 ### Hito 47: pickup de onda alineado y resplandor en pausa
 
 - El pickup de carga de onda se compara con el prototipo. En la web los arcos se dibujaban en (17, 17) respecto al punto de recogida, mientras el resto de pickups se centra en él; era un resto del dibujo desde la esquina superior izquierda. La web ahora centra el icono en (0, 0) (`WAVE_CHARGE_ICON` en `js/renderer.js`) y Godot, que ya estaba centrado desde el Hito 39, lo mantiene.
-- Godot añade el resplandor lila del prototipo (`shadowBlur` 9) con arcos translúcidos más anchos tras los arcos nítidos, y la opacidad deja de pulsar para coincidir con la web. **Reducir brillos y transparencias** omite el resplandor.
+- Godot añade el resplandor lila del prototipo (`shadowBlur` 9) con arcos translúcidos más anchos tras los arcos nítidos, y la opacidad deja de pulsar para coincidir con la web.
 - Se restaura el comportamiento del resplandor de Ultra Instinto: permanece visible mientras la partida está en pausa, como el resto de la escena congelada. La prueba `godot_focus_visual_test` pedía lo contrario y se corrigió para describir este comportamiento.
 
 ### Hito 48: bordes, armas vacías, onda expansiva, golpe y HUD
@@ -352,7 +352,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Revisión posterior: lectura del dash y del daño
 
-- El dash normal dibuja tres siluetas tras el jugador, con opacidades de 24%, 37% y 50%; el ajuste **Reducir brillos y transparencias** atenúa la estela.
+- El dash normal dibuja tres siluetas tras el jugador, con opacidades de 24%, 37% y 50%.
 - Al recibir daño, el sprite parpadea con un ciclo de 0.3 s durante la invulnerabilidad de 1.1 s. El selector persistente **Avisos de daño al jugador** en **EFECTOS VISUALES** ofrece tres niveles para los avisos adicionales: **Apagados** oculta el pulso rojo de los bordes, el pulso de corazones o chalecos y la sacudida; **Reducidos** mantiene los pulsos al 45 % y quita la sacudida; **Normales** muestra los pulsos completos y la sacudida leve. El parpadeo del sprite se mantiene incluso con los avisos apagados. **Reducir brillos y transparencias** ya no modifica los efectos de daño.
 
 ### Validación ejecutada hasta ahora
@@ -366,7 +366,7 @@ Este procedimiento no es un criterio de término de la migración.
 
 Los niños siguen caminando en toda la ciudad. Las áreas de colisión gestionan el contacto entre ellos y aplican un impulso de 4 unidades para que sigan caminando. La cuadrícula compartida marca las celdas que pueden contener obstáculos. Para elegir un recorrido directo se conservan las comprobaciones de colisión cada 8 unidades y se omiten los tramos que no pueden tocar obstáculos.
 
-Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Frenesí, el destello de realidad, las hojas de otoño, la niebla de los bordes, los bordes oscuros (viñeta), la sangre y las explosiones con partículas. También permiten reducir brillos y transparencias, elegir escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. **Reducir brillos y transparencias** dibuja los resplandores de farolas a 116 × 116 con mitad de opacidad (el valor normal es 164 × 164), baja a 55 % la opacidad de las estelas de dash normal y Ultra Instinto y del aura de Frenesí, reduce a 55 % la intensidad de la niebla de los bordes y omite el resplandor del pickup de carga de onda. Los niveles de los avisos de daño se configuran por separado. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
+Los ajustes permiten ocultar los indicadores fuera de cámara y activar por separado el resplandor de Ultra Instinto, el resplandor y el aura de Frenesí, el destello de realidad, las hojas de otoño, los bordes oscuros (viñeta), la sangre y las explosiones con partículas. El brillo de las farolas tiene un control independiente de 0 % a 100 %; su tamaño se mantiene en 164 × 164. El aura de Frenesí conserva su opacidad original. Los niveles de los avisos de daño se configuran por separado. También se puede elegir la escala de resolución (100 %, 75 % o 50 %) y limitar los FPS (sin límite, 30, 60, 90, 120 o 144). Estas opciones se guardan en el archivo de ajustes. El indicador de FPS se dibuja por encima del panel de la sala de pruebas. La escala menor renderiza la vista 2D mediante el modo Viewport y la amplía a la ventana; la cámara reduce su zoom en la misma proporción para conservar el área visible del juego. El HUD conserva su tamaño en pantalla, mientras que los menús se escalan según el tamaño de la ventana para mantener una proporción similar en ventana y pantalla completa.
 
 La ciudad dibuja los sectores de 640 × 640 unidades que tocan el área visible más un margen de 128 unidades. Actualiza el conjunto cuando cambia la cobertura de la cámara. Jardines, farolas, fachadas y aceras fuera de los sectores cubiertos quedan fuera del dibujo.
 

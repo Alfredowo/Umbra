@@ -73,15 +73,13 @@ var display_options := {
 	"autumn_leaves": true,
 	"blood_effects": true,
 	"explosion_particles": true,
-	"edge_fog": true,
 	"vignette": true,
-	"reduced_effects": false,
 	"contextual_hints": true
 }
 var damage_feedback_level := "normal"
 var key_bindings: Dictionary = DEFAULT_KEY_BINDINGS.duplicate()
 var hints_seen: Dictionary = {}
-var graphics_settings := {"resolution_scale": 1.0, "fps_limit": 0}
+var graphics_settings := {"resolution_scale": 1.0, "fps_limit": 0, "lamp_glow_brightness": 1.0}
 var settings_path := default_settings_path()
 var music_player: AudioStreamPlayer
 var reality_flash_stream: AudioStreamMP3
@@ -236,6 +234,8 @@ func set_graphics_setting(setting: String, value: Variant) -> void:
 			if fps not in [0, 30, 60, 90, 120, 144]:
 				return
 			graphics_settings[setting] = fps
+		"lamp_glow_brightness":
+			graphics_settings[setting] = clampf(float(value), 0.0, 1.0)
 	_save_settings()
 
 func start_music() -> void:
@@ -357,6 +357,8 @@ func _load_settings() -> void:
 			var scale := float(value)
 			if is_equal_approx(scale, 0.5) or is_equal_approx(scale, 0.75) or is_equal_approx(scale, 1.0):
 				graphics_settings[setting] = scale
+		elif setting == "lamp_glow_brightness":
+			graphics_settings[setting] = clampf(float(value), 0.0, 1.0)
 		elif int(value) in [0, 30, 60, 90, 120, 144]:
 			graphics_settings[setting] = int(value)
 

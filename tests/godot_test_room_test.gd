@@ -14,6 +14,8 @@ func _initialize() -> void:
 	scene._start_game(true)
 	assert(scene.test_mode)
 	assert(scene.test_panel.visible)
+	scene.fps_label.show()
+	assert(scene.fps_label.z_index > scene.test_panel.z_index, "El panel de pruebas no tapa el indicador de FPS")
 	var menu_layout: VBoxContainer = scene.menu_center.get_child(0)
 	assert(menu_layout.custom_minimum_size.x >= 720.0)
 	assert(scene.title_label.get_theme_font_size("font_size") >= 64)

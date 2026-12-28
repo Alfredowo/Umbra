@@ -20,7 +20,6 @@ const LampPostScript := preload("res://scripts/lamp_post.gd")
 const OffscreenIndicatorsScript := preload("res://scripts/offscreen_indicators.gd")
 const AimCursorScript := preload("res://scripts/aim_cursor.gd")
 const RecordsScript := preload("res://scripts/records.gd")
-const EDGE_FOG_SHADER := preload("res://shaders/edge_fog.gdshader")
 const VIGNETTE_SHADER := preload("res://shaders/vignette.gdshader")
 const DAMAGE_EDGE_FLASH_SHADER := preload("res://shaders/damage_edge_flash.gdshader")
 # `.shade` de la web: transparente hasta el 47 % y `#070912c7` en las esquinas.
@@ -38,7 +37,6 @@ const WEAPON_FLASH_DURATION := 2.2
 const HINT_DURATION := 6.0
 const HINT_QUEUE_LIMIT := 3
 const DASH_HINT_DELAY := 8.0
-const FOG_REFERENCE_VIEWPORT := Vector2(1280.0, 720.0)
 
 const INITIAL_CITY_PATROL_COUNT := 6
 # Los enemigos nuevos aparecen al menos a esta distancia fuera del rectángulo visible (más su propio radio).
@@ -202,14 +200,11 @@ var reality_flash_enabled := true
 var blood_effects_enabled := true
 var boost_aura_enabled := true
 var explosion_particles_enabled := true
-var edge_fog_enabled := true
 var vignette_enabled := true
 var contextual_hints_enabled := true
-var reduced_effects_enabled := false
 var records: RefCounted
 var run_record_rank := -1
 var records_label: Label
-var edge_fog: ColorRect
 var vignette: ColorRect
 var hit_edge_flash: ColorRect
 var hit_edge_flash_timer := 0.0
@@ -237,6 +232,7 @@ var test_count_input: SpinBox
 var test_status_label: Label
 var energy_bar: ProgressBar
 var score_value_label: Label
+var score_panel: PanelContainer
 var clock_label: Label
 var controls_label: RichTextLabel
 var fps_label: Label
@@ -423,18 +419,16 @@ func _ready() -> void:
 	blood_effects_enabled = audio_manager.get_display_option("blood_effects")
 	boost_aura_enabled = audio_manager.get_display_option("boost_aura")
 	explosion_particles_enabled = audio_manager.get_display_option("explosion_particles")
-	edge_fog_enabled = audio_manager.get_display_option("edge_fog")
 	vignette_enabled = audio_manager.get_display_option("vignette")
 	contextual_hints_enabled = audio_manager.get_display_option("contextual_hints")
 	records = RecordsScript.new()
 	_apply_key_bindings()
 	player.boost_aura_enabled = boost_aura_enabled
-	reduced_effects_enabled = audio_manager.get_display_option("reduced_effects")
 	damage_feedback_level = audio_manager.get_damage_feedback_level()
 	resolution_scale = float(audio_manager.get_graphics_setting("resolution_scale"))
 	fps_limit = int(audio_manager.get_graphics_setting("fps_limit"))
 	Engine.max_fps = fps_limit
-	city.set_reduced_glow_transparency(reduced_effects_enabled)
+	city.set_lamp_glow_brightness(float(audio_manager.get_graphics_setting("lamp_glow_brightness")))
 	city.set_autumn_leaves_enabled(audio_manager.get_display_option("autumn_leaves"))
 	_create_interface()
 	_apply_key_bindings()
@@ -842,11 +836,9 @@ func _process(delta: float) -> void:
 		_sync_focus_meter_style()
 		_sync_boost_visuals()
 		_sync_aim_cursor()
-		_sync_edge_fog()
 	else:
 		_sync_aim_cursor()
 		_sync_boost_visuals()
-		_sync_edge_fog()
 
 # Las armas obtenidas siempre se muestran en el panel; sin munición solo dejan de poder elegirse.
 func _weapon_row_visible(index: int) -> bool:
@@ -1054,15 +1046,6 @@ func _create_interface() -> void:
 	vignette_material.set_shader_parameter("inner_radius", VIGNETTE_INNER_RADIUS)
 	vignette.material = vignette_material
 	layer.add_child(vignette)
-	edge_fog = ColorRect.new()
-	edge_fog.name = "EdgeFog"
-	edge_fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	edge_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	edge_fog.visible = false
-	var fog_material := ShaderMaterial.new()
-	fog_material.shader = EDGE_FOG_SHADER
-	edge_fog.material = fog_material
-	layer.add_child(edge_fog)
 	hit_edge_flash = ColorRect.new()
 	hit_edge_flash.name = "DamageEdgeFlash"
 	hit_edge_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1573,7 +1556,7 @@ func _create_inventory_hud(layer: Control) -> void:
 		weapon_name_labels.append(weapon_name)
 		weapon_ammo_labels.append(ammo)
 		weapon_flash_timers.append(0.0)
-	var score_panel := PanelContainer.new()
+	score_panel = PanelContainer.new()
 	score_panel.anchor_left = 1.0
 	score_panel.anchor_right = 1.0
 	score_panel.offset_left = -174.0
@@ -1619,6 +1602,7 @@ func _create_inventory_hud(layer: Control) -> void:
 	fps_label.offset_right = -16.0
 	fps_label.offset_top = 160.0
 	fps_label.offset_bottom = 184.0
+	fps_label.z_index = 10
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.add_theme_font_size_override("font_size", 13)
 	fps_label.add_theme_color_override("font_color", Color("ded8cb"))
@@ -1828,17 +1812,16 @@ func _create_settings_screen(layer: CanvasLayer) -> void:
 	_add_settings_toggle(display_section, "Indicadores fuera de cámara", "offscreen_indicators", offscreen_indicators_enabled)
 	_add_graphics_selector(display_section, "ESCALA DE RESOLUCIÓN", "resolution_scale", ["100%", "75%", "50%"], [1.0, 0.75, 0.5])
 	var effects_section := _add_settings_section(content, "EFECTOS VISUALES")
+	_add_graphics_slider(effects_section, "Brillo de farolas", "lamp_glow_brightness")
 	_add_settings_toggle(effects_section, "Resplandor de Ultra Instinto", "focus_glow", focus_glow_enabled)
 	_add_settings_toggle(effects_section, "Resplandor de Frenesí", "boost_glow", boost_glow_enabled)
 	_add_settings_toggle(effects_section, "Aura de Frenesí en el jugador", "boost_aura", boost_aura_enabled)
 	_add_settings_toggle(effects_section, "Destello de realidad", "reality_flash", reality_flash_enabled)
 	_add_settings_toggle(effects_section, "Hojas de otoño", "autumn_leaves", audio_manager.get_display_option("autumn_leaves"))
-	_add_settings_toggle(effects_section, "Niebla de los bordes", "edge_fog", edge_fog_enabled)
 	_add_settings_toggle(effects_section, "Bordes oscuros (viñeta)", "vignette", vignette_enabled)
 	_add_settings_toggle(effects_section, "Salpicaduras de sangre", "blood_effects", blood_effects_enabled)
 	_add_settings_toggle(effects_section, "Explosiones con partículas", "explosion_particles", explosion_particles_enabled)
 	_add_settings_choice(effects_section, "Avisos de daño al jugador", audio_manager.get_damage_feedback_level(), ["Apagados", "Reducidos", "Normales"], ["off", "reduced", "normal"], _set_damage_feedback_level)
-	_add_settings_toggle(effects_section, "Reducir brillos y transparencias", "reduced_effects", reduced_effects_enabled)
 	var performance_section := _add_settings_section(content, "RENDIMIENTO")
 	_add_graphics_selector(performance_section, "LÍMITE DE FPS", "fps_limit", ["Sin límite", "30", "60", "90", "120", "144"], [0, 30, 60, 90, 120, 144])
 	var controls_section := _add_settings_section(content, "CONTROLES")
@@ -1910,6 +1893,26 @@ func _add_volume_slider(parent: VBoxContainer, title: String, channel: String) -
 	control.add_child(slider)
 	settings_sliders[channel] = slider
 
+func _add_graphics_slider(parent: VBoxContainer, title: String, setting: String) -> void:
+	var control := VBoxContainer.new()
+	control.add_theme_constant_override("separation", 4)
+	parent.add_child(control)
+	var heading := Label.new()
+	var current_value := float(audio_manager.get_graphics_setting(setting))
+	heading.text = "%s · %d%%" % [title, roundi(current_value * 100.0)]
+	control.add_child(heading)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 100.0
+	slider.step = 1.0
+	slider.value = current_value * 100.0
+	slider.value_changed.connect(func(value: float) -> void:
+		heading.text = "%s · %d%%" % [title, roundi(value)]
+		_set_graphics_setting(setting, value / 100.0)
+	)
+	control.add_child(slider)
+	settings_sliders[setting] = slider
+
 func _open_settings() -> void:
 	settings_screen.show()
 
@@ -1971,9 +1974,6 @@ func _set_display_option(option: String, enabled: bool) -> void:
 			player.queue_redraw()
 		"explosion_particles":
 			explosion_particles_enabled = enabled
-		"edge_fog":
-			edge_fog_enabled = enabled
-			_sync_edge_fog()
 		"vignette":
 			vignette_enabled = enabled
 			if vignette != null:
@@ -1982,16 +1982,6 @@ func _set_display_option(option: String, enabled: bool) -> void:
 			contextual_hints_enabled = enabled
 			if not enabled:
 				_clear_hints()
-		"reduced_effects":
-			reduced_effects_enabled = enabled
-			city.set_reduced_glow_transparency(enabled)
-			_sync_edge_fog()
-			player.queue_redraw()
-			player.afterimage_layer.queue_redraw()
-
-func is_reduced_effects_enabled() -> bool:
-	return reduced_effects_enabled
-
 func _set_damage_feedback_level(level: String) -> void:
 	if level not in AudioManagerScript.DAMAGE_FEEDBACK_LEVELS:
 		return
@@ -2030,30 +2020,8 @@ func _set_graphics_setting(setting: String, value: Variant) -> void:
 		"fps_limit":
 			fps_limit = int(audio_manager.get_graphics_setting(setting))
 			Engine.max_fps = fps_limit
-
-static func edge_fog_alpha(distance: float, range_size: float, strength: float = 0.34, base: float = 0.04) -> float:
-	return base + strength * clampf(1.0 - distance / range_size, 0.0, 1.0)
-
-# Intensidad de la niebla en (izquierda, derecha, arriba, abajo) según la cercanía del jugador a cada borde del mapa.
-static func edge_fog_levels(position: Vector2) -> Vector4:
-	var horizontal_range := FOG_REFERENCE_VIEWPORT.x * 0.95
-	var vertical_range := FOG_REFERENCE_VIEWPORT.y * 0.7
-	return Vector4(
-		edge_fog_alpha(position.x, horizontal_range, 0.5, 0.06),
-		edge_fog_alpha(CityWorld.MAP_SIZE.x - position.x, horizontal_range, 0.5, 0.06),
-		edge_fog_alpha(position.y, vertical_range),
-		edge_fog_alpha(CityWorld.MAP_SIZE.y - position.y, vertical_range)
-	)
-
-func _sync_edge_fog() -> void:
-	if edge_fog == null:
-		return
-	edge_fog.visible = edge_fog_enabled and started and not over
-	if not edge_fog.visible:
-		return
-	var fog_material := edge_fog.material as ShaderMaterial
-	fog_material.set_shader_parameter("edges", edge_fog_levels(player.global_position))
-	fog_material.set_shader_parameter("strength", 0.55 if reduced_effects_enabled else 1.0)
+		"lamp_glow_brightness":
+			city.set_lamp_glow_brightness(float(audio_manager.get_graphics_setting(setting)))
 
 func _sync_visual_effect_visibility() -> void:
 	if focus_glow != null:

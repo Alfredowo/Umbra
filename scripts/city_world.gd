@@ -61,7 +61,7 @@ var lamps_by_block: Dictionary = {}
 var decorations: Array[Dictionary] = []
 var leaf_clusters: Array[Dictionary] = []
 var lamp_glow: GradientTexture2D
-var reduced_glow_transparency := false
+var lamp_glow_brightness := 1.0
 var autumn_leaves_enabled := true
 var drawn_sector_bounds := Rect2i()
 
@@ -193,10 +193,11 @@ func _process(_delta: float) -> void:
 		drawn_sector_bounds = next_bounds
 		queue_redraw()
 
-func set_reduced_glow_transparency(enabled: bool) -> void:
-	if reduced_glow_transparency == enabled:
+func set_lamp_glow_brightness(value: float) -> void:
+	var next_brightness := clampf(value, 0.0, 1.0)
+	if is_equal_approx(lamp_glow_brightness, next_brightness):
 		return
-	reduced_glow_transparency = enabled
+	lamp_glow_brightness = next_brightness
 	queue_redraw()
 
 func set_autumn_leaves_enabled(enabled: bool) -> void:
@@ -587,10 +588,10 @@ func _draw_autumn_leaves(visible_rect: Rect2) -> void:
 
 func _draw_lights(visible_rect: Rect2) -> void:
 	for lamp in lamps:
-		var glow_size := Vector2(116, 116) if reduced_glow_transparency else Vector2(164, 164)
+		var glow_size := Vector2(164, 164)
 		var glow_rect := Rect2(lamp - glow_size / 2.0, glow_size)
 		if glow_rect.intersects(visible_rect):
-			var glow_color := Color(1, 1, 1, 0.5) if reduced_glow_transparency else Color.WHITE
+			var glow_color := Color(1, 1, 1, lamp_glow_brightness)
 			draw_texture_rect(lamp_glow, glow_rect, false, glow_color)
 
 func _draw_houses_and_decorations(visible_rect: Rect2) -> void:

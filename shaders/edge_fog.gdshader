@@ -4,7 +4,6 @@ shader_type canvas_item;
 // (dos capas con deriva lenta) cuya intensidad crece al acercarse el jugador al borde correspondiente.
 uniform vec4 edges = vec4(0.06, 0.06, 0.04, 0.04); // izquierda, derecha, arriba, abajo
 uniform float strength : hint_range(0.0, 1.0) = 1.0;
-
 float ellipse_fade(vec2 uv, vec2 center, vec2 radii) {
 	vec2 q = (uv - center) / radii;
 	return 1.0 - smoothstep(0.0, 0.78, length(q));

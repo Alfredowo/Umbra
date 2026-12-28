@@ -39,8 +39,8 @@ static func wave_charge_center(offset_y: float) -> Vector2:
 static func wave_charge_alpha(_time: float) -> float:
 	return 1.0
 
-static func wave_glow_layers(reduced_effects: bool) -> Array:
-	return [] if reduced_effects else WAVE_GLOW_LAYERS
+static func wave_glow_layers() -> Array:
+	return WAVE_GLOW_LAYERS
 
 static func pickup_icon_index(type: String, weapon: int, ammo: bool) -> int:
 	if SPECIAL_ICONS.has(type):
@@ -133,8 +133,7 @@ func _draw() -> void:
 		var center := wave_charge_center(offset_y)
 		var arc_alpha := alpha * wave_charge_alpha(bob)
 		var arc_color := Color(WAVE_ARC_COLOR, arc_alpha)
-		var reduced: bool = game != null and game.reduced_effects_enabled
-		for layer in wave_glow_layers(reduced):
+		for layer in wave_glow_layers():
 			var glow_color := Color(WAVE_GLOW_COLOR, alpha * layer.alpha)
 			draw_arc(center, WAVE_OUTER_RADIUS, -PI * 0.78, PI * 0.78, 24, glow_color, layer.width, true)
 			draw_arc(center, WAVE_INNER_RADIUS, -PI * 0.68, PI * 0.68, 24, glow_color, layer.width, true)
