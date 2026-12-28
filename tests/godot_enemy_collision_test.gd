@@ -55,7 +55,7 @@ func _initialize() -> void:
 	air_b.dashing = true
 	air_b.dash_timer = 0.5
 	air_b.dash_target_position = air_b.global_position + Vector2.RIGHT * 300.0
-	air_b._process_ufo_movement(0.05)
+	air_b._process_ufo_movement(0.05, air_b.movement_speed * scene.get_enemy_difficulty_pressure())
 	assert(air_a.global_position.distance_to(air_b.global_position) >= air_a.actor_radius + air_b.actor_radius)
 
 	var cross_group_position := ground_origin + Vector2(1200.0, 0.0)

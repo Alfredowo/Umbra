@@ -38,9 +38,10 @@ func _initialize() -> void:
 	patrol.pursuing = true
 	patrol.fire_cooldown = 0.0
 	scene.player.position = Vector2(780, 200)
+	var pressure: float = scene.get_enemy_difficulty_pressure()
 	patrol._physics_process(0.01)
 	assert(scene.enemy_projectiles.size() == 1)
-	assert(is_equal_approx(scene.enemy_projectiles[0].velocity.length(), 300.0))
+	assert(is_equal_approx(scene.enemy_projectiles[0].velocity.length(), 300.0 * sqrt(pressure)))
 	assert(scene.enemy_projectiles[0].max_range == -1.0)
 	scene.enemy_projectiles.clear()
 	var drop_seed := -1

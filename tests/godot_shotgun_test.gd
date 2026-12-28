@@ -34,13 +34,14 @@ func _initialize() -> void:
 	soldier.pursuing = true
 	soldier.fire_cooldown = 0.0
 	scene.player.position = Vector2(780, 200)
+	var pressure: float = scene.get_enemy_difficulty_pressure()
 	soldier._physics_process(0.01)
 	assert(scene.enemy_projectiles.size() == 5)
 	for projectile in scene.enemy_projectiles:
-		assert(is_equal_approx(projectile.velocity.length(), 300.0))
+		assert(is_equal_approx(projectile.velocity.length(), 300.0 * sqrt(pressure)))
 		assert(projectile.damage == 1)
 		assert(projectile.max_range == 195.0)
-	assert(soldier.fire_cooldown >= 1.05 and soldier.fire_cooldown <= 1.30)
+	assert(soldier.fire_cooldown >= 1.05 / pressure and soldier.fire_cooldown <= 1.30 / pressure)
 	scene.enemy_projectiles.clear()
 	scene.player.owns_weapons[3] = true
 	scene.player.ammo[3] = 5

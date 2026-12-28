@@ -37,16 +37,17 @@ func _initialize() -> void:
 	tank.pursuing = true
 	tank.fire_cooldown = 0.0
 	scene.player.position = Vector2(800, 200)
+	var pressure: float = scene.get_enemy_difficulty_pressure()
 	tank._physics_process(0.01)
 	assert(scene.enemy_projectiles.size() == 1)
 	var rocket = scene.enemy_projectiles[0]
 	assert(rocket.rocket)
 	assert(not rocket.collides_with_buildings)
-	assert(is_equal_approx(rocket.velocity.length(), 370.0))
+	assert(is_equal_approx(rocket.velocity.length(), 370.0 * sqrt(pressure)))
 	assert(rocket.damage == 2)
 	assert(rocket.explosion_radius == 58.0)
 	assert(rocket.max_range == 520.0)
-	assert(tank.fire_cooldown >= 1.65 and tank.fire_cooldown <= 1.90)
+	assert(tank.fire_cooldown >= 1.65 / pressure and tank.fire_cooldown <= 1.90 / pressure)
 	rocket._physics_process(0.5)
 	assert(scene.enemy_projectiles.is_empty())
 	assert(scene.player.health == 3)

@@ -264,6 +264,9 @@ func _physics_process(delta: float) -> void:
 	pending_physics_delta = 0.0
 	var previous_frame := _redraw_frame()
 	var previous_angle := vehicle_angle
+	var difficulty_pressure: float = game.get_enemy_difficulty_pressure()
+	var movement_pressure: float = difficulty_pressure if kind in ["cop", "alien"] else 1.0
+	var current_movement_speed := movement_speed * movement_pressure
 	animation_time += delta * 1000.0
 	contact_timer = maxf(0.0, contact_timer - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
@@ -290,34 +293,34 @@ func _physics_process(delta: float) -> void:
 	if pursuing:
 		var direction := to_player.normalized()
 		if vehicle_type == "ufo":
-			_process_ufo_movement(delta)
+			_process_ufo_movement(delta, current_movement_speed)
 		elif airborne:
 			moving = distance_to_player > 210.0 or game.enemy_actors_are_crowded(self)
 			if moving:
 				var air_direction := direction
 				if air_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
 					air_direction = game.enemy_separation_vector(self).normalized()
-				game.move_enemy_with_collision(self, air_direction * movement_speed * delta)
+				game.move_enemy_with_collision(self, air_direction * current_movement_speed * delta)
 			vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
 		elif vehicle_type == "mech":
 			moving = distance_to_player > 38.0 or game.enemy_actors_are_crowded(self)
 			if moving:
-				_move_actor(direction * movement_speed * delta)
+				_move_actor(direction * current_movement_speed * delta)
 		elif rank_id == "alienTroop":
 			moving = distance_to_player > 145.0 or game.enemy_actors_are_crowded(self)
 			if moving:
-				_move_actor(direction * movement_speed * delta)
+				_move_actor(direction * current_movement_speed * delta)
 		else:
 			moving = distance_to_player > CONTACT_DISTANCE or game.enemy_actors_are_crowded(self)
 			if moving:
-				_move_actor(direction * movement_speed * delta)
+				_move_actor(direction * current_movement_speed * delta)
 	else:
 		moving = patrol_target.distance_to(global_position) > 18.0 or game.enemy_actors_are_crowded(self)
 		if moving:
 			var patrol_direction := global_position.direction_to(patrol_target)
 			if patrol_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
 				patrol_direction = game.enemy_separation_vector(self).normalized()
-			_move_actor(patrol_direction * movement_speed * delta)
+			_move_actor(patrol_direction * current_movement_speed * delta)
 		else:
 			_choose_patrol_target()
 	var contact_distance := 35.0 if airborne else CONTACT_DISTANCE
@@ -339,16 +342,16 @@ func _physics_process(delta: float) -> void:
 			if weapon_index == 3:
 				for pellet_index in 5:
 					var spread_angle := -0.14 + 0.07 * pellet_index
-					game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed, shot_damage, 195.0, true, false, 0.0, true, self)
+					game.spawn_enemy_projectile(global_position, direction.rotated(spread_angle), shot_speed * sqrt(difficulty_pressure), shot_damage, 195.0, true, false, 0.0, true, self)
 			elif weapon_index == 6:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true, 0.0, true, self)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(difficulty_pressure), shot_damage, -1.0, false, true, 0.0, true, self)
 			elif weapon_index == 4:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, 520.0, false, false, 58.0, false, self)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(difficulty_pressure), shot_damage, 520.0, false, false, 58.0, false, self)
 			elif weapon_index == 8:
 				game.spawn_enemy_flame(self, vehicle_angle)
 			else:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, false, 0.0, true, self)
-			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.1) if weapon_index == 8 else fire_rate + game.rng.randf_range(0.0, 0.25)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(difficulty_pressure), shot_damage, -1.0, false, false, 0.0, true, self)
+			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.1)) / difficulty_pressure if weapon_index == 8 else (fire_rate + game.rng.randf_range(0.0, 0.25)) / difficulty_pressure
 	var angle_changed := absf(wrapf(vehicle_angle - previous_angle, -PI, PI)) > 0.001
 	if _redraw_frame() != previous_frame or angle_changed or rocket_windup > 0.0 or laser_windup > 0.0 or spawn_protection > 0.0:
 		queue_redraw()
@@ -369,12 +372,12 @@ func _process_mech_attack(delta: float, distance_to_player: float) -> void:
 		if laser_windup <= 0.0:
 			var direction := (laser_target_position - global_position).normalized()
 			game.spawn_enemy_laser(self, direction)
-			fire_cooldown = fire_rate
+			fire_cooldown = fire_rate / game.get_enemy_difficulty_pressure()
 	elif distance_to_player >= 70.0 and distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		laser_target_position = player.global_position
 		laser_windup = 0.9
 
-func _process_ufo_movement(delta: float) -> void:
+func _process_ufo_movement(delta: float, current_movement_speed: float) -> void:
 	dash_timer -= delta
 	if dash_timer <= 0.0:
 		dashing = not dashing
@@ -388,20 +391,20 @@ func _process_ufo_movement(delta: float) -> void:
 		else:
 			dash_timer = game.rng.randf_range(0.28, 0.70)
 	if not dashing:
-		_move_away_from_enemy_peers(delta)
+		_move_away_from_enemy_peers(delta, current_movement_speed)
 		return
 	var to_target := dash_target_position - global_position
 	if to_target.length() < 18.0:
 		dashing = false
 		dash_timer = game.rng.randf_range(0.28, 0.70)
-		_move_away_from_enemy_peers(delta)
+		_move_away_from_enemy_peers(delta, current_movement_speed)
 		return
-	game.move_enemy_with_collision(self, to_target.normalized() * movement_speed * 1.7 * delta)
+	game.move_enemy_with_collision(self, to_target.normalized() * current_movement_speed * 1.7 * delta)
 
-func _move_away_from_enemy_peers(delta: float) -> void:
+func _move_away_from_enemy_peers(delta: float, current_movement_speed: float) -> void:
 	if game.enemy_actors_are_crowded(self):
 		var escape_direction: Vector2 = game.enemy_separation_vector(self).normalized()
-		game.move_enemy_with_collision(self, escape_direction * movement_speed * 1.7 * delta)
+		game.move_enemy_with_collision(self, escape_direction * current_movement_speed * 1.7 * delta)
 
 func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 	if ufo_windup > 0.0:
@@ -412,12 +415,12 @@ func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 		dashing = false
 		dash_timer = 0.55
 		ufo_windup = 0.62
-		fire_cooldown = fire_rate
+		fire_cooldown = fire_rate / game.get_enemy_difficulty_pressure()
 
 func _process_alien_troop_attack(to_player: Vector2, distance_to_player: float) -> void:
 	if distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		game.spawn_alien_bolt(global_position, to_player.normalized(), shot_speed, shot_damage, 2.4, 3.0)
-		fire_cooldown = fire_rate
+		fire_cooldown = fire_rate / game.get_enemy_difficulty_pressure()
 
 func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_player: float) -> void:
 	if rocket_windup > 0.0:
@@ -426,7 +429,7 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 			var rocket_direction := (rocket_target_position - global_position).normalized()
 			var rocket_distance := global_position.distance_to(rocket_target_position)
 			game.spawn_enemy_projectile(global_position, rocket_direction, 330.0, 2, rocket_distance, false, false, 58.0, false, self)
-			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25) + 0.72
+			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.72
 	if distance_to_player < weapon_range and fire_cooldown <= 0.0 and rocket_windup <= 0.0:
 		helicopter_shot_count += 1
 		if helicopter_shot_count % 3 == 0:
@@ -435,8 +438,8 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 			game.audio_manager.play_event("helicopterLock")
 		else:
 			var direction := to_player.normalized()
-			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, -1.0, false, true, 0.0, false, self)
-			fire_cooldown = fire_rate + game.rng.randf_range(0.0, 0.25) + 0.72
+			game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(game.get_enemy_difficulty_pressure()), shot_damage, -1.0, false, true, 0.0, false, self)
+			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.72
 
 func _move_actor(step: Vector2) -> void:
 	var start_position: Vector2 = global_position

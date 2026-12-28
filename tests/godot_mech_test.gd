@@ -32,6 +32,7 @@ func _initialize() -> void:
 	mech.pursuing = true
 	mech.fire_cooldown = 0.0
 	scene.player.position = Vector2(800, 200)
+	var pressure: float = scene.get_enemy_difficulty_pressure()
 	mech._physics_process(0.01)
 	assert(is_equal_approx(mech.laser_windup, 0.9))
 	assert(mech.laser_target_position.distance_to(scene.player.position) == 0.0)
@@ -59,7 +60,7 @@ func _initialize() -> void:
 	assert(scene.player.health == 3)
 	laser._process(0.89)
 	assert(scene.enemy_lasers.is_empty())
-	assert(is_equal_approx(mech.fire_cooldown, 2.1))
+	assert(is_equal_approx(mech.fire_cooldown, 2.1 / pressure))
 	mech.health = 1
 	scene.next_reinforcement_score = 100000
 	scene._apply_attack_damage(mech, 1)

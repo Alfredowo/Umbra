@@ -33,11 +33,12 @@ func _initialize() -> void:
 	van.alerted = true
 	van.fire_cooldown = 0.0
 	scene.player.position = Vector2(800, 200)
+	var pressure: float = scene.get_enemy_difficulty_pressure()
 	van._physics_process(0.01)
 	assert(scene.enemy_projectiles.size() == 1)
-	assert(is_equal_approx(scene.enemy_projectiles[0].velocity.length(), 370.0))
+	assert(is_equal_approx(scene.enemy_projectiles[0].velocity.length(), 370.0 * sqrt(pressure)))
 	assert(scene.enemy_projectiles[0].damage == 1)
-	assert(van.fire_cooldown >= 0.32 and van.fire_cooldown <= 0.57)
+	assert(van.fire_cooldown >= 0.32 / pressure and van.fire_cooldown <= 0.57 / pressure)
 	scene.enemy_projectiles.clear()
 	scene.player.owns_weapons[6] = true
 	scene.player.ammo[6] = 30

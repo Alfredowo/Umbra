@@ -43,12 +43,13 @@ func _initialize() -> void:
 	exosuit.pursuing = true
 	exosuit.fire_cooldown = 0.0
 	scene.player.position = Vector2(750, 200)
+	var pressure: float = scene.get_enemy_difficulty_pressure()
 	exosuit._physics_process(0.01)
 	assert(scene.enemy_flames.size() == 1)
 	var flame = scene.enemy_flames[0]
 	assert(flame.source_actor == exosuit)
 	assert(is_equal_approx(flame.life, 0.78))
-	assert(exosuit.fire_cooldown >= 1.25 and exosuit.fire_cooldown <= 1.35)
+	assert(exosuit.fire_cooldown >= 1.25 / pressure and exosuit.fire_cooldown <= 1.35 / pressure)
 	var initial_angle: float = flame.angle
 	scene.player.position = Vector2(600.0 + 100.0 * cos(0.4), 200.0 + 100.0 * sin(0.4))
 	flame._process(0.1)

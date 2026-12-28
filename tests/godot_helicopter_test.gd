@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
+const MainScript := preload("res://scripts/main.gd")
 const AudioManagerScript := preload("res://scripts/audio_manager.gd")
 
 func _initialize() -> void:
@@ -29,16 +30,17 @@ func _initialize() -> void:
 	assert(helicopter.fire_rate == 0.24)
 	assert(helicopter.shot_speed == 410.0)
 	helicopter.position = Vector2(600, 200)
+	var pressure: float = MainScript.enemy_difficulty_pressure(scene.game_elapsed, scene.score, scene.test_mode)
 	helicopter.alerted = true
 	helicopter.pursuing = true
 	scene.player.position = Vector2(1000, 200)
 	helicopter.fire_cooldown = 0.0
 	helicopter._physics_process(0.01)
-	assert(is_equal_approx(helicopter.position.x, 600.96))
+	assert(is_equal_approx(helicopter.position.x, 600.0 + 0.96 * pressure))
 	assert(scene.enemy_projectiles.size() == 1)
 	var first_burst = scene.enemy_projectiles[0]
 	assert(first_burst.machine)
-	assert(is_equal_approx(first_burst.velocity.length(), 410.0))
+	assert(is_equal_approx(first_burst.velocity.length(), 410.0 * sqrt(pressure)))
 	assert(first_burst.damage == 1)
 	assert(first_burst.max_range == -1.0)
 	assert(not first_burst.collides_with_buildings)
@@ -68,7 +70,8 @@ func _initialize() -> void:
 	assert(not rocket.collides_with_buildings)
 	assert(is_equal_approx(rocket.velocity.length(), 330.0))
 	assert(is_equal_approx(rocket.max_range, helicopter.global_position.distance_to(Vector2(1000, 200))))
-	assert(helicopter.fire_cooldown >= 0.96 and helicopter.fire_cooldown <= 1.21)
+	assert(helicopter.fire_cooldown >= 0.72 + helicopter.fire_rate / pressure)
+	assert(helicopter.fire_cooldown <= 0.72 + (helicopter.fire_rate + 0.25) / pressure)
 	scene.player.owns_weapons[6] = true
 	var drop_seed := -1
 	for seed in 1000:

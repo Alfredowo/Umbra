@@ -2443,6 +2443,15 @@ static func is_in_auto_aim_view(target_position: Vector2, view_center: Vector2, 
 func get_world_delta(real_delta: float) -> float:
 	return real_delta * FOCUS_TIME_SCALE if focus_active else real_delta
 
+static func enemy_difficulty_pressure(elapsed: float, current_score: int, is_test_mode := false) -> float:
+	if is_test_mode:
+		return 1.0
+	var pressure_growth := log(1.0 + maxf(0.0, elapsed) / 120.0) * 0.06 + float(maxi(0, current_score)) / 90000.0
+	return 1.0 + minf(0.25, pressure_growth)
+
+func get_enemy_difficulty_pressure() -> float:
+	return enemy_difficulty_pressure(game_elapsed, score, test_mode)
+
 func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 	reality_flash_timer = maxf(0.0, reality_flash_timer - real_delta)
 	if focus_requires_release and not focus_pressed:
