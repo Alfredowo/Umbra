@@ -112,7 +112,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 ### Hito 18: OVNI y ondas expansivas
 
 - Aparece desde 50,000 puntos después de la llegada del robot. Vuela en ráfagas de 0.36–0.62 s, a 1.7× su velocidad, hacia destinos entre 170 y 410 unidades del jugador.
-- Carga una onda durante 0.62 s cada 5 s. La onda expansiva enemiga se expande a 360 unidades/s (antes 430), causa 2 puntos de daño y se puede esquivar con el dash.
+- Carga una onda durante 0.62 s cada 5 s. La onda expansiva enemiga se expande desde el punto de lanzamiento a 360 unidades/s (antes 430), causa 2 puntos de daño y se puede esquivar con el dash.
 - Al derrotarlo deja una carga de onda y puede reaparecer 25 s después. Al recoger la carga, el jugador puede generar una onda con R; se expande a 620 unidades/s y causa 3 puntos de daño a los enemigos.
 
 ### Hito 19: tropas alienígenas y proyectiles guiados

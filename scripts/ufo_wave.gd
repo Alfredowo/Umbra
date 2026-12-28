@@ -7,7 +7,6 @@ const UFO_WAVE_SPEED := 360.0
 
 var game
 var owner_type := "player"
-var source_actor: Node2D
 var damage := 3
 var expansion_speed := 620.0
 var radius := 0.0
@@ -15,10 +14,9 @@ var max_radius := 0.0
 var hit_player := false
 var hit_targets: Dictionary = {}
 
-func configure(owner_game, selected_owner: String, at_position: Vector2, source: Node2D = null, wave_damage := 3, speed := 620.0) -> void:
+func configure(owner_game, selected_owner: String, at_position: Vector2, wave_damage := 3, speed := 620.0) -> void:
 	game = owner_game
 	owner_type = selected_owner
-	source_actor = source
 	damage = wave_damage
 	expansion_speed = speed
 	global_position = at_position
@@ -34,9 +32,6 @@ func _process(delta: float) -> void:
 		return
 	if owner_type == "ufo":
 		delta = game.get_world_delta(delta)
-	if owner_type == "ufo" and is_instance_valid(source_actor):
-		global_position = source_actor.global_position
-		max_radius = _get_max_radius(global_position)
 	var previous_radius := radius
 	radius = minf(max_radius, radius + expansion_speed * delta)
 	if owner_type == "ufo":

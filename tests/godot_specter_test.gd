@@ -82,7 +82,7 @@ func _initialize() -> void:
 			scene.police.erase(actor)
 	scene.kids.clear()
 	var wave = WaveScript.new()
-	wave.configure(scene, "player", scene.player.position + Vector2.LEFT * 100.0, null, 3, 620.0)
+	wave.configure(scene, "player", scene.player.position + Vector2.LEFT * 100.0, 3, 620.0)
 	scene.add_child(wave)
 	scene.enemy_waves.append(wave)
 	wave._process(0.4)

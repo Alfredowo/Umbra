@@ -407,7 +407,7 @@ func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 	if ufo_windup > 0.0:
 		ufo_windup = maxf(0.0, ufo_windup - delta)
 		if ufo_windup <= 0.0:
-			game.spawn_enemy_wave("ufo", global_position, self, 2, UfoWave.UFO_WAVE_SPEED)
+			game.spawn_enemy_wave("ufo", global_position, 2, UfoWave.UFO_WAVE_SPEED)
 	elif distance_to_player < weapon_range and fire_cooldown <= 0.0:
 		dashing = false
 		dash_timer = 0.55

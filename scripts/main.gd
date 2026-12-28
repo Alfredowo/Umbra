@@ -3137,10 +3137,10 @@ func remove_enemy_laser(laser: Node2D) -> void:
 	enemy_lasers.erase(laser)
 	laser.queue_free()
 
-func spawn_enemy_wave(owner_type: String, at_position: Vector2, source_actor: Node2D = null, damage := 2, speed := UfoWaveScript.UFO_WAVE_SPEED) -> void:
+func spawn_enemy_wave(owner_type: String, at_position: Vector2, damage := 2, speed := UfoWaveScript.UFO_WAVE_SPEED) -> void:
 	audio_manager.play_event("ufoWave")
 	var wave = UfoWaveScript.new()
-	wave.configure(self, owner_type, at_position, source_actor, damage, speed)
+	wave.configure(self, owner_type, at_position, damage, speed)
 	add_child(wave)
 	enemy_waves.append(wave)
 
@@ -3171,7 +3171,7 @@ func _activate_ufo_wave() -> bool:
 	if player.ufo_waves <= 0:
 		return false
 	player.ufo_waves -= 1
-	spawn_enemy_wave("player", player.global_position, null, 3, 620.0)
+	spawn_enemy_wave("player", player.global_position, 3, 620.0)
 	audio_manager.play_event("ufoWave")
 	_mark_hint_learned("wave")
 	return true

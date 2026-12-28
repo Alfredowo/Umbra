@@ -52,6 +52,11 @@ func _initialize() -> void:
 	assert(enemy_wave.damage == 2)
 	assert(enemy_wave.expansion_speed == 360.0)
 	assert(enemy_wave.expansion_speed < 430.0 and enemy_wave.expansion_speed == scene.UfoWaveScript.UFO_WAVE_SPEED)
+	var wave_origin: Vector2 = enemy_wave.global_position
+	ufo.global_position += Vector2(120.0, 0.0)
+	enemy_wave._process(0.3)
+	assert(enemy_wave.global_position == wave_origin)
+	assert(is_equal_approx(enemy_wave.radius, 108.0))
 	scene.player.position = enemy_wave.global_position + Vector2.RIGHT * 100.0
 	enemy_wave._process(0.3)
 	assert(scene.player.health == 3)
@@ -59,7 +64,7 @@ func _initialize() -> void:
 	assert(ufo.health == 30)
 	scene.remove_enemy_wave(enemy_wave)
 	var dodged_wave = WaveScript.new()
-	dodged_wave.configure(scene, "ufo", scene.player.position - Vector2.RIGHT * 100.0, ufo, 2, 360.0)
+	dodged_wave.configure(scene, "ufo", scene.player.position - Vector2.RIGHT * 100.0, 2, 360.0)
 	scene.add_child(dodged_wave)
 	scene.enemy_waves.append(dodged_wave)
 	scene.player.dash_timer = 0.1
