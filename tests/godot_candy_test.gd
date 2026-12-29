@@ -10,9 +10,9 @@ func _initialize() -> void:
 	await process_frame
 	scene._start_game()
 	var player = scene.player
-	assert(is_equal_approx(MainScript.get_candy_drop_chance(0), 0.08))
-	assert(is_equal_approx(MainScript.get_candy_drop_chance(1), 0.14))
-	assert(is_equal_approx(MainScript.get_candy_drop_chance(9), 0.5))
+	assert(is_equal_approx(MainScript.get_candy_drop_chance(0), 0.02))
+	assert(is_equal_approx(MainScript.get_candy_drop_chance(1), 0.03))
+	assert(is_equal_approx(MainScript.get_candy_drop_chance(9), 0.11))
 	assert(is_equal_approx(MainScript.get_vehicle_candy_drop_chance(2), 0.3))
 	assert(is_equal_approx(MainScript.get_vehicle_candy_drop_chance(8), 0.4))
 	assert(is_equal_approx(MainScript.get_vehicle_focus_candy_drop_chance(8), 0.12))

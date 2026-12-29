@@ -46,6 +46,7 @@ const KID_SPAWN_EXTRA_DISTANCE := 480.0
 # Cada arma que un policía no suelta suma esta probabilidad al siguiente; tras `WEAPON_DROP_GUARANTEE_MISSES` fallos el drop es seguro.
 const WEAPON_DROP_MISS_BONUS := 0.10
 const WEAPON_DROP_GUARANTEE_MISSES := 8
+const MAX_STORED_HEALS := 3
 const REINFORCEMENT_SCORE_STEP := 500
 const MAX_ACTIVE_MECHS := 3
 const FOCUS_METER_MAX := 100.0
@@ -2437,14 +2438,15 @@ static func weapon_drop_chance(rank_tier: int, consecutive_misses: int) -> float
 	var base := minf(0.52, 0.28 + 0.035 * rank_tier)
 	return minf(1.0, base + WEAPON_DROP_MISS_BONUS * maxi(0, consecutive_misses))
 
-static func get_medkit_drop_chance(rank_tier: int) -> float:
-	return minf(0.48, 0.18 + maxi(0, rank_tier) * 0.04)
+static func get_medkit_drop_chance(rank_tier: int, stored_heals: int = 0) -> float:
+	var base_chance := minf(0.25, 0.10 + maxi(0, rank_tier) * 0.02)
+	return base_chance * (1.0 - clampf(float(stored_heals) / float(MAX_STORED_HEALS), 0.0, 1.0))
 
 static func get_vest_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.10 + maxi(0, rank_tier) * 0.025)
 
 static func get_candy_drop_chance(rank_tier: int) -> float:
-	return minf(0.50, 0.08 + maxi(0, rank_tier) * 0.06)
+	return minf(0.12, 0.02 + maxi(0, rank_tier) * 0.01)
 
 static func get_vehicle_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.40, 0.30 + maxi(0, rank_tier - 2) * 0.025)
@@ -2456,7 +2458,10 @@ static func get_vehicle_focus_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.12, get_vehicle_candy_drop_chance(rank_tier) * get_focus_candy_drop_chance(rank_tier))
 
 static func get_grenade_drop_chance(rank_tier: int) -> float:
-	return minf(0.50, 0.18 + maxi(0, rank_tier) * 0.04)
+	return minf(0.25, 0.10 + maxi(0, rank_tier) * 0.015)
+
+static func get_ammo_drop_weight(weapon_index: int) -> float:
+	return 0.25 if weapon_index in [4, 5] else 1.0
 
 static func get_ammo_drop_weapon_indexes(rank_id: String) -> Array[int]:
 	var weapon_indexes: Array[int] = [2, 3, 4, 5, 6]
@@ -3233,6 +3238,8 @@ func collect_weapon(pickup: Node2D) -> void:
 func collect_medkit(pickup: Node2D) -> void:
 	if not pickups.has(pickup):
 		return
+	if player.heals >= MAX_STORED_HEALS:
+		return
 	player.heals += 1
 	audio_manager.play_event("medkitPickup")
 	show_hint("medkit")
@@ -3430,9 +3437,18 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 						if owned_ammo_weapons.is_empty():
 							_spawn_weapon_pickup(fallback_ammo_weapon, target.global_position + Vector2(-12, 8), ammo_drop_amounts[fallback_ammo_weapon])
 						else:
-							var ammo_weapon_index: int = owned_ammo_weapons[rng.randi_range(0, owned_ammo_weapons.size() - 1)]
+							var total_ammo_weight := 0.0
+							for ammo_weapon in owned_ammo_weapons:
+								total_ammo_weight += get_ammo_drop_weight(ammo_weapon)
+							var ammo_roll := rng.randf() * total_ammo_weight
+							var ammo_weapon_index: int = owned_ammo_weapons.back()
+							for ammo_weapon in owned_ammo_weapons:
+								ammo_roll -= get_ammo_drop_weight(ammo_weapon)
+								if ammo_roll < 0.0:
+									ammo_weapon_index = ammo_weapon
+									break
 							_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amounts[ammo_weapon_index])
-					if rng.randf() < get_medkit_drop_chance(rank_tier):
+					if player.heals < MAX_STORED_HEALS and rng.randf() < get_medkit_drop_chance(rank_tier, player.heals):
 						_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
 					if rng.randf() < get_vest_drop_chance(rank_tier):
 						_spawn_vest_pickup(target.global_position + Vector2(-10, -12))

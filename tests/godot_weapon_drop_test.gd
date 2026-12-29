@@ -5,6 +5,18 @@ const MainScene := preload("res://scenes/main.tscn")
 const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
+	# La reserva de curaciones y los explosivos deben perder prioridad al acumular recursos.
+	assert(MainScript.MAX_STORED_HEALS == 3)
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0, 0), 0.10))
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(9, 0), 0.25))
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0, 1), 0.06666667))
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0, 2), 0.033333335))
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0, 3), 0.0))
+	assert(is_equal_approx(MainScript.get_grenade_drop_chance(0), 0.10))
+	assert(is_equal_approx(MainScript.get_grenade_drop_chance(9), 0.235))
+	assert(is_equal_approx(MainScript.get_ammo_drop_weight(2), 1.0))
+	assert(is_equal_approx(MainScript.get_ammo_drop_weight(4), 0.25))
+	assert(is_equal_approx(MainScript.get_ammo_drop_weight(5), 0.25))
 	# La probabilidad base no cambia; cada arma que no cae suma una bonificación hasta garantizar el drop.
 	assert(is_equal_approx(MainScript.weapon_drop_chance(0, 0), 0.28))
 	assert(is_equal_approx(MainScript.weapon_drop_chance(2, 0), 0.35))
@@ -18,6 +30,16 @@ func _initialize() -> void:
 	root.add_child(scene)
 	await process_frame
 	scene._start_game()
+	scene.player.heals = MainScript.MAX_STORED_HEALS
+	scene._spawn_medkit_pickup(scene.player.position)
+	var capped_medkit: Node2D = scene.pickups.back()
+	scene.collect_medkit(capped_medkit)
+	assert(scene.player.heals == MainScript.MAX_STORED_HEALS, "La reserva de curaciones no debe superar el límite")
+	assert(scene.pickups.has(capped_medkit), "El botiquín excedente debe quedarse disponible en el suelo")
+	scene.player.heals -= 1
+	scene.collect_medkit(capped_medkit)
+	assert(scene.player.heals == MainScript.MAX_STORED_HEALS)
+	assert(not scene.pickups.has(capped_medkit), "El botiquín debe poder recogerse cuando haya espacio")
 	scene.next_reinforcement_score = 100000
 	assert(scene.weapon_drop_misses == 0)
 	# Un policía que no suelta arma suma una falla.
