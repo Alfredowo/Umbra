@@ -6,6 +6,7 @@ const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const ActorVisuals := preload("res://scripts/actor_visuals.gd")
 
 const WALK_SPEED := 34.0
+const FLEE_SPEED := WALK_SPEED * 1.7
 const ATTACK_PUSH_SPEED := 150.0
 const ATTACK_PUSH_DECELERATION := 850.0
 const ATTACK_PUSH_MAX_SPEED := 175.0
@@ -258,7 +259,7 @@ func _physics_process(delta: float) -> void:
 				blocked_home_target = _choose_retreat_target(player_position, FLEE_RETREAT_DISTANCE)
 			if global_position.distance_to(blocked_home_target) > HOME_ARRIVAL_RADIUS:
 				moving = true
-				_move_toward(blocked_home_target, WALK_SPEED * 1.35 * delta)
+				_move_toward(blocked_home_target, FLEE_SPEED * delta)
 			else:
 				moving = false
 			_queue_animation_redraw(previous_frame, was_emerging)
@@ -270,7 +271,7 @@ func _physics_process(delta: float) -> void:
 				retreating_from_player = false
 			else:
 				moving = true
-				_move_toward(retreat_target, WALK_SPEED * 1.35 * delta)
+				_move_toward(retreat_target, FLEE_SPEED * delta)
 				_queue_animation_redraw(previous_frame, was_emerging)
 				return
 		if can_enter_home(global_position.distance_to(home_position)):
@@ -738,9 +739,9 @@ func _move_toward_while_avoiding_player(target: Vector2, delta: float) -> void:
 			var candidate_b := player_position - side * PLAYER_AVOID_RADIUS
 			var detour := candidate_a if global_position.distance_to(candidate_a) + candidate_a.distance_to(target) <= global_position.distance_to(candidate_b) + candidate_b.distance_to(target) else candidate_b
 			if not _blocked(detour):
-				_move_toward(detour, WALK_SPEED * 1.35 * delta)
+				_move_toward(detour, FLEE_SPEED * delta)
 				return
-	_move_toward(target, WALK_SPEED * 1.35 * delta)
+	_move_toward(target, FLEE_SPEED * delta)
 
 func _animation_frame() -> int:
 	return int(animation_time / 125.0) % 4 if moving else 0

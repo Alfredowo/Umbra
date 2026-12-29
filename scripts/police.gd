@@ -5,6 +5,8 @@ const UI := preload("res://assets/sprites/game-ui-atlas.webp")
 const SOLDIER := preload("res://assets/sprites/soldier-walk-sheet.webp")
 const VEHICLES := preload("res://assets/sprites/vehicles-atlas.webp")
 const HELICOPTER_BODY := preload("res://assets/sprites/helicopter-body-sheet.webp")
+const HELICOPTER_STOP_DISTANCE := 120.0
+const HELICOPTER_BODY_FRAME := Vector2i(1, 0)
 const EXOSUIT := preload("res://assets/sprites/exosuit-walk-sheet.webp")
 const ROBOT := preload("res://assets/sprites/robot-walk-sheet.webp")
 const COMBAT_EFFECTS := preload("res://assets/sprites/combat-effects-atlas.webp")
@@ -225,7 +227,7 @@ func configure_rank(selected_rank: String) -> void:
 		health = max_health
 		score_value = 7000
 		weapon_index = 6
-		fire_rate = 0.24
+		fire_rate = 0.18
 		shot_speed = 410.0
 		shot_damage = 1
 		contact_damage = 1
@@ -317,13 +319,14 @@ func _physics_process(delta: float) -> void:
 		if vehicle_type == "ufo":
 			_process_ufo_movement(delta, current_movement_speed)
 		elif airborne:
-			moving = distance_to_player > 210.0 or game.enemy_actors_are_crowded(self)
+			moving = rocket_windup <= 0.0 and (distance_to_player > HELICOPTER_STOP_DISTANCE or game.enemy_actors_are_crowded(self))
 			if moving:
 				var air_direction := direction
 				if air_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
 					air_direction = game.enemy_separation_vector(self).normalized()
 				game.move_enemy_with_collision(self, air_direction * current_movement_speed * delta)
-			vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
+			if rocket_windup <= 0.0:
+				vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
 		elif vehicle_type == "mech":
 			moving = distance_to_player > _contact_distance() or game.enemy_actors_are_crowded(self)
 			if moving:
@@ -454,17 +457,17 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 			var rocket_direction := (rocket_target_position - global_position).normalized()
 			var rocket_distance := global_position.distance_to(rocket_target_position)
 			game.spawn_enemy_projectile(global_position, rocket_direction, 330.0, 2, rocket_distance, false, false, 58.0, false, self)
-			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.72
+			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.62
 	if distance_to_player < weapon_range and fire_cooldown <= 0.0 and rocket_windup <= 0.0:
 		helicopter_shot_count += 1
-		if helicopter_shot_count % 3 == 0:
+		if helicopter_shot_count % 4 == 0:
 			rocket_target_position = player.global_position
 			rocket_windup = 1.2
 			game.audio_manager.play_event("helicopterLock")
 		else:
 			var direction := to_player.normalized()
 			game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(game.get_enemy_difficulty_pressure()), shot_damage, -1.0, false, true, 0.0, false, self)
-			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.72
+			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.62
 
 func _move_actor(step: Vector2) -> void:
 	var start_position: Vector2 = global_position
@@ -540,16 +543,9 @@ func _draw() -> void:
 			var helicopter_cell := HELICOPTER_BODY.get_size() / 2
 			var helicopter_size := ActorVisuals.vehicle_sprite_size("helicopter")
 			var rotation := vehicle_angle + PI / 2.0
-			var rotor_scale := 1.57
 			draw_set_transform(Vector2.ZERO, rotation, Vector2.ONE)
-			draw_texture_rect_region(HELICOPTER_BODY, Rect2(-helicopter_size.x / 2.0, -helicopter_size.y / 2.0, helicopter_size.x, helicopter_size.y), Rect2(Vector2.ZERO, helicopter_cell))
-			draw_set_transform(Vector2(0, -11.0 * rotor_scale), rotation, Vector2(rotor_scale, rotor_scale * 0.18))
-			draw_circle(Vector2.ZERO, 22.0, Color(0.47, 0.46, 0.52, 0.2))
-			draw_set_transform(Vector2(0, -11.0 * rotor_scale), rotation + animation_time * 0.055, Vector2.ONE * rotor_scale)
-			draw_rect(Rect2(-22.0, -1.5, 44.0, 3.0), Color(0.16, 0.16, 0.21, 0.5))
-			draw_rect(Rect2(-20.0, -0.5, 40.0, 1.0), Color(0.71, 0.66, 0.63, 0.28))
-			draw_circle(Vector2.ZERO, 2.6, Color("262431"))
-			draw_arc(Vector2.ZERO, 1.4, 0.0, TAU, 16, Color("928b8e"), 0.8, true)
+			var rotor_frame := Vector2(HELICOPTER_BODY_FRAME.x * helicopter_cell.x, HELICOPTER_BODY_FRAME.y * helicopter_cell.y)
+			draw_texture_rect_region(HELICOPTER_BODY, Rect2(-helicopter_size.x / 2.0, -helicopter_size.y / 2.0, helicopter_size.x, helicopter_size.y), Rect2(rotor_frame, helicopter_cell))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		elif vehicle_type == "exosuit":
 			var exosuit_frame := int(animation_time / 135.0) % 4 if moving else 0

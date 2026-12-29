@@ -4,6 +4,7 @@ const MainScene := preload("res://scenes/main.tscn")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
 
 func _initialize() -> void:
+	assert(is_equal_approx(KidScript.FLEE_SPEED, 57.8), "Los niños asustados deben huir más rápido que antes")
 	var scene = MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame

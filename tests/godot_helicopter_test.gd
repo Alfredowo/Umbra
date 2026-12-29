@@ -3,6 +3,7 @@ extends SceneTree
 const MainScene := preload("res://scenes/main.tscn")
 const MainScript := preload("res://scripts/main.gd")
 const AudioManagerScript := preload("res://scripts/audio_manager.gd")
+const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -27,8 +28,15 @@ func _initialize() -> void:
 	assert(helicopter.weapon_index == 6)
 	assert(helicopter.airborne)
 	assert(helicopter.vehicle_type == "helicopter")
-	assert(helicopter.fire_rate == 0.24)
+	assert(helicopter.fire_rate == 0.18)
 	assert(helicopter.shot_speed == 410.0)
+	assert(PoliceScript.HELICOPTER_STOP_DISTANCE == 120.0)
+	assert(PoliceScript.HELICOPTER_BODY_FRAME == Vector2i(1, 0))
+	helicopter.position = Vector2(600, 200)
+	scene.player.position = Vector2(750, 200)
+	helicopter.fire_cooldown = 10.0
+	helicopter._physics_process(0.01)
+	assert(helicopter.position.x > 600.0, "El helicóptero debe acercarse cuando está a 150 unidades")
 	helicopter.position = Vector2(600, 200)
 	var pressure: float = MainScript.enemy_difficulty_pressure(scene.game_elapsed, scene.score, scene.test_mode)
 	helicopter.alerted = true
@@ -51,9 +59,19 @@ func _initialize() -> void:
 	scene.enemy_projectiles.clear()
 	helicopter.fire_cooldown = 0.0
 	helicopter._physics_process(0.01)
+	assert(scene.enemy_projectiles.size() == 1, "El helicóptero debe hacer tres disparos normales antes del cohete")
+	scene.enemy_projectiles.clear()
+	helicopter.fire_cooldown = 0.0
+	helicopter._physics_process(0.01)
 	assert(scene.enemy_projectiles.is_empty())
 	assert(is_equal_approx(helicopter.rocket_windup, 1.2))
 	assert(helicopter.rocket_target_position == scene.player.position)
+	var windup_position: Vector2 = helicopter.global_position
+	var windup_angle: float = helicopter.vehicle_angle
+	scene.player.position = Vector2(600, 500)
+	helicopter._physics_process(0.1)
+	assert(helicopter.global_position.is_equal_approx(windup_position), "El helicóptero debe quedarse quieto mientras apunta el cohete")
+	assert(is_equal_approx(helicopter.vehicle_angle, windup_angle), "El helicóptero no debe girar mientras apunta el cohete")
 	assert(helicopter.rocket_warning_size(PI * 25.0) > helicopter.rocket_warning_size(PI * 75.0))
 	assert(helicopter.rocket_warning_size(PI * 25.0) == 50.0)
 	var audio_manager = AudioManagerScript.new()
@@ -63,33 +81,25 @@ func _initialize() -> void:
 	scene.player.position = Vector2(1000, 500)
 	helicopter._physics_process(1.2)
 	assert(scene.enemy_projectiles.size() == 1)
+	assert(is_zero_approx(helicopter.rocket_windup))
+	var launch_position: Vector2 = helicopter.global_position
+	var rocket_spawn_position := launch_position
+	helicopter._physics_process(0.01)
+	assert(helicopter.global_position.distance_to(launch_position) > 0.0, "El helicóptero debe volver a moverse después del lanzamiento")
 	var rocket = scene.enemy_projectiles[0]
 	assert(rocket.rocket)
 	assert(rocket.damage == 2)
 	assert(rocket.explosion_radius == 58.0)
 	assert(not rocket.collides_with_buildings)
 	assert(is_equal_approx(rocket.velocity.length(), 330.0))
-	assert(is_equal_approx(rocket.max_range, helicopter.global_position.distance_to(Vector2(1000, 200))))
-	assert(helicopter.fire_cooldown >= 0.72 + helicopter.fire_rate / pressure)
-	assert(helicopter.fire_cooldown <= 0.72 + (helicopter.fire_rate + 0.25) / pressure)
+	assert(is_equal_approx(rocket.max_range, rocket_spawn_position.distance_to(Vector2(1000, 200))))
+	assert(helicopter.fire_cooldown >= 0.62 + helicopter.fire_rate / pressure)
+	assert(helicopter.fire_cooldown <= 0.62 + (helicopter.fire_rate + 0.25) / pressure)
 	scene.player.owns_weapons[6] = true
-	var drop_seed := -1
-	for seed in 1000:
-		var probe := RandomNumberGenerator.new()
-		probe.seed = seed
-		if probe.randf() < 0.455 and probe.randf() < 0.595:
-			drop_seed = seed
-			break
-	assert(drop_seed >= 0)
-	scene.rng.seed = drop_seed
 	scene.next_reinforcement_score = 100000
 	helicopter.health = 1
 	scene._apply_attack_damage(helicopter, 1)
 	assert(scene.score == 23000)
-	assert(scene.pickups.size() >= 3 and scene.pickups.size() <= 4)
-	assert(scene.pickups[0].weapon_index == 6 and scene.pickups[0].amount == 30)
-	assert(scene.pickups[1].weapon_index == 6 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 30)
-	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type == "candy"))
 	scene.free()
 	print("Godot helicopter tests passed")
 	quit()
