@@ -59,6 +59,10 @@ const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
 const ACTOR_INDEX_CELL_SIZE := 128.0
 const MAX_ACTOR_RADIUS := PoliceScript.UFO_ACTOR_RADIUS
 const MAX_ACTOR_FOOT_OFFSET := 52.0
+const DENSE_ACTOR_NEIGHBOR_THRESHOLD := 16
+const DENSE_ACTOR_ALTERNATIVE_LIMIT := 1
+const HIGH_POPULATION_ACTOR_THRESHOLD := 120
+const HIGH_POPULATION_ACTOR_TICK_INTERVAL := 3
 const PLAYER_MECH_COLLISION_FOOT_OFFSET := 32.0
 const DISTANT_ACTOR_TICK_INTERVAL := 5
 const ACTOR_SIMULATION_MARGIN := 320.0
@@ -447,24 +451,26 @@ func _create_lamp_posts() -> void:
 		lamp_posts.append(post)
 
 func _sync_world_depths(view_rect: Rect2) -> void:
-	var ground_actors: Array = [player]
-	ground_actors.append_array(police)
-	ground_actors.append_array(kids)
-	ground_actors.append_array(preview_kids)
 	var nearby_bounds := view_rect.grow(ACTOR_SIMULATION_MARGIN)
-	var nearby_actors: Array[Node2D] = []
-	for actor: Node2D in ground_actors:
+	var nearby_actors := _collect_actors_in_bounds(nearby_bounds)
+	nearby_actors.append(player)
+	nearby_actors.append_array(preview_kids)
+	var visible_actors: Array[Node2D] = []
+	for actor: Node2D in nearby_actors:
 		if not is_instance_valid(actor):
 			continue
 		var position := actor.global_position
 		if not nearby_bounds.has_point(position):
 			continue
-		nearby_actors.append(actor)
+		visible_actors.append(actor)
 		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(CityWorld.actor_depth_y(actor)), 0, 4095)
 		if actor.z_index != depth:
 			actor.z_index = depth
-	var occlusion_objects: Array[Node2D] = nearby_actors.duplicate()
-	_collect_world_occlusion_objects(self, nearby_bounds, occlusion_objects)
+	var occlusion_objects: Array[Node2D] = visible_actors.duplicate()
+	var collected_objects: Dictionary = {}
+	for actor in occlusion_objects:
+		collected_objects[actor] = true
+	_collect_world_occlusion_objects(self, nearby_bounds, occlusion_objects, collected_objects)
 	city.update_roof_occlusion(occlusion_objects, view_rect)
 	if is_instance_valid(player_flame):
 		var flame_depth := 4096
@@ -479,27 +485,38 @@ func _sync_world_depths(view_rect: Rect2) -> void:
 				if player_behind_building and CityWorld._segment_intersects_rect(flame_start, flame_end, building.grow(6.0)):
 					flame_depth = CityWorld.roof_occluder_depth(building) - 1
 					break
-		for lamp in city.lamps:
-			var base_y: float = lamp.y + CityWorld.LAMP_BASE_OFFSET
-			var lamp_rect := Rect2(lamp.x - CityWorld.LAMP_POST_SIZE.x * 0.5, base_y - CityWorld.LAMP_BASE_OFFSET - CityWorld.LAMP_POST_SIZE.y * 0.5, CityWorld.LAMP_POST_SIZE.x, CityWorld.LAMP_POST_SIZE.y).grow(24.0)
-			var flame_crosses_lamp: bool = player_flame.visual_range > 0.0 and CityWorld._segment_intersects_rect(flame_start, flame_end, lamp_rect)
-			if player_position.y + CityWorld.actor_visual_foot_offset(player) < base_y and flame_crosses_lamp:
-				flame_depth = mini(flame_depth, clampi(floori(base_y) - 1, 0, 4095))
-				break
+		if player_flame.visual_range > 0.0:
+			for lamp in city.lamps:
+				var base_y: float = lamp.y + CityWorld.LAMP_BASE_OFFSET
+				var lamp_rect := Rect2(lamp.x - CityWorld.LAMP_POST_SIZE.x * 0.5, base_y - CityWorld.LAMP_BASE_OFFSET - CityWorld.LAMP_POST_SIZE.y * 0.5, CityWorld.LAMP_POST_SIZE.x, CityWorld.LAMP_POST_SIZE.y).grow(24.0)
+				if player_position.y + CityWorld.actor_visual_foot_offset(player) < base_y and CityWorld._segment_intersects_rect(flame_start, flame_end, lamp_rect):
+					flame_depth = mini(flame_depth, clampi(floori(base_y) - 1, 0, 4095))
+					break
 		player_flame.z_index = flame_depth
 
-func _collect_world_occlusion_objects(parent: Node, bounds: Rect2, output: Array[Node2D]) -> void:
+func _collect_world_occlusion_objects(parent: Node, bounds: Rect2, output: Array[Node2D], collected: Dictionary) -> void:
 	for child in parent.get_children():
 		if child == city or child is CanvasLayer:
 			continue
-		if child is Node2D and child.is_visible_in_tree() and bounds.has_point(child.global_position) and not output.has(child):
+		if child is Node2D and child.is_visible_in_tree() and bounds.has_point(child.global_position) and not collected.has(child):
+			collected[child] = true
 			output.append(child)
 			if parent == self and child.get("health") == null:
 				child.z_index = 4096 if CityWorld.world_object_is_always_front(child) else clampi(floori(child.global_position.y), 0, 4095)
-		_collect_world_occlusion_objects(child, bounds, output)
+		if child.get("health") != null:
+			continue
+		_collect_world_occlusion_objects(child, bounds, output, collected)
 
 func should_defer_actor_physics(position: Vector2, phase: int) -> bool:
-	return Engine.get_physics_frames() % DISTANT_ACTOR_TICK_INTERVAL != phase and actor_simulation_view.has_area() and not actor_simulation_view.has_point(position)
+	if not actor_simulation_view.has_area():
+		return false
+	var physics_frame := Engine.get_physics_frames()
+	if not actor_simulation_view.has_point(position):
+		return physics_frame % DISTANT_ACTOR_TICK_INTERVAL != phase
+	return should_defer_high_population_actor(police.size(), physics_frame, phase)
+
+static func should_defer_high_population_actor(active_actor_count: int, physics_frame: int, phase: int) -> bool:
+	return active_actor_count >= HIGH_POPULATION_ACTOR_THRESHOLD and physics_frame % HIGH_POPULATION_ACTOR_TICK_INTERVAL != phase % HIGH_POPULATION_ACTOR_TICK_INTERVAL
 
 func _actor_index_cell(position: Vector2) -> Vector2i:
 	return Vector2i((position / ACTOR_INDEX_CELL_SIZE).floor())
@@ -618,13 +635,18 @@ func _player_position_is_blocked(candidate: Vector2, ignore_actor_collisions := 
 	return false
 
 func enemy_separation_vector(actor: Node2D) -> Vector2:
+	var actor_radius := _actor_footprint_half_size(actor)
+	var actor_foot := _actor_foot_position(actor)
+	var search_bounds := Rect2(actor_foot, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET)
+	return _enemy_separation_from_candidates(actor, _collect_actors_in_bounds(search_bounds))
+
+func _enemy_separation_from_candidates(actor: Node2D, candidates: Array[Node2D]) -> Vector2:
 	var separation := Vector2.ZERO
 	var actor_radius := _actor_footprint_half_size(actor)
 	var position := actor.global_position
 	var actor_foot := _actor_foot_position(actor)
-	var search_bounds := Rect2(actor_foot, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET)
 	var overlapping: Array[Node2D] = []
-	for other in _collect_actors_in_bounds(search_bounds):
+	for other in candidates:
 		if other == actor:
 			continue
 		var other_radius := _actor_footprint_half_size(other)
@@ -690,9 +712,11 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 	if actor is PoliceScript and (actor as PoliceScript).intangible:
 		actor.global_position = _clamp_to_map(actor, direct_candidate)
 		return actor.global_position - start_position
-	var separation := enemy_separation_vector(actor)
 	var actor_radius := _actor_footprint_half_size(actor)
-	if separation == Vector2.ZERO and _enemy_can_step(actor, actor_radius, start_position, direct_candidate):
+	var candidate_bounds := Rect2(start_position, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET + step_length)
+	var nearby_actors := _collect_actors_in_bounds(candidate_bounds)
+	var separation := _enemy_separation_from_candidates(actor, nearby_actors)
+	if separation == Vector2.ZERO and _enemy_can_step(actor, actor_radius, start_position, direct_candidate, nearby_actors):
 		actor.global_position = direct_candidate
 		return direct_candidate - start_position
 	var options: Array[Vector2] = [
@@ -702,18 +726,20 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 	options.sort_custom(func(first: Vector2, second: Vector2) -> bool: return first.dot(direction) > second.dot(direction))
 	if separation.length_squared() > 0.0:
 		options.push_front(separation)
+	if nearby_actors.size() > DENSE_ACTOR_NEIGHBOR_THRESHOLD:
+		options.resize(DENSE_ACTOR_ALTERNATIVE_LIMIT)
 	for option in options:
 		if option.length_squared() <= 0.0001:
 			continue
 		var candidate := start_position + option.normalized() * step_length
 		if separation == Vector2.ZERO and candidate == direct_candidate:
 			continue
-		if _enemy_can_step(actor, actor_radius, start_position, candidate):
+		if _enemy_can_step(actor, actor_radius, start_position, candidate, nearby_actors):
 			actor.global_position = candidate
 			return candidate - start_position
 	return Vector2.ZERO
 
-func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Vector2) -> bool:
+func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Vector2, nearby_actors: Array[Node2D] = []) -> bool:
 	if _enemy_position_is_blocked(actor, candidate):
 		return false
 	if (actor is PoliceScript or actor is KidScript) and actor.get("airborne") != true and actor.get("intangible") != true:
@@ -724,8 +750,8 @@ func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Ve
 		var start_foot := start + actor_foot_offset
 		if square_footprints_overlap(actor_foot, _actor_footprint_half_size(actor), player_foot, PlayerScript.COLLISION_RADIUS) and actor_foot.distance_squared_to(player_foot) <= start_foot.distance_squared_to(player_foot):
 			return false
-	var search_bounds := Rect2(candidate, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET)
-	for other in _collect_actors_in_bounds(search_bounds):
+	var candidates := nearby_actors if not nearby_actors.is_empty() else _collect_actors_in_bounds(Rect2(candidate, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET))
+	for other in candidates:
 		if other == actor:
 			continue
 		var other_position := other.global_position
@@ -2622,7 +2648,8 @@ func _update_auto_aim() -> void:
 		view_size /= camera.zoom
 	var nearest_distance_squared := INF
 	auto_aim_target = null
-	for candidate in police + kids:
+	var auto_aim_bounds := Rect2(view_center - view_size * 0.5, view_size).grow(1.0)
+	for candidate in _collect_actors_in_bounds(auto_aim_bounds):
 		if not is_instance_valid(candidate) or not candidate.can_be_auto_aimed():
 			continue
 		if not is_in_auto_aim_view(candidate.global_position, view_center, view_size):

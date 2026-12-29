@@ -14,6 +14,21 @@ func _initialize() -> void:
 	assert(first_decorations != world.decorations, "Decoration layout should change when a new run starts")
 	assert(first_leaf_clusters != world.get("leaf_clusters"), "Autumn leaf clusters should be regenerated with the decoration layout")
 	assert(not (world.get("leaf_clusters") as Array).is_empty())
+	var render_bounds := Rect2(900, 700, 1100, 700)
+	for indexed_pair in [[world.decorations_by_block, world.decorations, "position", 0.0], [world.leaf_clusters_by_block, world.leaf_clusters, "position", 20.0]]:
+		var indexed: Dictionary = indexed_pair[0]
+		var all_entries: Array = indexed_pair[1]
+		var position_key: String = indexed_pair[2]
+		var padding: float = indexed_pair[3]
+		var query_bounds := render_bounds.grow(padding)
+		var candidates: Array = CityWorld.visible_block_entries(indexed, query_bounds)
+		var unique_candidates: Array = []
+		for candidate in candidates:
+			assert(not unique_candidates.has(candidate), "Sector culling must not duplicate render entries")
+			unique_candidates.append(candidate)
+		for entry in all_entries:
+			if query_bounds.has_point(entry[position_key]):
+				assert(candidates.has(entry), "Sector culling must retain each visible render entry")
 	world.free()
 	var second_world := CityWorld.new()
 	root.add_child(second_world)

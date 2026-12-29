@@ -56,10 +56,13 @@ var pedestrian_bounds_by_block: Dictionary[Vector2i, Array] = {}
 var building_bounds_by_block: Dictionary[Vector2i, Array] = {}
 var lamp_bounds_by_block: Dictionary[Vector2i, Array] = {}
 var gardens: Array[Rect2] = []
+var gardens_by_block: Dictionary = {}
 var lamps: Array[Vector2] = []
 var lamps_by_block: Dictionary = {}
 var decorations: Array[Dictionary] = []
+var decorations_by_block: Dictionary = {}
 var leaf_clusters: Array[Dictionary] = []
+var leaf_clusters_by_block: Dictionary = {}
 var lamp_glow: GradientTexture2D
 var lamp_glow_brightness := 1.0
 var autumn_leaves_enabled := true
@@ -83,6 +86,21 @@ static func render_sector_bounds(view_rect: Rect2) -> Rect2i:
 
 static func block_count() -> int:
 	return CITY_COLUMNS * CITY_ROWS
+
+static func visible_block_entries(index: Dictionary, bounds: Rect2) -> Array:
+	var entries: Array = []
+	if not bounds.has_area():
+		return entries
+	var first_column := maxi(0, floori(bounds.position.x / BLOCK_SIZE))
+	var first_row := maxi(0, floori(bounds.position.y / BLOCK_SIZE))
+	var last_column := mini(CITY_COLUMNS - 1, floori(bounds.end.x / BLOCK_SIZE))
+	var last_row := mini(CITY_ROWS - 1, floori(bounds.end.y / BLOCK_SIZE))
+	if first_column > last_column or first_row > last_row:
+		return entries
+	for row in range(first_row, last_row + 1):
+		for column in range(first_column, last_column + 1):
+			entries.append_array(index.get(Vector2i(column, row), []))
+	return entries
 
 static func building_count() -> int:
 	return block_count() * 4
@@ -322,6 +340,7 @@ func _build_city() -> void:
 		for column in CITY_COLUMNS:
 			var block_key := Vector2i(column, row)
 			var block_buildings: Array[Dictionary] = []
+			var block_gardens: Array[Rect2] = []
 			var block_bounds: Array[Rect2] = []
 			var block_pedestrian_bounds: Array[Rect2] = []
 			for index in 4:
@@ -342,8 +361,11 @@ func _build_city() -> void:
 				block_pedestrian_bounds.append(pedestrian_building_collision_rect(building))
 				var garden_x := column * BLOCK_SIZE + (STREET_WIDTH + 32 if index % 2 == 0 else BLOCK_SIZE / 2 + 66)
 				var garden_y := row * BLOCK_SIZE + (STREET_WIDTH + 32 if index < 2 else BLOCK_SIZE / 2 + 66)
-				gardens.append(Rect2(garden_x, garden_y, (BLOCK_SIZE - STREET_WIDTH - 64) / 2, (BLOCK_SIZE - STREET_WIDTH - 64) / 2))
+				var garden := Rect2(garden_x, garden_y, (BLOCK_SIZE - STREET_WIDTH - 64) / 2, (BLOCK_SIZE - STREET_WIDTH - 64) / 2)
+				gardens.append(garden)
+				block_gardens.append(garden)
 			buildings_by_block[block_key] = block_buildings
+			gardens_by_block[block_key] = block_gardens
 			building_bounds_by_block[block_key] = block_bounds
 			pedestrian_bounds_by_block[block_key] = block_pedestrian_bounds
 			var block_origin := Vector2(column, row) * BLOCK_SIZE
@@ -360,7 +382,9 @@ func _build_city() -> void:
 
 func randomize_decorations() -> void:
 	decorations.clear()
+	decorations_by_block.clear()
 	leaf_clusters.clear()
+	leaf_clusters_by_block.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	for row in CITY_ROWS:
@@ -369,8 +393,13 @@ func randomize_decorations() -> void:
 			var row_start := 250.0 if rng.randf() < 0.5 else 440.0
 			var left_kind := "pumpkin" if rng.randf() < 0.5 else "shrub"
 			var right_kind := "shrub" if left_kind == "pumpkin" else "pumpkin"
-			decorations.append({"kind": left_kind, "position": block_origin + Vector2(188 + rng.randf_range(0, 8), row_start + rng.randf_range(0, 100))})
-			decorations.append({"kind": right_kind, "position": block_origin + Vector2(572 + rng.randf_range(0, 18), row_start + rng.randf_range(0, 100))})
+			var block_key := Vector2i(column, row)
+			var left := {"kind": left_kind, "position": block_origin + Vector2(188 + rng.randf_range(0, 8), row_start + rng.randf_range(0, 100))}
+			var right := {"kind": right_kind, "position": block_origin + Vector2(572 + rng.randf_range(0, 18), row_start + rng.randf_range(0, 100))}
+			decorations.append(left)
+			decorations.append(right)
+			decorations_by_block.get_or_add(block_key, []).append(left)
+			decorations_by_block.get_or_add(block_key, []).append(right)
 	var cell_size := 112.0
 	for column in ceili(MAP_SIZE.x / cell_size):
 		for row in ceili(MAP_SIZE.y / cell_size):
@@ -385,7 +414,10 @@ func randomize_decorations() -> void:
 					"scale": rng.randf_range(0.62, 1.26),
 					"color": [Color("9a4d39"), Color("ad6540"), Color("87423a"), Color("a15d36"), Color("b27b43")][rng.randi_range(0, 4)]
 				})
-			leaf_clusters.append({"position": center, "leaves": leaves})
+			var cluster := {"position": center, "leaves": leaves}
+			leaf_clusters.append(cluster)
+			var block_key := Vector2i(clampi(floori(center.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(center.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
+			leaf_clusters_by_block.get_or_add(block_key, []).append(cluster)
 	queue_redraw()
 
 func _build_lamp_glow() -> void:
@@ -690,7 +722,7 @@ func _draw_repeating_tile(texture: Texture2D, area: Rect2, tile_size: Vector2) -
 				draw_texture_rect_region(texture, visible_rect, source_rect)
 
 func _draw_gardens(visible_rect: Rect2) -> void:
-	for garden in gardens:
+	for garden: Rect2 in visible_block_entries(gardens_by_block, visible_rect):
 		if garden.intersects(visible_rect):
 			draw_texture_rect(GARDEN_GRASS, garden, false, Color(0.72, 0.78, 0.72, 1))
 
@@ -698,7 +730,7 @@ func _draw_autumn_leaves(visible_rect: Rect2) -> void:
 	if not autumn_leaves_enabled:
 		return
 	var leaf_shape := PackedVector2Array([Vector2(0, -4.5), Vector2(3.5, -1.5), Vector2(4, 0), Vector2(2.5, 3.5), Vector2(0, 5), Vector2(-3.5, 2), Vector2(-1.5, -2.5)])
-	for cluster in leaf_clusters:
+	for cluster: Dictionary in visible_block_entries(leaf_clusters_by_block, visible_rect.grow(20.0)):
 		var cluster_position: Vector2 = cluster["position"]
 		if not visible_rect.grow(20.0).has_point(cluster_position):
 			continue
@@ -711,7 +743,7 @@ func _draw_autumn_leaves(visible_rect: Rect2) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_lights(visible_rect: Rect2) -> void:
-	for lamp in lamps:
+	for lamp: Vector2 in visible_block_entries(lamps_by_block, visible_rect.grow(82.0)):
 		var glow_size := Vector2(164, 164)
 		var glow_rect := Rect2(lamp - glow_size / 2.0, glow_size)
 		if glow_rect.intersects(visible_rect):
@@ -719,13 +751,13 @@ func _draw_lights(visible_rect: Rect2) -> void:
 			draw_texture_rect(lamp_glow, glow_rect, false, glow_color)
 
 func _draw_houses_and_decorations(visible_rect: Rect2) -> void:
-	for entry in buildings:
+	for entry: Dictionary in visible_block_entries(buildings_by_block, visible_rect):
 		if not entry["rect"].intersects(visible_rect):
 			continue
 		var facade: int = entry["facade"]
 		var source := SpriteFit.atlas_region(HOUSES, 2, 2, facade)
 		_draw_atlas_fit(HOUSES, source, entry["rect"])
-	for decoration in decorations:
+	for decoration: Dictionary in visible_block_entries(decorations_by_block, visible_rect):
 		var decoration_position: Vector2 = decoration["position"]
 		if not visible_rect.has_point(decoration_position):
 			continue

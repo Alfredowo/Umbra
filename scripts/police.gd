@@ -275,7 +275,7 @@ func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
 	pending_physics_delta += game.get_world_delta(delta)
-	if is_patrol and not alerted and game.should_defer_actor_physics(global_position, distant_physics_phase):
+	if health > 0 and game.should_defer_actor_physics(global_position, distant_physics_phase):
 		return
 	delta = pending_physics_delta
 	pending_physics_delta = 0.0

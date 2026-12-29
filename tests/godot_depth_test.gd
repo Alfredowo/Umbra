@@ -174,6 +174,9 @@ func _initialize() -> void:
 	flame.global_position = scene.player.global_position + Vector2.DOWN * 18.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(flame.z_index < scene.lamp_posts[0].z_index and flame.z_index > scene.player.z_index, "Flame from behind a lamp must pass behind the post while staying above its source")
+	flame.visual_range = 0.0
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(flame.z_index == 4096, "A flame with no visible range stays in front without checking lamp intersections")
 	scene.player_flame = null
 	flame.free()
 	# A camera move alone must hide irrelevant roofs and re-evaluate them on return.
@@ -247,6 +250,9 @@ func _initialize() -> void:
 	assert(not scene.should_defer_actor_physics(Vector2(100, 400), other_phase))
 	assert(scene.should_defer_actor_physics(Vector2(3000, 2400), other_phase))
 	assert(not scene.should_defer_actor_physics(Vector2(3000, 2400), phase))
+	assert(not scene.should_defer_high_population_actor(119, phase, other_phase))
+	assert(scene.should_defer_high_population_actor(120, phase, other_phase))
+	assert(not scene.should_defer_high_population_actor(120, phase, phase))
 	officer.is_patrol = true
 	officer.alerted = false
 	officer.distant_physics_phase = other_phase
@@ -257,5 +263,12 @@ func _initialize() -> void:
 	officer.global_position = Vector2(100, 400)
 	officer._physics_process(0.02)
 	assert(is_equal_approx(officer.animation_time - before, 30.0))
+	officer.is_patrol = false
+	officer.alerted = true
+	officer.global_position = Vector2(3000, 2400)
+	officer.distant_physics_phase = other_phase
+	var distant_before: float = officer.animation_time
+	officer._physics_process(0.01)
+	assert(officer.animation_time == distant_before, "Alerted enemies outside the simulation view should use the distant update phase")
 	print("Godot depth tests passed")
 	quit()
