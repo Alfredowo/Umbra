@@ -3313,7 +3313,7 @@ func _attack_with_fists() -> void:
 					var max_range := 520.0 if selected_weapon == 4 else (300.0 if selected_weapon == 5 else (195.0 if selected_weapon == 3 else -1.0))
 					var blast_radius := 58.0 if selected_weapon == 4 else (140.0 if selected_weapon == 5 else 0.0)
 					var fuse := 0.8 if selected_weapon == 5 else 0.0
-					var collides_with_buildings := selected_weapon in [2, 3, 6]
+					var collides_with_buildings := true
 					var projectile_type := "rocket" if selected_weapon == 4 else ("grenade" if selected_weapon == 5 else "bullet")
 					projectile.configure(self, shot_direction * speed, damage, max_range, selected_weapon == 3, selected_weapon == 6, blast_radius, fuse, collides_with_buildings, projectile_type)
 					projectile.position = player.global_position + shot_direction * 22.0
@@ -3467,7 +3467,12 @@ func remove_enemy_projectile(projectile: Node2D) -> void:
 
 func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
 	if projectile.collides_with_buildings and city.segment_intersects_building(start, finish, 2.0):
-		remove_enemy_projectile(projectile)
+		if projectile.explosion_radius > 0.0:
+			var direction: Vector2 = (finish - start).normalized()
+			var impact_distance: float = city.segment_length_to_building(start, direction, start.distance_to(finish), false, 2.0)
+			detonate_enemy_projectile(projectile, start + direction * impact_distance)
+		else:
+			remove_enemy_projectile(projectile)
 		return
 	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
 		if projectile.explosion_radius > 0.0:
@@ -3500,7 +3505,12 @@ func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector
 
 func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> void:
 	if projectile.collides_with_buildings and city.segment_intersects_building(start, finish, 2.0):
-		remove_projectile(projectile)
+		if projectile.explosion_radius > 0.0:
+			var direction: Vector2 = (finish - start).normalized()
+			var impact_distance: float = city.segment_length_to_building(start, direction, start.distance_to(finish), false, 2.0)
+			detonate_projectile(projectile, start + direction * impact_distance)
+		else:
+			remove_projectile(projectile)
 		return
 	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
 		if projectile.explosion_radius > 0.0:

@@ -38,9 +38,10 @@ func _process(delta: float) -> void:
 	age += delta
 	life = maxf(0.0, life - delta)
 	active_range = DAMAGE_RANGE * minf(1.0, age / GROWTH_DURATION)
+	active_range = minf(active_range, game.city.segment_length_to_building(origin, Vector2.from_angle(angle), active_range))
 	if not hit_player:
 		var distance_to_player := target_direction.length()
-		if distance_to_player <= active_range and (distance_to_player < 16.0 or target_direction.normalized().dot(Vector2.from_angle(angle)) >= cos(SPREAD)):
+		if distance_to_player <= active_range and not game.city.segment_intersects_building(origin, game.player.global_position, 0.0, true) and (distance_to_player < 16.0 or target_direction.normalized().dot(Vector2.from_angle(angle)) >= cos(SPREAD)):
 			hit_player = true
 			if game.player.take_hit(1):
 				game.on_player_hit()

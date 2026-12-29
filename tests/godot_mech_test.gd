@@ -58,6 +58,15 @@ func _initialize() -> void:
 	laser._process(0.01)
 	assert(laser.visible_length >= 100.0)
 	assert(scene.player.health == 3)
+	var house: Rect2 = scene.city.buildings[0]["rect"]
+	var health_before_wall: int = scene.player.health
+	mech.global_position = Vector2(house.position.x - 40.0, house.position.y + 10.0)
+	scene.player.global_position = Vector2(house.end.x + 50.0, house.position.y + 10.0)
+	laser.direction = Vector2.RIGHT
+	laser.visible_length = 0.0
+	laser._process(0.35)
+	assert(laser.beam_length < scene.player.global_position.x - laser.global_position.x)
+	assert(scene.player.health == health_before_wall)
 	laser._process(0.89)
 	assert(scene.enemy_lasers.is_empty())
 	assert(is_equal_approx(mech.fire_cooldown, 2.1 / pressure))

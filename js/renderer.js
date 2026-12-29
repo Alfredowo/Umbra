@@ -385,11 +385,7 @@ function drawCity(ctx, w, h, s, world, camera, time) {
     cityObjects.push({ kind: 'building', depth: b.y + b.h, object: b });
   }
   cityObjects.sort((a, b) => a.depth - b.depth);
-  for (const cityObject of cityObjects) {
-    const object = cityObject.object;
-    const facade = object.facadeIndex ?? (object.kind === 'shop' ? 3 : ((object.id ?? 0) % 3));
-    drawAtlasFit(ctx, ART.rooftops, facade, 2, 2, object.x + object.w / 2, object.y + object.h / 2, object.w, object.h);
-  }
+  drawBuildings(ctx, cityObjects.map(cityObject => cityObject.object));
   for (const decoration of world.decorations || []) {
     if (decoration.x < left - 40 || decoration.x > right + 40 || decoration.y < top - 40 || decoration.y > bottom + 40) continue;
     const index = decoration.kind === 'pumpkin' ? 2 : 3;
@@ -400,6 +396,12 @@ function drawCity(ctx, w, h, s, world, camera, time) {
   drawMapBoundary(ctx);
   ctx.restore();
   return visibleBuildings;
+}
+function drawBuildings(ctx, buildings) {
+  for (const object of buildings) {
+    const facade = object.facadeIndex ?? (object.kind === 'shop' ? 3 : ((object.id ?? 0) % 3));
+    drawAtlasFit(ctx, ART.rooftops, facade, 2, 2, object.x + object.w / 2, object.y + object.h / 2, object.w, object.h);
+  }
 }
 
 function drawHealthBar(ctx, x, y, hp, maxHp, width, color) {
@@ -518,7 +520,7 @@ function drawAlienSpawnShield(ctx, actor, time) {
   ctx.restore();
 }
 function drawFlameCloud(ctx, flame, time) {
-  const age = flame.continuous ? flame.age : flame.maxLife - flame.life, progress = Math.min(1, age / flame.growthDuration), range = Math.max(1, flame.range * progress), width = Math.max(16, range * .96), fade = flame.continuous ? 1 : Math.min(1, flame.life / .08);
+  const age = flame.continuous ? flame.age : flame.maxLife - flame.life, progress = Math.min(1, age / flame.growthDuration), range = Math.max(1, flame.visibleRange ?? flame.range * progress), width = Math.max(16, range * .96), fade = flame.continuous ? 1 : Math.min(1, flame.life / .08);
   ctx.save(); ctx.translate(flame.x, flame.y); ctx.rotate(flame.angle); ctx.globalAlpha = fade * .68;
   const frame = Math.floor(time / 58) % 16;
   drawAtlas(ctx, ART.fire, frame, 4, 4, range / 2, 0, range, width);
@@ -749,6 +751,7 @@ export function render(ctx, width, height, s, world, time, realTime = time) {
   }
   for (const flame of s.flames) if (worldPointVisible(flame.x, flame.y, view, flame.range + 20)) drawFlameCloud(ctx, flame, time);
   for (const b of s.shots) if (projectileVisible(b, view)) drawProjectile(ctx, b);
+  drawBuildings(ctx, visibleBuildings);
   for (const q of s.particles) if (worldPointVisible(q.x, q.y, view, 16)) { ctx.globalAlpha = Math.min(1, q.life * 3); drawCombatSprite(ctx, q.life > .42 ? 14 : 15, q.x, q.y, q.life > .42 ? 8 : 16, q.life > .42 ? 8 : 16) } ctx.globalAlpha = 1;
   const playerFlashing = s.player.invuln > 0 || s.player.hitFlash > 0;
   const groundActors = s.enemies.filter(e => !e.airborne && e.hide <= 0 && worldPointVisible(e.x, e.y, view, 90));

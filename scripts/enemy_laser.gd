@@ -29,7 +29,7 @@ func _process(delta: float) -> void:
 		return
 	delta = game.get_world_delta(delta)
 	global_position = source_actor.global_position
-	beam_length = game.ray_length_to_world_edge(global_position, direction)
+	beam_length = game.city.segment_length_to_building(global_position, direction, game.ray_length_to_world_edge(global_position, direction))
 	visible_length = minf(beam_length, visible_length + maxf(CityWorld.MAP_SIZE.x, CityWorld.MAP_SIZE.y) / FILL_DURATION * delta)
 	remaining_time = maxf(0.0, remaining_time - delta)
 	var beam_end := global_position + direction * visible_length

@@ -125,23 +125,26 @@ test('player can redirect the dash before it ends', () => {
   assert.ok(state.player.y > yDuringDash);
 });
 
-test('police, soldier, patrol and van shots are marked to stop at buildings', () => {
+test('ground enemy shots are marked to stop at buildings while airborne shots pass through', () => {
   const shooters = [
     { rankId: 'officer', weaponIndex: 2, vehicleType: null },
     { rankId: 'soldier', weaponIndex: 3, vehicleType: null },
     { rankId: 'patrol', weaponIndex: 2, vehicleType: 'patrol' },
-    { rankId: 'van', weaponIndex: 6, vehicleType: 'van' }
+    { rankId: 'van', weaponIndex: 6, vehicleType: 'van' },
+    { rankId: 'tank', weaponIndex: 4, vehicleType: 'tank' },
+    { rankId: 'helicopter', weaponIndex: 6, vehicleType: 'helicopter', airborne: true }
   ];
   for (const shooter of shooters) {
     const state = createGame(createWorld());
     startGame(state, { testMode: true });
     state.enemies.push({
       kind: 'cop', ...shooter, x: state.player.x - 100, y: state.player.y, speed: 0, hp: 5, maxHp: 5,
-      airborne: false, intangible: false, isPatrol: false, pursuing: true, cool: 0, fireRate: 1, shotSpeed: 255, shotDamage: 1, windup: 0, angle: 0
+      intangible: false, isPatrol: false, pursuing: true, cool: 0, fireRate: 1, shotSpeed: 255, shotDamage: 1, windup: 0, angle: 0,
+      airborne: shooter.airborne ?? false
     });
     stepGame(state, {}, .01);
     assert.ok(state.shots.length > 0, `${shooter.rankId} should fire during the test`);
-    assert.ok(state.shots.every(shot => shot.collidesWithBuildings), `${shooter.rankId} bullets should collide with buildings`);
+    assert.ok(state.shots.every(shot => shot.collidesWithBuildings === !shooter.airborne), `${shooter.rankId} building collision should follow whether it is airborne`);
   }
 });
 
@@ -158,8 +161,20 @@ test('building-colliding bullets are removed when their path crosses a house', (
   assert.equal(state.shots.length, 0);
 });
 
-test('player pistol, shotgun and machine-gun bullets stop at houses', () => {
-  const weapons = [{ index: 2, event: 'pistolShot' }, { index: 3, event: 'shotgunShot' }, { index: 6, event: 'machinegunShot' }];
+test('alien bolts pass through houses', () => {
+  const world = createWorld(), building = world.buildings[0], bounds = building.collisionBounds;
+  const state = createGame(world);
+  startGame(state, { testMode: true });
+  state.player.x = MAP.width - 100; state.player.y = MAP.height - 100;
+  const shot = { x: bounds.left - 10, y: (bounds.top + bounds.bottom) / 2, vx: 5000, vy: 0, speed: 5000, turnRate: 0, owner: 'alien', damage: 1, projectileType: 'alienBolt', remainingTime: 2 };
+  state.shots.push(shot);
+  stepGame(state, {}, .04);
+  assert.ok(state.shots.includes(shot));
+  assert.ok(shot.x > bounds.right);
+});
+
+test('player pistol, shotgun, bazooka, grenade and machine-gun shots stop at houses', () => {
+  const weapons = [{ index: 2, event: 'pistolShot' }, { index: 3, event: 'shotgunShot' }, { index: 4, event: 'bazookaShot' }, { index: 5, event: 'grenadeThrow' }, { index: 6, event: 'machinegunShot' }];
   for (const weapon of weapons) {
     const world = createWorld(), building = world.buildings[0], bounds = building.collisionBounds;
     const state = createGame(world);
@@ -171,7 +186,49 @@ test('player pistol, shotgun and machine-gun bullets stop at houses', () => {
     stepGame(state, { attack: true }, .05);
     assert.ok(state.events.includes(weapon.event), `${weapon.event} should fire during the test`);
     assert.equal(state.shots.length, 0, `${weapon.event} bullets should stop at the house`);
+    assert.equal(state.events.includes('playerExplosion'), weapon.index === 4 || weapon.index === 5, `${weapon.event} explosive impact should create an explosion at the house`);
   }
+});
+
+test('player laser cannot hit an enemy through a house', () => {
+  const world = createWorld(), building = world.buildings[0], bounds = building.collisionBounds;
+  const state = createGame(world);
+  startGame(state, { testMode: true });
+  state.player.x = bounds.left - 32;
+  state.player.y = building.y + 10;
+  state.player.fx = 1; state.player.fy = 0;
+  const enemy = { kind: 'kid', x: bounds.right + 40, y: state.player.y, hp: 10, maxHp: 10, intangible: false, speed: 0 };
+  state.enemies.push(enemy);
+  stepGame(state, { weapon: 7 }, .01);
+  stepGame(state, { attack: true }, .05);
+  assert.equal(enemy.hp, 10);
+});
+
+test('player flamethrower cannot hit an enemy through a house', () => {
+  const world = createWorld(), building = world.buildings[0], bounds = building.collisionBounds;
+  const state = createGame(world);
+  startGame(state, { testMode: true });
+  state.player.x = bounds.left - 32;
+  state.player.y = building.y + 10;
+  state.player.fx = 1; state.player.fy = 0;
+  state.player.owned[8] = true; state.player.ammo[8] = 2;
+  const enemy = { kind: 'kid', x: bounds.right + 40, y: state.player.y, hp: 10, maxHp: 10, intangible: false, speed: 0 };
+  state.enemies.push(enemy);
+  stepGame(state, { weapon: 8 }, .01);
+  stepGame(state, { attack: true }, .05);
+  assert.equal(enemy.hp, 10);
+});
+
+test('ground enemy laser stops at a house before reaching the player', () => {
+  const world = createWorld(), building = world.buildings[0], bounds = building.collisionBounds;
+  const state = createGame(world);
+  startGame(state, { testMode: true });
+  const source = { x: bounds.left - 30, y: building.y + 10 };
+  state.player.x = bounds.right + 40;
+  state.player.y = source.y;
+  state.shots.push({ x: source.x, y: source.y, vx: 1, vy: 0, beamLength: MAP.width, beamDistance: MAP.width, beamFilled: true, remainingTime: .5, owner: 'cop', damage: 2, projectileType: 'laser', sourceActor: source, hitTargets: new Set(), collidesWithBuildings: true });
+  stepGame(state, {}, .01);
+  assert.equal(state.player.hp, state.player.maxHp);
 });
 
 test('building spatial lookup matches the full-map collision checks', () => {

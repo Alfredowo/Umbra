@@ -52,8 +52,6 @@ const FOCUS_METER_MAX = 100, FOCUS_CANDY_CHARGE = 45, FOCUS_DRAIN_RATE = 8, FOCU
 const VEST_DURABILITY = 3;
 const CITY_PATROL_COLUMNS = Math.ceil(MAP.width / MAP.block), CITY_PATROL_ROWS = Math.ceil(MAP.height / MAP.block), MAX_ACTIVE_MECHS = 3;
 export const INITIAL_CITY_PATROL_COUNT = 6, REINFORCEMENT_SCORE_STEP = 500;
-const BUILDING_BLOCKING_BULLET_RANKS = new Set(['officer', 'soldier', 'patrol', 'van']);
-const BUILDING_BLOCKING_PLAYER_WEAPONS = new Set([2, 3, 6]);
 const PLAYER_COLLISION_RADIUS = 13, PLAYER_FOOT_COLLISION_RADIUS = 5, PLAYER_EDGE_RADIUS_X = 9, PLAYER_EDGE_RADIUS_Y = 13;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -86,6 +84,37 @@ function advanceLaserBeam(b, dt) {
   if (b.beamDistance >= b.beamLength) b.beamFilled = true;
 }
 function visibleLaserLength(b) { return b.beamFilled ? b.beamLength : Math.min(b.beamLength, b.beamDistance ?? 0) }
+function buildingLimitedBeamLength(x, y, dx, dy, maxLength, world) {
+  let nearest = 1;
+  for (const building of world.buildings) {
+    const bounds = { left: building.x, right: building.x + building.w, top: building.y, bottom: building.y + building.h };
+    let start = 0, end = nearest;
+    for (const [origin, delta, min, max] of [[x, dx * maxLength, bounds.left, bounds.right], [y, dy * maxLength, bounds.top, bounds.bottom]]) {
+      if (Math.abs(delta) < 1e-9) {
+        if (origin < min || origin > max) { start = 2; break }
+        continue;
+      }
+      let near = (min - origin) / delta, far = (max - origin) / delta;
+      if (near > far) [near, far] = [far, near];
+      start = Math.max(start, near); end = Math.min(end, far);
+      if (start > end) break;
+    }
+    if (start <= end && start >= 0 && start < nearest) nearest = start;
+  }
+  return maxLength * nearest;
+}
+function buildingImpactPoint(startX, startY, endX, endY, world, radius = 2) {
+  const dx = endX - startX, dy = endY - startY, length = Math.hypot(dx, dy);
+  if (!length || !segmentIntersectsBuilding(startX, startY, endX, endY, world, radius)) return null;
+  const dirX = dx / length, dirY = dy / length;
+  let clear = 0, blocked = length;
+  for (let i = 0; i < 16; i++) {
+    const middle = (clear + blocked) / 2;
+    if (segmentIntersectsBuilding(startX, startY, startX + dirX * middle, startY + dirY * middle, world, radius)) blocked = middle;
+    else clear = middle;
+  }
+  return { x: startX + dirX * clear, y: startY + dirY * clear };
+}
 
 export function getAvailableEnemyRanks(score, allowMech = true, allowUfo = false, allowSpecter = false) {
   return ALL_ENEMY_RANKS.filter(rank => rank.weight > 0 && score >= rank.minScore &&
@@ -410,7 +439,7 @@ function flamethrowerAttack(s, source, dx, dy, owner) {
   const continuous = owner === 'player', initialAngle = owner === 'enemy' && Number.isFinite(source.angle) ? source.angle : Math.atan2(dy, dx), flame = {
     x: source.x + dx * 18, y: source.y + dy * 18, originX: source.x, originY: source.y, dirX: Math.cos(initialAngle), dirY: Math.sin(initialAngle),
     angle: initialAngle, range: 112, damageRange: 130, spread: .58, life: continuous ? Infinity : .78, maxLife: continuous ? Infinity : .78, growthDuration: continuous ? .12 : .15,
-    age: 0, continuous, sourceActor: owner === 'enemy' ? source : null, fuelTimer: FLAMETHROWER_FUEL_INTERVAL, damage: continuous ? WEAPONS[8].damage : source.shotDamage, owner,
+    age: 0, continuous, sourceActor: owner === 'enemy' ? source : null, fuelTimer: FLAMETHROWER_FUEL_INTERVAL, damage: continuous ? WEAPONS[8].damage : source.shotDamage, owner, visibleRange: 0,
     hitTargets: continuous ? new Map() : new Set(), hitPlayer: false
   };
   s.flames.push(flame);
@@ -437,13 +466,15 @@ function advanceFlames(s, realDt, worldDt) {
       flame.x = flame.originX + flame.dirX * 18; flame.y = flame.originY + flame.dirY * 18;
     }
     const age = flame.continuous ? flame.age : flame.maxLife - flame.life + dt;
-    const progress = clamp(age / flame.growthDuration, 0, 1), activeRange = flame.damageRange * progress, minimumDot = Math.cos(flame.spread);
+    const progress = clamp(age / flame.growthDuration, 0, 1), activeRange = Math.min(flame.damageRange * progress, buildingLimitedBeamLength(flame.originX, flame.originY, flame.dirX, flame.dirY, flame.damageRange * progress, s.world)), minimumDot = Math.cos(flame.spread);
+    flame.visibleRange = Math.min(flame.range * progress, buildingLimitedBeamLength(flame.originX, flame.originY, flame.dirX, flame.dirY, flame.range * progress, s.world));
     if (flame.owner === 'player') {
       for (const enemy of [...s.enemies]) {
         const nextHit = flame.continuous ? flame.hitTargets.get(enemy) : null;
         if (enemy.intangible || (!flame.continuous && flame.hitTargets.has(enemy)) || (flame.continuous && nextHit !== undefined && flame.age < nextHit)) continue;
         const vx = enemy.x - flame.originX, vy = enemy.y - flame.originY, distanceToEnemy = Math.hypot(vx, vy) || 1;
-        if (distanceToEnemy <= activeRange &&
+        const clearPath = buildingLimitedBeamLength(flame.originX, flame.originY, vx / distanceToEnemy, vy / distanceToEnemy, distanceToEnemy, s.world) >= distanceToEnemy - .01;
+        if (clearPath && distanceToEnemy <= activeRange &&
           (distanceToEnemy < 16 || (vx * flame.dirX + vy * flame.dirY) / distanceToEnemy >= minimumDot)) {
           if (flame.continuous) flame.hitTargets.set(enemy, flame.age + WEAPONS[8].rate);
           else flame.hitTargets.add(enemy);
@@ -452,7 +483,8 @@ function advanceFlames(s, realDt, worldDt) {
       }
     } else if (!flame.hitPlayer) {
       const vx = s.player.x - flame.originX, vy = s.player.y - flame.originY, distanceToPlayer = Math.hypot(vx, vy) || 1;
-      if (distanceToPlayer <= activeRange &&
+      const clearPath = buildingLimitedBeamLength(flame.originX, flame.originY, vx / distanceToPlayer, vy / distanceToPlayer, distanceToPlayer, s.world) >= distanceToPlayer - .01;
+      if (clearPath && distanceToPlayer <= activeRange &&
         (distanceToPlayer < 16 || (vx * flame.dirX + vy * flame.dirY) / distanceToPlayer >= minimumDot)) {
         flame.hitPlayer = true; hurtPlayer(s, flame.damage);
       }
@@ -466,7 +498,7 @@ function fireEnemyWeapon(s, e, dx, dy, pressure = 1) {
   }
   const weapon = e.weaponIndex, spread = weapon === 3 ? .28 : 0, count = weapon === 3 ? 5 : 1;
   const projectileType = weapon === 4 ? 'enemyRocket' : weapon === 3 ? 'enemyPellet' : weapon === 6 ? 'enemyMachine' : 'enemyBullet';
-  const collidesWithBuildings = BUILDING_BLOCKING_BULLET_RANKS.has(e.rankId);
+  const collidesWithBuildings = !e.airborne;
   const slowNonShotgunBullet = weapon !== 3 && e.shotSpeed <= 300;
   const remainingRange = slowNonShotgunBullet || weapon === 6 ? undefined : weapon === 3 ? 195 : weapon === 2 ? 340 : weapon === 4 ? 520 : undefined;
   s.events.push(e.airborne ? 'helicopterGun' : weapon === 2 ? 'enemyPistol' : weapon === 3 ? 'enemyShotgun' : weapon === 4 ? 'enemyBazooka' : 'enemyMachinegun');
@@ -551,7 +583,7 @@ function attack(s) {
       const dx = p.fx, dy = p.fy, x = p.x + dx * 22, y = p.y + dy * 22;
       const beam = {
         x, y, vx: dx, vy: dy, beamLength: rayLengthToWorldEdge(x, y, dx, dy), beamDistance: 0, beamFilled: false, remainingTime: Infinity, ammoTimer: LASER_AMMO_INTERVAL,
-        elapsed: 0, targetCooldowns: new Map(), continuous: true, owner: 'player', damage: w.damage, projectileType: 'laser'
+        elapsed: 0, targetCooldowns: new Map(), continuous: true, owner: 'player', damage: w.damage, projectileType: 'laser', collidesWithBuildings: true
       };
       s.shots.push(beam); s.playerLaserBeam = beam;
       s.events.push('laserShot'); return;
@@ -559,7 +591,7 @@ function attack(s) {
     s.events.push(['', '', 'pistolShot', 'shotgunShot', 'bazookaShot', 'grenadeThrow', 'machinegunShot', 'laserShot'][p.weapon] || 'pistolShot');
     const projectileType = p.weapon === 7 ? 'laser' : p.weapon === 4 ? 'rocket' : p.weapon === 5 ? 'grenade' : p.weapon === 3 ? 'pellet' : p.weapon === 6 ? 'machine' : p.weapon === 2 ? 'pistolBullet' : 'bullet';
     const count = w.pellets || 1, spread = w.spread || 0;
-    const collidesWithBuildings = BUILDING_BLOCKING_PLAYER_WEAPONS.has(p.weapon);
+    const collidesWithBuildings = true;
     for (let i = 0; i < count; i++) {
       const offset = count === 1 ? 0 : (i / (count - 1) - .5) * spread, angle = Math.atan2(p.fy, p.fx) + offset, speed = w.projectileSpeed || 500;
       s.shots.push({
@@ -999,7 +1031,7 @@ export function stepGame(s, input, dt) {
           e.windup -= worldDt;
           if (e.windup <= 0) {
             const tx = e.targetX - e.x, ty = e.targetY - e.y, len = Math.hypot(tx, ty) || 1, dx = tx / len, dy = ty / len;
-            s.shots.push({ x: e.x, y: e.y, vx: dx, vy: dy, beamLength: rayLengthToWorldEdge(e.x, e.y, dx, dy), beamDistance: 0, beamFilled: false, remainingTime: LASER_BEAM_DURATION, owner: 'cop', damage: e.shotDamage, projectileType: 'laser', sourceActor: e, hitTargets: new Set() });
+      s.shots.push({ x: e.x, y: e.y, vx: dx, vy: dy, beamLength: buildingLimitedBeamLength(e.x, e.y, dx, dy, rayLengthToWorldEdge(e.x, e.y, dx, dy), s.world), beamDistance: 0, beamFilled: false, remainingTime: LASER_BEAM_DURATION, owner: 'cop', damage: e.shotDamage, projectileType: 'laser', sourceActor: e, hitTargets: new Set(), collidesWithBuildings: true });
             e.cool = e.fireRate / pressure; s.events.push('laserShot');
           }
         } else if (d >= 70 && d < 900 && e.cool <= 0) { e.targetX = p.x; e.targetY = p.y; e.windup = .9; s.events.push('laserCharge') }
@@ -1039,7 +1071,7 @@ export function stepGame(s, input, dt) {
     if (b.projectileType === 'laser' && b.continuous && b.owner === 'player') {
       if (!input.attack || p.weapon !== 7) { s.shots.splice(i, 1); s.playerLaserBeam = null; continue }
       b.x = p.x + p.fx * 22; b.y = p.y + p.fy * 22; b.vx = p.fx; b.vy = p.fy;
-      b.beamLength = rayLengthToWorldEdge(b.x, b.y, b.vx, b.vy);
+      b.beamLength = buildingLimitedBeamLength(b.x, b.y, b.vx, b.vy, rayLengthToWorldEdge(b.x, b.y, b.vx, b.vy), s.world);
       advanceLaserBeam(b, realDt); b.elapsed += realDt; b.ammoTimer -= realDt;
       let exhausted = false;
       while (b.ammoTimer <= 0) {
@@ -1062,7 +1094,8 @@ export function stepGame(s, input, dt) {
       const beamDt = b.owner === 'player' ? realDt : worldDt;
       if (b.sourceActor) {
         b.x = b.sourceActor.x; b.y = b.sourceActor.y;
-        b.beamLength = rayLengthToWorldEdge(b.x, b.y, b.vx, b.vy);
+        const maxLength = rayLengthToWorldEdge(b.x, b.y, b.vx, b.vy);
+        b.beamLength = b.collidesWithBuildings ? buildingLimitedBeamLength(b.x, b.y, b.vx, b.vy, maxLength, s.world) : maxLength;
       }
       b.remainingTime -= beamDt; advanceLaserBeam(b, beamDt);
       const beamLength = visibleLaserLength(b), endX = b.x + b.vx * beamLength, endY = b.y + b.vy * beamLength;
@@ -1084,10 +1117,16 @@ export function stepGame(s, input, dt) {
       b.vx = Math.cos(angle) * b.speed; b.vy = Math.sin(angle) * b.speed;
     }
     b.x += b.vx * shotDt; b.y += b.vy * shotDt;
+    if (b.collidesWithBuildings) {
+      const impact = buildingImpactPoint(oldX, oldY, b.x, b.y, s.world, 2);
+      if (impact) {
+        if (b.explosionRadius) explode(s, impact.x, impact.y, b.explosionRadius, b.damage, b.owner === 'player' ? 'player' : 'cop');
+        s.shots.splice(i, 1); continue;
+      }
+    }
     if (b.remainingRange !== undefined) { b.remainingRange -= Math.hypot(b.vx, b.vy) * shotDt; if (b.remainingRange <= 0) { if (b.explosionRadius) explode(s, b.x, b.y, b.explosionRadius, b.damage, b.owner === 'player' ? 'player' : 'cop'); s.shots.splice(i, 1); continue } }
     if (b.projectileType === 'grenade') { b.fuse -= shotDt; if (b.fuse <= 0) { explode(s, b.x, b.y, b.explosionRadius, b.damage); s.shots.splice(i, 1); continue } }
     if (b.x < 0 || b.y < 0 || b.x > WALK_BOUNDS.width || b.y > WALK_BOUNDS.height) { if (b.explosionRadius) explode(s, b.x, b.y, b.explosionRadius, b.damage, b.owner === 'player' ? 'player' : 'cop'); s.shots.splice(i, 1); continue }
-    if (b.collidesWithBuildings && segmentIntersectsBuilding(oldX, oldY, b.x, b.y, s.world, 2)) { s.shots.splice(i, 1); continue }
     if (b.owner === 'player') {
       const hitRadius = b.projectileType === 'laser' ? 26 : 20;
       const e = s.enemies.find(q => !q.intangible && (b.projectileType === 'laser' ? segmentDistance(q.x, q.y, oldX, oldY, b.x, b.y) < hitRadius : distance(q, b) < hitRadius));

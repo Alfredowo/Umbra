@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 	global_position = origin + direction * 18.0
 	age += delta
 	active_range = DAMAGE_RANGE * minf(1.0, age / GROWTH_DURATION)
-	visual_range = VISUAL_RANGE * minf(1.0, age / GROWTH_DURATION)
+	visual_range = minf(VISUAL_RANGE * minf(1.0, age / GROWTH_DURATION), game.city.segment_length_to_building(origin, direction, VISUAL_RANGE))
 	fuel_timer -= delta
 	while fuel_timer <= 0.0:
 		if game.player.ammo[8] <= 0:
@@ -51,6 +51,8 @@ func _process(delta: float) -> void:
 		if distance > active_range:
 			continue
 		if distance >= 16.0 and offset.normalized().dot(direction) < minimum_dot:
+			continue
+		if game.city.segment_intersects_building(origin, target.global_position, 0.0, true):
 			continue
 		target_cooldowns[target_id] = age + INTERVAL
 		game._apply_attack_damage(target, DAMAGE)

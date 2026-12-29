@@ -394,7 +394,7 @@ func is_actor_position_blocked(position: Vector2, foot_offset: float, collision_
 					return true
 	return false
 
-func segment_intersects_building(start: Vector2, finish: Vector2, radius := 0.0) -> bool:
+func segment_intersects_building(start: Vector2, finish: Vector2, radius := 0.0, include_roof := false) -> bool:
 	var query_min := Vector2(minf(start.x, finish.x) - radius, minf(start.y, finish.y) - radius)
 	var query_max := Vector2(maxf(start.x, finish.x) + radius, maxf(start.y, finish.y) + radius)
 	var min_column := maxi(0, floori(query_min.x / BLOCK_SIZE))
@@ -404,10 +404,26 @@ func segment_intersects_building(start: Vector2, finish: Vector2, radius := 0.0)
 	for row in range(min_row, max_row + 1):
 		for column in range(min_column, max_column + 1):
 			for entry in buildings_by_block.get(Vector2i(column, row), []):
-				var bounds: Rect2 = building_collision_rect(entry["rect"]).grow(radius)
+				var bounds: Rect2 = (entry["rect"] if include_roof else building_collision_rect(entry["rect"])).grow(radius)
 				if _segment_intersects_rect(start, finish, bounds):
 					return true
 	return false
+
+func segment_length_to_building(start: Vector2, direction: Vector2, max_length: float, include_roof := true, radius := 0.0) -> float:
+	if max_length <= 0.0:
+		return 0.0
+	var finish := start + direction * max_length
+	if not segment_intersects_building(start, finish, radius, include_roof):
+		return max_length
+	var clear_length := 0.0
+	var blocked_length := max_length
+	for _iteration in 16:
+		var middle := (clear_length + blocked_length) * 0.5
+		if segment_intersects_building(start, start + direction * middle, radius, include_roof):
+			blocked_length = middle
+		else:
+			clear_length = middle
+	return clear_length
 
 static func _segment_intersects_rect(start: Vector2, finish: Vector2, rect: Rect2) -> bool:
 	var delta := finish - start

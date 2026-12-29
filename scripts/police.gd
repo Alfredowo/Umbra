@@ -368,7 +368,7 @@ func _physics_process(delta: float) -> void:
 			elif weapon_index == 6:
 				game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(difficulty_pressure), shot_damage, -1.0, false, true, 0.0, true, self)
 			elif weapon_index == 4:
-				game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(difficulty_pressure), shot_damage, 520.0, false, false, 58.0, false, self)
+				game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(difficulty_pressure), shot_damage, 520.0, false, false, 58.0, true, self)
 			elif weapon_index == 8:
 				game.spawn_enemy_flame(self, vehicle_angle)
 			else:

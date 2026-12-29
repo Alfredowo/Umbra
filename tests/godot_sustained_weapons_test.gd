@@ -51,6 +51,14 @@ func _initialize() -> void:
 	scene.player_laser._process(0.31)
 	assert(laser_target.health == 4)
 	assert(scene.player.ammo[7] == 12)
+	var house: Rect2 = scene.city.buildings[0]["rect"]
+	laser_target.global_position = Vector2(house.end.x + 40.0, house.position.y + 10.0)
+	laser_target.health = 10
+	scene.player.global_position = Vector2(house.position.x - 40.0, house.position.y + 10.0)
+	scene.player.aim_direction = Vector2.RIGHT
+	scene.player_laser._process(0.01)
+	assert(scene.player_laser.beam_length < laser_target.global_position.x - scene.player_laser.global_position.x)
+	assert(laser_target.health == 10)
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false
@@ -71,6 +79,7 @@ func _initialize() -> void:
 	assert(scene.player.weapon_index == 8)
 	assert(scene.player.current_weapon_name() == "LANZALLAMAS · 50")
 	var flame_target = scene.police[1]
+	scene.player.global_position = Vector2(50.0, 50.0)
 	flame_target.position = scene.player.position + Vector2.RIGHT * 60.0
 	flame_target.health = 10
 	scene.player.attack_cooldown = 0.0
@@ -83,9 +92,16 @@ func _initialize() -> void:
 	assert(is_equal_approx(scene.player_flame.active_range, 130.0))
 	assert(is_equal_approx(scene.player_flame.visual_range, 112.0))
 	assert(flame_target.health == 8)
+	var flame_house: Rect2 = scene.city.buildings[0]["rect"]
+	flame_target.global_position = Vector2(flame_house.end.x + 40.0, flame_house.position.y + 10.0)
+	flame_target.health = 10
+	scene.player.global_position = Vector2(flame_house.position.x - 40.0, flame_house.position.y + 10.0)
+	scene.player.aim_direction = Vector2.RIGHT
+	scene.player_flame._process(0.0)
+	assert(flame_target.health == 10)
 	assert(scene.player.ammo[8] == 48)
 	scene.player_flame._process(0.11)
-	assert(flame_target.health == 6)
+	assert(flame_target.health == 10)
 	assert(scene.player.ammo[8] == 47)
 	scene._unhandled_input(release)
 	assert(scene.player_flame == null)

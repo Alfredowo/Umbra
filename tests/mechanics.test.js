@@ -838,6 +838,7 @@ test('alien troops pursue and fire glowing projectiles that expire after three s
   const shot = state.shots.find(projectile => projectile.owner === 'alien');
   assert.ok(shot);
   assert.equal(shot.projectileType, 'alienBolt');
+  assert.equal(shot.collidesWithBuildings, undefined);
   assert.equal(shot.speed, 243);
   assert.ok(shot.remainingTime > 2.9 && shot.remainingTime <= 3);
 

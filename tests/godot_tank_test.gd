@@ -42,15 +42,19 @@ func _initialize() -> void:
 	assert(scene.enemy_projectiles.size() == 1)
 	var rocket = scene.enemy_projectiles[0]
 	assert(rocket.rocket)
-	assert(not rocket.collides_with_buildings)
+	assert(rocket.collides_with_buildings)
 	assert(is_equal_approx(rocket.velocity.length(), 370.0 * sqrt(pressure)))
 	assert(rocket.damage == 2)
 	assert(rocket.explosion_radius == 58.0)
 	assert(rocket.max_range == 520.0)
 	assert(tank.fire_cooldown >= 1.65 / pressure and tank.fire_cooldown <= 1.90 / pressure)
+	var house: Rect2 = scene.city.buildings[0]["rect"]
+	rocket.position = Vector2(house.position.x - 20.0, house.position.y + 80.0)
+	rocket.velocity = Vector2.RIGHT * 370.0
+	rocket.distance_travelled = 0.0
 	rocket._physics_process(0.5)
 	assert(scene.enemy_projectiles.is_empty())
-	assert(scene.player.health == 3)
+	assert(scene.player.health == 5)
 	assert(scene.explosions.size() == 1)
 	scene.player.owns_weapons[4] = true
 	var drop_seed := -1
