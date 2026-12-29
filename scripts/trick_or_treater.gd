@@ -50,6 +50,7 @@ var retreat_target := Vector2.ZERO
 var waiting_for_player_to_clear_home := false
 var blocked_home_target := Vector2.ZERO
 var pending_physics_delta := 0.0
+var last_movement_frame := -1000000
 var attack_push_velocity := Vector2.ZERO
 var attack_death_push_timer := 0.0
 var distant_physics_phase := 0
@@ -241,7 +242,7 @@ func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
 	pending_physics_delta += game.get_world_delta(delta)
-	if health > 0 and not fleeing_home and game.should_defer_actor_physics(global_position, distant_physics_phase):
+	if health > 0 and not fleeing_home and game.should_defer_actor_physics(global_position, distant_physics_phase, self):
 		return
 	delta = pending_physics_delta
 	pending_physics_delta = 0.0

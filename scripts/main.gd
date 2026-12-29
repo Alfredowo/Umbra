@@ -62,9 +62,10 @@ const MAX_ACTOR_FOOT_OFFSET := 52.0
 const DENSE_ACTOR_NEIGHBOR_THRESHOLD := 16
 const DENSE_ACTOR_ALTERNATIVE_LIMIT := 1
 const HIGH_POPULATION_ACTOR_THRESHOLD := 120
-const HIGH_POPULATION_ACTOR_TICK_INTERVAL := 3
+const HIGH_POPULATION_MOVING_TICK_INTERVAL := 2
+const HIGH_POPULATION_STATIONARY_TICK_INTERVAL := 6
 const PLAYER_MECH_COLLISION_FOOT_OFFSET := 32.0
-const DISTANT_ACTOR_TICK_INTERVAL := 5
+const DISTANT_ACTOR_TICK_INTERVAL := 12
 const ACTOR_SIMULATION_MARGIN := 320.0
 const HUD_SCALE := 1.3
 const MENU_OVERLAY_COLOR := Color("0a0e18e8")
@@ -507,16 +508,26 @@ func _collect_world_occlusion_objects(parent: Node, bounds: Rect2, output: Array
 			continue
 		_collect_world_occlusion_objects(child, bounds, output, collected)
 
-func should_defer_actor_physics(position: Vector2, phase: int) -> bool:
+func should_defer_actor_physics(position: Vector2, phase: int, actor: Node2D = null) -> bool:
 	if not actor_simulation_view.has_area():
 		return false
 	var physics_frame := Engine.get_physics_frames()
 	if not actor_simulation_view.has_point(position):
 		return physics_frame % DISTANT_ACTOR_TICK_INTERVAL != phase
-	return should_defer_high_population_actor(police.size(), physics_frame, phase)
+	var moved_recently := false
+	if actor != null:
+		var last_movement_frame: Variant = actor.get("last_movement_frame")
+		moved_recently = last_movement_frame != null and physics_frame - int(last_movement_frame) <= 2
+	return should_defer_high_population_actor(police.size(), physics_frame, phase, moved_recently)
 
-static func should_defer_high_population_actor(active_actor_count: int, physics_frame: int, phase: int) -> bool:
-	return active_actor_count >= HIGH_POPULATION_ACTOR_THRESHOLD and physics_frame % HIGH_POPULATION_ACTOR_TICK_INTERVAL != phase % HIGH_POPULATION_ACTOR_TICK_INTERVAL
+static func high_population_actor_tick_interval(active_actor_count: int, moving: bool) -> int:
+	if active_actor_count < HIGH_POPULATION_ACTOR_THRESHOLD:
+		return 1
+	return HIGH_POPULATION_MOVING_TICK_INTERVAL if moving else HIGH_POPULATION_STATIONARY_TICK_INTERVAL
+
+static func should_defer_high_population_actor(active_actor_count: int, physics_frame: int, phase: int, moving: bool) -> bool:
+	var interval := high_population_actor_tick_interval(active_actor_count, moving)
+	return interval > 1 and physics_frame % interval != phase % interval
 
 func _actor_index_cell(position: Vector2) -> Vector2i:
 	return Vector2i((position / ACTOR_INDEX_CELL_SIZE).floor())
@@ -711,6 +722,7 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 	var direct_candidate := start_position + direction.normalized() * step_length
 	if actor is PoliceScript and (actor as PoliceScript).intangible:
 		actor.global_position = _clamp_to_map(actor, direct_candidate)
+		_record_actor_movement(actor, start_position)
 		return actor.global_position - start_position
 	var actor_radius := _actor_footprint_half_size(actor)
 	var candidate_bounds := Rect2(start_position, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET + step_length)
@@ -718,6 +730,7 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 	var separation := _enemy_separation_from_candidates(actor, nearby_actors)
 	if separation == Vector2.ZERO and _enemy_can_step(actor, actor_radius, start_position, direct_candidate, nearby_actors):
 		actor.global_position = direct_candidate
+		_record_actor_movement(actor, start_position)
 		return direct_candidate - start_position
 	var options: Array[Vector2] = [
 		direction, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
@@ -736,8 +749,13 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 			continue
 		if _enemy_can_step(actor, actor_radius, start_position, candidate, nearby_actors):
 			actor.global_position = candidate
+			_record_actor_movement(actor, start_position)
 			return candidate - start_position
 	return Vector2.ZERO
+
+func _record_actor_movement(actor: Node2D, start_position: Vector2) -> void:
+	if actor.get("last_movement_frame") != null and actor.global_position.distance_squared_to(start_position) > 0.0001:
+		actor.set("last_movement_frame", Engine.get_physics_frames())
 
 func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Vector2, nearby_actors: Array[Node2D] = []) -> bool:
 	if _enemy_position_is_blocked(actor, candidate):

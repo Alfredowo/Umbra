@@ -20,7 +20,7 @@ En una fase anterior, la partida inicial pasó de 52 a 60 FPS con 206 peatones y
 
 - Las consultas del índice de personajes ya no ordenan a todos los candidatos para decidir si alguien ocupa un punto o si un paso libre es posible. El orden estable queda reservado para resolver separaciones y rutas alternativas.
 - La profundidad de actores y los objetivos de apuntado automático consultan las celdas del índice espacial dentro de su zona visible, en vez de recorrer las listas globales de policías y peatones por cuadro. La recolección de objetos para oclusión usa un conjunto para evitar búsquedas lineales repetidas de duplicados.
-- El dibujo de hojas, jardines, luces, casas y decoraciones consulta buckets por cuadra; los candidatos de una cuadra se filtran con los mismos límites visuales antes de dibujarse. La IA de actores vivos fuera del margen de simulación también se reparte en cinco fases, con el delta acumulado. Con 120 o más policías activos, los cercanos actualizan su IA a 20 Hz; con menos población, mantienen la frecuencia normal. Las colisiones se conservan y las multitudes densas prueban menos rutas alternativas para moverse.
+- El dibujo de hojas, jardines, luces, casas y decoraciones consulta buckets por cuadra; los candidatos de una cuadra se filtran con los mismos límites visuales antes de dibujarse. Los actores fuera de cámara actualizan su simulación a 5 Hz con el delta acumulado. Con 120 o más policías activos, los que se movieron recientemente actualizan su IA a 30 Hz y los quietos a 10 Hz; con menos población mantienen la frecuencia normal. Las colisiones se conservan y las multitudes densas prueban menos rutas alternativas para moverse.
 - Las colisiones recorren las celdas ocupadas y no ordenan el resultado. Se precalculan las áreas estáticas de casas y farolas, y se reutilizan en navegación y movimiento peatonal.
 - La oclusión de techos solo considera personajes cercanos a la cámara y casas cuyo techo corta la vista.
 - El mapa cubre la vista con sectores de 640 unidades y un margen de 128 unidades, en lugar de anticipar un sector completo.
@@ -30,9 +30,9 @@ La prueba de rendimiento usa el ejecutable exportado, una partida simulada con p
 
 ## Mediciones locales
 
-`tests/perf_local_benchmark.gd` ejecuta 204 policías patrullando durante 600 pasos manuales en Godot headless. El tiempo medio de sus rutinas de física fue **6.760 ms** al procesar cada actor en cada paso y **1.533 ms** con la cadencia adaptativa actual (**77.3 % menos CPU en esas rutinas**). Este benchmark no mide dibujo.
+`tests/perf_local_benchmark.gd` ejecuta 204 policías patrullando durante 600 pasos manuales en Godot headless. El tiempo medio de sus rutinas de física fue **5.943 ms** al procesar cada actor en cada paso y **0.949 ms** con la cadencia adaptativa actual (**84.0 % menos CPU en esas rutinas**). Este benchmark no mide dibujo.
 
-`tests/perf_fps_benchmark.gd` abre el juego con renderizado OpenGL, fija un puntaje de un millón, distribuye 144 patrullas por la ciudad y acerca 60 refuerzos en anillos de 200–500 unidades. Tras 3 segundos de calentamiento, la última muestra de 15 segundos registró **171.4 FPS promedio** y **153.4 FPS en el peor segundo**, con entre 214 y 224 actores activos. La GPU reportada fue NVIDIA GeForce RTX 3060. Esta es una simulación automatizada; no mide la partida del usuario ni garantiza 180 FPS en otro hardware.
+`tests/perf_fps_benchmark.gd` abre el juego con renderizado OpenGL, fija un puntaje de un millón, distribuye 144 patrullas por la ciudad y acerca 60 refuerzos en anillos de 200–500 unidades. Tras 3 segundos de calentamiento, la última muestra de 15 segundos registró **140.2 FPS promedio** y **130.3 FPS en el peor segundo**, con entre 215 y 248 actores activos. La GPU reportada fue NVIDIA GeForce RTX 3060. Esta es una simulación automatizada; no mide la partida del usuario ni garantiza 180 FPS en otro hardware.
 
 ## Técnicas de optimización y estado en Umbral
 

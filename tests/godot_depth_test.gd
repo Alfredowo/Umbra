@@ -250,9 +250,14 @@ func _initialize() -> void:
 	assert(not scene.should_defer_actor_physics(Vector2(100, 400), other_phase))
 	assert(scene.should_defer_actor_physics(Vector2(3000, 2400), other_phase))
 	assert(not scene.should_defer_actor_physics(Vector2(3000, 2400), phase))
-	assert(not scene.should_defer_high_population_actor(119, phase, other_phase))
-	assert(scene.should_defer_high_population_actor(120, phase, other_phase))
-	assert(not scene.should_defer_high_population_actor(120, phase, phase))
+	assert(scene.high_population_actor_tick_interval(119, true) == 1)
+	assert(scene.high_population_actor_tick_interval(120, true) == 2)
+	assert(scene.high_population_actor_tick_interval(120, false) == 6)
+	assert(scene.DISTANT_ACTOR_TICK_INTERVAL == 12)
+	var high_population_frame: int = Engine.get_physics_frames()
+	assert(scene.should_defer_high_population_actor(120, high_population_frame, (high_population_frame + 1) % 2, true))
+	assert(scene.should_defer_high_population_actor(120, high_population_frame, (high_population_frame + 1) % 6, false))
+	assert(not scene.should_defer_high_population_actor(120, high_population_frame, high_population_frame % 2, true))
 	officer.is_patrol = true
 	officer.alerted = false
 	officer.distant_physics_phase = other_phase
@@ -270,5 +275,9 @@ func _initialize() -> void:
 	var distant_before: float = officer.animation_time
 	officer._physics_process(0.01)
 	assert(officer.animation_time == distant_before, "Alerted enemies outside the simulation view should use the distant update phase")
+	var before_move_position: Vector2 = officer.global_position
+	officer.global_position += Vector2.RIGHT
+	scene._record_actor_movement(officer, before_move_position)
+	assert(officer.last_movement_frame == Engine.get_physics_frames(), "Only successful movement updates the adaptive movement timestamp")
 	print("Godot depth tests passed")
 	quit()

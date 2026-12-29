@@ -34,6 +34,8 @@ func _initialize() -> void:
 	scene.score = 1_000_000
 	scene.next_reinforcement_score = 1_000_500
 	scene.player.global_position = CityWorld.MAP_SIZE * 0.5
+	scene.player.health = 100_000
+	scene.player.armor = 100_000
 	for index in PATROL_COUNT:
 		var column := index % CityWorld.CITY_COLUMNS
 		var row := int(index / CityWorld.CITY_COLUMNS)
