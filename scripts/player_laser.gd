@@ -7,6 +7,7 @@ const DAMAGE_INTERVAL := 0.3
 const DAMAGE := 3
 
 var game
+var direction := Vector2.RIGHT
 var beam_length := 0.0
 var visible_length := 0.0
 var elapsed := 0.0
@@ -22,7 +23,7 @@ func _process(delta: float) -> void:
 	if not game.started or game.paused or game.over or not game.attack_held or game.player.weapon_index != 7:
 		game.remove_player_laser(self)
 		return
-	var direction: Vector2 = game.player.aim_direction.normalized()
+	direction = game.player.aim_direction.normalized()
 	if direction.length_squared() <= 0.0001:
 		direction = Vector2.DOWN
 	global_position = game.player.global_position + direction * 22.0

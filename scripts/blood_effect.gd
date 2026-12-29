@@ -25,6 +25,14 @@ func configure(color: Color) -> void:
 		particle_velocities.append(Vector2.RIGHT.rotated(angle) * randf_range(MIN_SPEED, MAX_SPEED))
 		particle_radii.append(randf_range(MIN_RADIUS, MAX_RADIUS))
 
+func world_occlusion_radius() -> float:
+	var extent := SPLAT_RADIUS
+	for index in mini(particle_count, particle_velocities.size()):
+		var particle_position: Vector2 = particle_velocities[index] * elapsed
+		particle_position.y += 30.0 * elapsed * elapsed
+		extent = maxf(extent, particle_position.length() + particle_radii[index])
+	return extent
+
 func _process(delta: float) -> void:
 	elapsed += delta
 	if elapsed >= LIFETIME:

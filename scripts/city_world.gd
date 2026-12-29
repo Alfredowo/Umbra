@@ -18,14 +18,14 @@ const EXTERIOR_MARGIN := 640.0
 const EXTERIOR_FLOOR_TILE := 150.0
 const EXTERIOR_COLOR := Color("151622")
 const STREET_OVERLAY_COLOR := Color("1b1a2c82")
-const ROOF_OCCLUSION_HEIGHT := 32.0
-const ROOF_OCCLUSION_TOP_OFFSET := 0.0
-const ACTOR_FOOT_OVERLAP_START := 10.0
+const ACTOR_FOOT_OVERLAP_START := -8.0
+const BUILDING_COLLISION_TOP_OFFSET := 24.0
 const PEDESTRIAN_HOUSE_COLLISION_TOP_OFFSET := 20.0
 const ROOF_OCCLUSION_Z := 4000
 const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
 const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
 const BUILDING_SIZE := Vector2(136, 140)
+const ActorVisuals := preload("res://scripts/actor_visuals.gd")
 
 const EXTERIOR_FLOOR := preload("res://assets/sprites/night-paving-tile.webp")
 const ASPHALT := preload("res://assets/sprites/autumn-asphalt-tile.webp")
@@ -94,7 +94,7 @@ static func building_rect(block_x: int, block_y: int, placement_index: int) -> R
 	return Rect2(Vector2(block_x, block_y) * BLOCK_SIZE + offsets[placement_index], BUILDING_SIZE)
 
 static func building_collision_rect(building: Rect2) -> Rect2:
-	return Rect2(building.position + Vector2(1, 32), building.size - Vector2(9, 40))
+	return Rect2(building.position + Vector2(1, BUILDING_COLLISION_TOP_OFFSET), building.size - Vector2(9, 32))
 
 static func pedestrian_building_collision_rect(building: Rect2) -> Rect2:
 	var bounds := building_collision_rect(building)
@@ -135,12 +135,99 @@ static func sector_street_overlay_rects(sector: Vector2i) -> Array[Rect2]:
 	return rects
 
 static func roof_occlusion_rect(building: Rect2) -> Rect2:
-	return Rect2(building.position + Vector2(0, ROOF_OCCLUSION_TOP_OFFSET), Vector2(building.size.x, ROOF_OCCLUSION_HEIGHT))
+	return building
 
-static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2, pedestrian := false) -> bool:
+static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2, pedestrian := false, world_object := false, depth_y := -1.0) -> bool:
 	var collision := pedestrian_building_collision_rect(building) if pedestrian else building_collision_rect(building)
-	var overlap_start := ROOF_OCCLUSION_TOP_OFFSET if pedestrian else ACTOR_FOOT_OVERLAP_START
-	return foot_y >= building.position.y + overlap_start and foot_y <= collision.position.y and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
+	var overlap_start := ACTOR_FOOT_OVERLAP_START
+	var overlap_end: float = building.end.y if world_object else collision.position.y
+	var sorting_y := foot_y if depth_y < 0.0 else depth_y
+	return foot_y >= building.position.y + overlap_start and sorting_y <= overlap_end and actor_x + half_width > building.position.x and actor_x - half_width < building.end.x
+
+static func actor_visual_foot_offset(actor: Node2D) -> float:
+	var vehicle_type: Variant = actor.get("vehicle_type")
+	if vehicle_type is String and not vehicle_type.is_empty():
+		return ActorVisuals.vehicle_sprite_size(vehicle_type).y * 0.5
+	return 20.0
+
+static func world_object_is_always_front(object: Node2D) -> bool:
+	if object.get("airborne") == true or object.get("owner_type") == "ufo" or object.get("always_front") == true:
+		return true
+	var source_actor: Variant = object.get("source_actor")
+	if source_actor != null and is_instance_valid(source_actor) and source_actor is Node2D and source_actor.get("airborne") == true:
+		return true
+	var object_script: Variant = object.get_script()
+	return object_script is Script and object_script.resource_path.ends_with("/alien_bolt.gd")
+
+static func world_object_intersects_building(object: Node2D, building: Rect2) -> bool:
+	var radius_value: Variant = object.get("radius")
+	if radius_value is float or radius_value is int:
+		var effect_radius := float(radius_value)
+		var owner_type: Variant = object.get("owner_type")
+		if effect_radius > 0.0:
+			if owner_type != null:
+				if _circle_ring_intersects_rect(object.global_position, effect_radius, 5.0, building):
+					return true
+			elif circle_intersects_rect(object.global_position, effect_radius + 5.0, building):
+				return true
+	var object_radius := 14.0
+	if object.has_method("world_occlusion_radius"):
+		object_radius = float(object.call("world_occlusion_radius"))
+	if object_radius > 0.0 and circle_intersects_rect(object.global_position, object_radius, building):
+		return true
+	var length_value: Variant = object.get("visible_length")
+	var padding := 6.0
+	if length_value == null:
+		length_value = object.get("visual_range")
+		padding = 48.0
+	if length_value == null or float(length_value) <= 0.0:
+		return false
+	var direction_value: Variant = object.get("direction")
+	var direction: Vector2
+	if direction_value is Vector2:
+		direction = direction_value.normalized()
+	else:
+		var angle_value: Variant = object.get("angle")
+		if angle_value == null:
+			return false
+		direction = Vector2.from_angle(float(angle_value))
+	return _segment_intersects_rect(object.global_position, object.global_position + direction * float(length_value), building.grow(padding))
+
+static func world_object_bounds(object: Node2D) -> Rect2:
+	var radius := 24.0
+	var radius_value: Variant = object.get("radius")
+	if radius_value is float or radius_value is int:
+		radius = maxf(radius, float(radius_value) + 5.0)
+	if object.has_method("world_occlusion_radius"):
+		radius = maxf(radius, float(object.call("world_occlusion_radius")))
+	var bounds := Rect2(object.global_position - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+	var length_value: Variant = object.get("visible_length")
+	var padding := 6.0
+	if length_value == null:
+		length_value = object.get("visual_range")
+		padding = 48.0
+	if length_value == null or float(length_value) <= 0.0:
+		return bounds
+	var direction_value: Variant = object.get("direction")
+	var direction: Vector2
+	if direction_value is Vector2:
+		direction = direction_value.normalized()
+	else:
+		var angle_value: Variant = object.get("angle")
+		if angle_value == null:
+			return bounds
+		direction = Vector2.from_angle(float(angle_value))
+	var finish := object.global_position + direction * float(length_value)
+	var segment_bounds := Rect2(object.global_position, Vector2.ZERO).expand(finish).grow(padding)
+	return bounds.merge(segment_bounds)
+
+static func _circle_ring_intersects_rect(center: Vector2, radius: float, thickness: float, rect: Rect2) -> bool:
+	var closest := Vector2(clampf(center.x, rect.position.x, rect.end.x), clampf(center.y, rect.position.y, rect.end.y))
+	var minimum_distance := center.distance_to(closest)
+	var maximum_distance := 0.0
+	for corner in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+		maximum_distance = maxf(maximum_distance, center.distance_to(corner))
+	return radius + thickness >= minimum_distance and radius - thickness <= maximum_distance
 
 static func sidewalk_band_rect(road_index: int, block_index: int, horizontal: bool, side: int) -> Rect2:
 	var road_start := float(road_index) * BLOCK_SIZE
@@ -311,20 +398,33 @@ func _build_lamp_glow() -> void:
 func update_roof_occlusion(actors: Array[Node2D], view_rect: Rect2) -> void:
 	var occluding: Array = []
 	for actor in actors:
-		if actor.get("airborne") == true:
+		if not is_instance_valid(actor):
+			continue
+		if world_object_is_always_front(actor):
 			continue
 		var position := actor.global_position
+		var world_bounds := world_object_bounds(actor)
+		var first_column := clampi(floori(world_bounds.position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1)
+		var last_column := clampi(floori(world_bounds.end.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1)
+		var first_row := clampi(floori(world_bounds.position.y / BLOCK_SIZE), 0, CITY_ROWS - 1)
+		var last_row := clampi(floori(world_bounds.end.y / BLOCK_SIZE), 0, CITY_ROWS - 1)
 		var vehicle_type: Variant = actor.get("vehicle_type")
 		var half_width := VEHICLE_OCCLUSION_HALF_WIDTH if vehicle_type != null and vehicle_type != "" and vehicle_type != "specter" else PEDESTRIAN_OCCLUSION_HALF_WIDTH
 		var actor_kind: Variant = actor.get("kind")
 		var rank_id: Variant = actor.get("rank_id")
 		var is_pedestrian: bool = actor_kind == "kid" or (rank_id != null and (vehicle_type == "" or vehicle_type == "specter"))
-		var foot_y: float = position.y + PLAYER_FOOT_OFFSET
-		var key := Vector2i(clampi(floori(position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1), clampi(floori(position.y / BLOCK_SIZE), 0, CITY_ROWS - 1))
-		for entry in buildings_by_block.get(key, []):
-			var building: Rect2 = entry["rect"]
-			if view_rect.intersects(roof_occlusion_rect(building)) and building_occludes_actor(foot_y, position.x, half_width, building, is_pedestrian) and not occluding.has(entry):
-				occluding.append(entry)
+		var is_actor := actor.get("health") != null
+		var foot_y: float = position.y + actor_visual_foot_offset(actor) if is_actor else position.y
+		var occlusion_y: float = position.y if is_actor and vehicle_type != null and vehicle_type != "" else foot_y
+		for row in range(first_row, last_row + 1):
+			for column in range(first_column, last_column + 1):
+				for entry in buildings_by_block.get(Vector2i(column, row), []):
+					var building: Rect2 = entry["rect"]
+					var behind_building := building_occludes_actor(foot_y, position.x, half_width, building, is_pedestrian, not is_actor, occlusion_y)
+					if not is_actor and not behind_building:
+						behind_building = world_object_intersects_building(actor, building)
+					if view_rect.intersects(roof_occlusion_rect(building)) and behind_building and not occluding.has(entry):
+						occluding.append(entry)
 	for entry in occluding_buildings:
 		if not occluding.has(entry):
 			roof_occluders[entry].visible = false

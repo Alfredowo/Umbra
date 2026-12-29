@@ -14,6 +14,7 @@ var rocket := false
 var explosion_radius := 0.0
 var collides_with_buildings := true
 var source_actor: Node2D
+var always_front := false
 
 func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1, projectile_range := -1.0, is_pellet := false, is_machine := false, blast_radius := 0.0, building_collision := true, owner_actor: Node2D = null) -> void:
 	game = owner_game
@@ -27,6 +28,7 @@ func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 1,
 	explosion_radius = blast_radius
 	collides_with_buildings = building_collision
 	source_actor = owner_actor
+	always_front = is_instance_valid(owner_actor) and owner_actor.get("airborne") == true
 
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:

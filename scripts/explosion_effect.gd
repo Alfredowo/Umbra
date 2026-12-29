@@ -53,6 +53,13 @@ func configure(owner_game, effect_radius: float, with_particles: bool = true) ->
 		duration = DURATION
 	life = duration
 
+func world_occlusion_radius() -> float:
+	var extent := radius
+	for particle in particles:
+		var particle_position: Vector2 = particle["position"]
+		extent = maxf(extent, particle_position.length() + particle_size(float(particle["life"])) * 0.5)
+	return extent
+
 func _process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return

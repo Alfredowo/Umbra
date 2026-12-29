@@ -456,10 +456,43 @@ func _sync_world_depths(view_rect: Rect2) -> void:
 		if not nearby_bounds.has_point(position):
 			continue
 		nearby_actors.append(actor)
-		var depth := clampi(floori(position.y + 12.0), 0, 4095)
+		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(position.y + CityWorld.actor_visual_foot_offset(actor)), 0, 4095)
 		if actor.z_index != depth:
 			actor.z_index = depth
-	city.update_roof_occlusion(nearby_actors, view_rect)
+	var occlusion_objects: Array[Node2D] = nearby_actors.duplicate()
+	_collect_world_occlusion_objects(self, nearby_bounds, occlusion_objects)
+	city.update_roof_occlusion(occlusion_objects, view_rect)
+	if is_instance_valid(player_flame):
+		var flame_depth := 4096
+		var player_position: Vector2 = player.global_position
+		var flame_start: Vector2 = player_flame.global_position
+		var flame_direction: Vector2 = player_flame.direction
+		var flame_end: Vector2 = flame_start + flame_direction * player_flame.visual_range
+		if player_flame.visual_range > 0.0:
+			for entry in city.occluding_buildings:
+				var building: Rect2 = entry["rect"]
+				var player_behind_building: bool = player_position.y + CityWorld.actor_visual_foot_offset(player) <= CityWorld.building_collision_rect(building).position.y
+				if player_behind_building and CityWorld._segment_intersects_rect(flame_start, flame_end, building.grow(6.0)):
+					flame_depth = CityWorld.ROOF_OCCLUSION_Z - 1
+					break
+		for lamp in city.lamps:
+			var base_y: float = lamp.y + CityWorld.LAMP_BASE_OFFSET
+			var lamp_rect := Rect2(lamp.x - CityWorld.LAMP_POST_SIZE.x * 0.5, base_y - CityWorld.LAMP_BASE_OFFSET - CityWorld.LAMP_POST_SIZE.y * 0.5, CityWorld.LAMP_POST_SIZE.x, CityWorld.LAMP_POST_SIZE.y).grow(24.0)
+			var flame_crosses_lamp: bool = player_flame.visual_range > 0.0 and CityWorld._segment_intersects_rect(flame_start, flame_end, lamp_rect)
+			if player_position.y + CityWorld.actor_visual_foot_offset(player) < base_y and flame_crosses_lamp:
+				flame_depth = mini(flame_depth, clampi(floori(base_y) - 1, 0, 4095))
+				break
+		player_flame.z_index = flame_depth
+
+func _collect_world_occlusion_objects(parent: Node, bounds: Rect2, output: Array[Node2D]) -> void:
+	for child in parent.get_children():
+		if child == city or child is CanvasLayer:
+			continue
+		if child is Node2D and child.is_visible_in_tree() and bounds.has_point(child.global_position) and not output.has(child):
+			output.append(child)
+			if parent == self and child.get("health") == null:
+				child.z_index = 4096 if CityWorld.world_object_is_always_front(child) else clampi(floori(child.global_position.y), 0, 4095)
+		_collect_world_occlusion_objects(child, bounds, output)
 
 func should_defer_actor_physics(position: Vector2, phase: int) -> bool:
 	return Engine.get_physics_frames() % DISTANT_ACTOR_TICK_INTERVAL != phase and actor_simulation_view.has_area() and not actor_simulation_view.has_point(position)

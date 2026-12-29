@@ -14,6 +14,7 @@ var angle := 0.0
 var age := 0.0
 var life := MAX_LIFE
 var active_range := 0.0
+var visual_range := VISUAL_RANGE
 var hit_player := false
 
 func configure(owner_game, source: Node2D, initial_angle: float) -> void:
@@ -35,6 +36,7 @@ func _process(delta: float) -> void:
 	var target_direction: Vector2 = game.player.global_position - origin
 	angle = rotate_toward(angle, target_direction.angle(), TURN_RATE * delta)
 	global_position = origin + Vector2.from_angle(angle) * 18.0
+	visual_range = minf(VISUAL_RANGE, game.city.segment_length_to_building(origin, Vector2.from_angle(angle), VISUAL_RANGE))
 	age += delta
 	life = maxf(0.0, life - delta)
 	active_range = DAMAGE_RANGE * minf(1.0, age / GROWTH_DURATION)
@@ -59,5 +61,5 @@ func _draw() -> void:
 	var width := maxf(16.0, VISUAL_RANGE * 0.96)
 	var fade := minf(1.0, life / 0.08)
 	draw_set_transform(Vector2.ZERO, angle, Vector2.ONE)
-	draw_texture_rect_region(FIRE_ATLAS, Rect2(0.0, -width / 2.0, VISUAL_RANGE, width), source, Color(1.0, 1.0, 1.0, fade * 0.68))
+	draw_texture_rect_region(FIRE_ATLAS, Rect2(0.0, -width / 2.0, visual_range, width), source, Color(1.0, 1.0, 1.0, fade * 0.68))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

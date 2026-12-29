@@ -9,6 +9,7 @@ const INTERVAL := 0.1
 const DAMAGE := 2
 
 var game
+var direction := Vector2.DOWN
 var age := 0.0
 var active_range := 0.0
 var visual_range := 0.0
@@ -24,7 +25,7 @@ func _process(delta: float) -> void:
 	if not game.started or game.paused or game.over or not game.attack_held or game.player.weapon_index != 8:
 		game.remove_player_flame(self)
 		return
-	var direction: Vector2 = game.player.aim_direction.normalized()
+	direction = game.player.aim_direction.normalized()
 	if direction.length_squared() <= 0.0001:
 		direction = Vector2.DOWN
 	var origin: Vector2 = game.player.global_position

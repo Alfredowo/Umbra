@@ -82,6 +82,9 @@ func configure_focus_candy(owner_game) -> void:
 	configure(owner_game)
 	pickup_type = "focusCandy"
 
+func world_occlusion_radius() -> float:
+	return 24.0
+
 func _process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
