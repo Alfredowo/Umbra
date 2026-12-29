@@ -89,6 +89,22 @@ func _initialize() -> void:
 	assert(not MainScript.can_spawn_kid_at_building(occupied_house, [occupant]), "La puerta ocupada debe excluirse del spawn")
 	var empty_kid_door: Dictionary = buildings[20]
 	assert(MainScript.can_spawn_kid_at_building(empty_kid_door, [occupant]), "Una puerta sin niños debe seguir disponible")
+	# Si la puerta de su casa está ocupada por niños pidiendo dulces, estos despejan la entrada.
+	var home_resident = _make_kid(scene, home, occupied_house, rng, 0)
+	home_resident.position = home_resident.visit_position
+	home_resident.waiting_at_house = true
+	var returning_home = _make_kid(scene, empty_kid_door, home, rng, 1)
+	returning_home.position = returning_home.home_position + Vector2(120.0, 0.0)
+	var returning_home_id: int = returning_home.get_instance_id()
+	returning_home.start_returning_home()
+	var returning_home_present := true
+	for _frame in 180:
+		await physics_frame
+		returning_home_present = scene.kids.any(func(kid: Node2D) -> bool: return is_instance_valid(kid) and kid.get_instance_id() == returning_home_id)
+		if not returning_home_present:
+			break
+	assert(not home_resident.waiting_at_house and home_resident.visit_building != home, "Los niños que esperan en la puerta deben continuar a otra casa")
+	assert(not returning_home_present, "El niño que regresa debe poder llegar y retirarse aunque la puerta esté ocupada")
 	for kid in [occupant, leader, follower, solo]:
 		scene.kids.erase(kid)
 		kid.queue_free()

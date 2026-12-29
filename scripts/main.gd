@@ -2470,6 +2470,9 @@ func _return_to_menu() -> void:
 static func get_kid_target(kills: int) -> int:
 	return maxi(2, 7 - floori(float(kills) / 3.0))
 
+static func get_kid_target_for_enemy_count(kills: int, active_enemy_count: int) -> int:
+	return maxi(0, get_kid_target(kills) - floori(float(active_enemy_count) / 8.0))
+
 static func get_patrol_quota(current_score: int) -> int:
 	if current_score >= 20000:
 		return 3
@@ -2793,7 +2796,7 @@ func _update_world_population(delta: float) -> void:
 	if test_mode:
 		return
 	ufo_respawn_timer = maxf(0.0, ufo_respawn_timer - delta)
-	if kids.size() < get_kid_target(kill_count) and rng.randf() < delta * 0.65:
+	if kids.size() < get_kid_target_for_enemy_count(kill_count, police.size()) and rng.randf() < delta * 0.65:
 		_spawn_kid()
 	_update_city_patrols(delta)
 
@@ -3215,6 +3218,7 @@ func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
 
 func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 255.0, damage := 1, max_range := -1.0, pellet := false, machine := false, blast_radius := 0.0, building_collision := true, source_actor: Node2D = null) -> void:
 	audio_manager.play_event("enemyBazooka" if blast_radius > 0.0 else ("enemyMachinegun" if machine else ("enemyShotgun" if pellet else "enemyPistol")))
+	_scare_kids_near(at_position, 360.0, false)
 	var projectile = _acquire_pooled_node(pooled_enemy_projectiles, EnemyProjectileScript)
 	projectile.configure(self, direction.normalized() * speed, damage, max_range, pellet, machine, blast_radius, building_collision, source_actor)
 	projectile.position = at_position
@@ -3223,6 +3227,7 @@ func spawn_enemy_projectile(at_position: Vector2, direction: Vector2, speed := 2
 
 func spawn_enemy_flame(source_actor: Node2D, initial_angle: float) -> void:
 	audio_manager.play_event("enemyFlamethrower")
+	_scare_kids_near(source_actor.global_position, 360.0, false)
 	var flame = EnemyFlameScript.new()
 	flame.configure(self, source_actor, initial_angle)
 	add_child(flame)
@@ -3234,6 +3239,7 @@ func remove_enemy_flame(flame: Node2D) -> void:
 
 func spawn_enemy_laser(source_actor: Node2D, direction: Vector2) -> void:
 	audio_manager.play_event("laserCharge")
+	_scare_kids_near(source_actor.global_position, 420.0, false)
 	var laser = EnemyLaserScript.new()
 	laser.configure(self, source_actor, direction)
 	laser.global_position = source_actor.global_position
@@ -3246,6 +3252,8 @@ func remove_enemy_laser(laser: Node2D) -> void:
 
 func spawn_enemy_wave(owner_type: String, at_position: Vector2, damage := 2, speed := UfoWaveScript.UFO_WAVE_SPEED) -> void:
 	audio_manager.play_event("ufoWave")
+	if owner_type != "player":
+		_scare_kids_near(at_position, 420.0, false)
 	var wave = UfoWaveScript.new()
 	wave.configure(self, owner_type, at_position, damage, speed)
 	add_child(wave)
@@ -3434,7 +3442,7 @@ func _attack_with_fists() -> void:
 	_apply_attack_damage(target, player.last_attack_damage)
 	player.queue_redraw()
 
-func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := false) -> void:
+func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := false, source_is_enemy := false) -> void:
 	if target.get("intangible") == true and not can_hit_intangible:
 		return
 	if not alerted:
@@ -3445,10 +3453,17 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	show_hint("autoaim")
 	var is_pushed_target: bool = target.has_method("apply_attack_push") and target.has_method("begin_attack_death_push")
 	if target.get("kind") == "kid":
-		_scare_visible_kids(target)
+		if not source_is_enemy:
+			_scare_visible_kids(target)
+	else:
+		_scare_kids_near(player.global_position, 260.0, false)
 	audio_manager.play_event("enemyHit")
 	var previous_health: int = target.health
 	var target_defeated: bool = target.take_damage(damage)
+	if target.get("kind") == "kid" and not source_is_enemy and not target_defeated:
+		target.start_fleeing(player.global_position)
+	elif target.get("kind") == "kid" and source_is_enemy and not target_defeated:
+		target.start_returning_home()
 	if target.health < previous_health and is_pushed_target:
 		target.apply_attack_push(player.global_position)
 	if target_defeated:
@@ -3558,12 +3573,23 @@ func _scare_visible_kids(excluded_kid: Node2D = null) -> void:
 	var view_size := get_viewport().get_visible_rect().size / camera.zoom
 	for kid in kids:
 		if is_instance_valid(kid) and kid != excluded_kid and KidScript.is_inside_view(kid.global_position, center, view_size):
-			kid.start_fleeing(player.global_position)
-			if not kid.group_state.is_empty():
-				var members: Array = kid.group_state.get("members", [])
-				members.erase(kid)
-				kid.group_state["members"] = members
-				kid.group_state = {}
+			_scare_kid(kid, true)
+
+func _scare_kids_near(center: Vector2, radius: float, avoid_player: bool, excluded_kid: Node2D = null) -> void:
+	for kid in kids:
+		if is_instance_valid(kid) and kid != excluded_kid and kid.global_position.distance_squared_to(center) <= radius * radius:
+			_scare_kid(kid, avoid_player)
+
+func _scare_kid(kid: Node2D, avoid_player: bool) -> void:
+	if avoid_player:
+		kid.start_fleeing(player.global_position)
+	else:
+		kid.start_returning_home()
+	if not kid.group_state.is_empty():
+		var members: Array = kid.group_state.get("members", [])
+		members.erase(kid)
+		kid.group_state["members"] = members
+		kid.group_state = {}
 
 func remove_projectile(projectile: Node2D) -> void:
 	if not projectiles.has(projectile):
@@ -3599,7 +3625,8 @@ func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector
 			continue
 		var target_point := Geometry2D.get_closest_point_to_segment(target.global_position, start, finish)
 		if target.global_position.distance_to(target_point) < 20.0:
-			_apply_attack_damage(target, projectile.damage)
+			_scare_kids_near(target.global_position, 220.0, false, target)
+			_apply_attack_damage(target, projectile.damage, false, true)
 			remove_enemy_projectile(projectile)
 			return
 	var closest_point := Geometry2D.get_closest_point_to_segment(player.global_position, start, finish)

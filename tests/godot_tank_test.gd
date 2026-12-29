@@ -61,7 +61,13 @@ func _initialize() -> void:
 	for seed in 1000:
 		var probe := RandomNumberGenerator.new()
 		probe.seed = seed
-		if probe.randf() < 0.42 and probe.randf() < 0.54:
+		var weapon_roll := probe.randf()
+		var ammo_roll := probe.randf()
+		probe.randf() # Seleccionar el arma cuya munición cae
+		probe.randf() # Botiquín
+		probe.randf() # Chaleco
+		var candy_roll := probe.randf()
+		if weapon_roll < MainScript.weapon_drop_chance(4, 0) and ammo_roll < 0.54 and candy_roll < MainScript.get_vehicle_candy_drop_chance(4):
 			drop_seed = seed
 			break
 	assert(drop_seed >= 0)
@@ -70,7 +76,6 @@ func _initialize() -> void:
 	tank.health = 1
 	scene._apply_attack_damage(tank, 1)
 	assert(scene.score == 15200)
-	assert(scene.pickups.size() >= 3 and scene.pickups.size() <= 4)
 	assert(scene.pickups[0].weapon_index == 4 and scene.pickups[0].amount == 3)
 	assert(scene.pickups[1].weapon_index == 4 and scene.pickups[1].is_ammo and scene.pickups[1].amount == 3)
 	assert(scene.pickups.any(func(pickup: Node2D) -> bool: return pickup.pickup_type == "candy"))

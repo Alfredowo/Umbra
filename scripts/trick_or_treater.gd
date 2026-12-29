@@ -202,13 +202,23 @@ func configure(world: CityWorld, owner, visit: Dictionary, home: Dictionary, off
 func start_fleeing(player_position: Vector2) -> void:
 	if fleeing_home:
 		return
+	_start_returning_home()
+	retreat_target = _choose_retreat_target(player_position, FLEE_RETREAT_DISTANCE)
+	retreating_from_player = true
+
+func start_returning_home() -> void:
+	if fleeing_home:
+		return
+	_start_returning_home()
+	retreating_from_player = false
+	retreat_target = Vector2.ZERO
+
+func _start_returning_home() -> void:
 	fleeing_home = true
 	going_home = true
 	waiting_at_house = false
 	crowd_sidestep_remaining = 0.0
 	crowd_sidestep_direction = Vector2.ZERO
-	retreat_target = _choose_retreat_target(player_position, FLEE_RETREAT_DISTANCE)
-	retreating_from_player = true
 
 func take_damage(amount: int) -> bool:
 	health = maxi(0, health - amount)
@@ -249,11 +259,13 @@ func _physics_process(delta: float) -> void:
 	emerging_timer = maxf(0.0, emerging_timer - delta)
 	if fleeing_home:
 		going_home = true
+	if going_home and global_position.distance_to(home_position) <= OCCUPIED_CHECK_DISTANCE:
+		_ask_visitors_to_clear_home()
 	if _advance_crowd_sidestep(delta):
 		moving = true
 	elif going_home:
 		var player_position: Vector2 = game.player.global_position
-		if _player_blocks_home_route(player_position):
+		if retreating_from_player and _player_blocks_home_route(player_position):
 			if not waiting_for_player_to_clear_home:
 				waiting_for_player_to_clear_home = true
 				blocked_home_target = _choose_retreat_target(player_position, FLEE_RETREAT_DISTANCE)
@@ -653,6 +665,16 @@ func _visit_is_occupied() -> bool:
 		if other.waiting_at_house and not other.going_home and other.visit_building == visit_building:
 			return true
 	return false
+
+func _ask_visitors_to_clear_home() -> void:
+	var bounds := Rect2(home_position, Vector2.ZERO).grow(OCCUPIED_DOOR_RADIUS)
+	for other in game._collect_actors_in_bounds(bounds):
+		if other == self or other.get("kind") != "kid" or not other.waiting_at_house or other.going_home or other.visit_building != home_building:
+			continue
+		if other.group_state.is_empty():
+			other.house_wait = 0.0
+		elif other.group_leader:
+			other.group_state["wait_remaining"] = 0.0
 
 # Si la casa a la que se acerca ya tiene a otro niño esperando, sigue caminando hacia otra casa.
 func _try_leave_occupied_house() -> bool:

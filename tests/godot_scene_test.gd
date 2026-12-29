@@ -79,7 +79,7 @@ func _initialize() -> void:
 	assert(target.attack_push_velocity.length() > 0.0, "A foot enemy should be pushed by an attack")
 	assert(scene.score == 0)
 	visiting_kid._physics_process(0.01)
-	assert(not visiting_kid.going_home)
+	assert(visiting_kid.going_home and not visiting_kid.retreating_from_player, "El combate contra otros enemigos hace que los niños regresen a casa sin huir del jugador")
 	scene.player.attack_cooldown = 0.0
 	target.health = 1
 	scene._attack_with_fists()
@@ -92,9 +92,12 @@ func _initialize() -> void:
 	var fleeing_peer = scene.kids[1]
 	child_target.position = scene.player.position + Vector2(0, 25)
 	fleeing_peer.position = scene.player.position + Vector2(45, 0)
+	child_target.fleeing_home = false
+	child_target.going_home = false
+	child_target.retreating_from_player = false
 	scene.player.attack_cooldown = 0.0
 	scene._attack_with_fists()
-	assert(not child_target.fleeing_home)
+	assert(not child_target.fleeing_home, "Un niño derrotado no inicia la huida")
 	assert(child_target.health == 0)
 	assert(fleeing_peer.fleeing_home)
 	assert(scene.score == 300)

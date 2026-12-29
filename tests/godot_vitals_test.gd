@@ -51,8 +51,8 @@ func _initialize() -> void:
 	assert(player.get_node("Camera2D").offset == Vector2.ZERO)
 	scene._set_damage_feedback_level("normal")
 	player.invulnerability_timer = 0.0
-	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0), 0.18))
-	assert(is_equal_approx(MainScript.get_medkit_drop_chance(9), 0.48))
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(0), 0.10))
+	assert(is_equal_approx(MainScript.get_medkit_drop_chance(9), 0.25))
 	assert(is_equal_approx(MainScript.get_vest_drop_chance(0), 0.1))
 	assert(is_equal_approx(MainScript.get_vest_drop_chance(9), 0.3))
 	player.health = 3
