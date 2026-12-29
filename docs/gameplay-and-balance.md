@@ -140,3 +140,8 @@ En Godot, los botiquines tienen una probabilidad de drop de **10%** en el rango 
 ### Posicion de contacto con el robot gigante
 
 Al chocar con el robot gigante, el punto de contacto del jugador se evalua 32 unidades debajo de su ancla de movimiento. El robot conserva su huella cuadrada centrada en los pies, con medio lado de 38 unidades. Esto detiene al jugador mas arriba, debajo de las piernas del robot. Este ajuste de colision en Godot difiere intencionalmente de la version web.
+
+
+### Dash y colisiones
+
+Mientras el dash esta activo, el jugador atraviesa enemigos terrestres y ninos. Las colisiones con edificios y farolas siguen bloqueando el movimiento.

@@ -599,9 +599,11 @@ static func square_footprints_overlap(first_foot: Vector2, first_radius: float, 
 	return absf(first_foot.x - second_foot.x) <= combined_radius and absf(first_foot.y - second_foot.y) <= combined_radius
 
 # El jugador comparte la colisión física con enemigos terrestres vivos; los aéreos e intangibles quedan excluidos.
-func _player_position_is_blocked(candidate: Vector2) -> bool:
+func _player_position_is_blocked(candidate: Vector2, ignore_actor_collisions := false) -> bool:
 	if city.is_position_blocked(candidate, PlayerScript.COLLISION_RADIUS, PlayerScript.FOOT_OFFSET):
 		return true
+	if ignore_actor_collisions:
+		return false
 	var search_bounds := Rect2(candidate, Vector2.ZERO).grow(PlayerScript.COLLISION_RADIUS + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET + PLAYER_MECH_COLLISION_FOOT_OFFSET)
 	for actor in _collect_actors_in_bounds(search_bounds):
 		if not actor is PoliceScript and not actor is KidScript:
