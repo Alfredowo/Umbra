@@ -1,6 +1,7 @@
 extends Node2D
 
 const PoliceScript := preload("res://scripts/police.gd")
+const PlayerScript := preload("res://scripts/player.gd")
 const KidScript := preload("res://scripts/trick_or_treater.gd")
 const AudioManagerScript := preload("res://scripts/audio_manager.gd")
 const WeaponPickupScript := preload("res://scripts/weapon_pickup.gd")
@@ -57,6 +58,8 @@ const FULL_RESOURCE_FEEDBACK_DURATION := 0.9
 const REFERENCE_WINDOW_SIZE := Vector2(1920.0, 1080.0)
 const ACTOR_INDEX_CELL_SIZE := 128.0
 const MAX_ACTOR_RADIUS := PoliceScript.UFO_ACTOR_RADIUS
+const MAX_ACTOR_FOOT_OFFSET := 52.0
+const PLAYER_MECH_COLLISION_FOOT_OFFSET := 32.0
 const DISTANT_ACTOR_TICK_INTERVAL := 5
 const ACTOR_SIMULATION_MARGIN := 320.0
 const HUD_SCALE := 1.3
@@ -457,7 +460,7 @@ func _sync_world_depths(view_rect: Rect2) -> void:
 		if not nearby_bounds.has_point(position):
 			continue
 		nearby_actors.append(actor)
-		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(position.y + CityWorld.actor_visual_foot_offset(actor)), 0, 4095)
+		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(CityWorld.actor_depth_y(actor)), 0, 4095)
 		if actor.z_index != depth:
 			actor.z_index = depth
 	var occlusion_objects: Array[Node2D] = nearby_actors.duplicate()
@@ -474,7 +477,7 @@ func _sync_world_depths(view_rect: Rect2) -> void:
 				var building: Rect2 = entry["rect"]
 				var player_behind_building: bool = player_position.y + CityWorld.actor_visual_foot_offset(player) <= CityWorld.building_collision_rect(building).position.y
 				if player_behind_building and CityWorld._segment_intersects_rect(flame_start, flame_end, building.grow(6.0)):
-					flame_depth = CityWorld.ROOF_OCCLUSION_Z - 1
+					flame_depth = CityWorld.roof_occluder_depth(building) - 1
 					break
 		for lamp in city.lamps:
 			var base_y: float = lamp.y + CityWorld.LAMP_BASE_OFFSET
@@ -577,40 +580,85 @@ func _actor_collision_radius(actor: Node2D) -> float:
 	var radius: Variant = actor.get("actor_radius")
 	return float(radius) if radius != null else 0.0
 
+func _actor_foot_position(actor: Node2D) -> Vector2:
+	var foot_offset := KidScript.FOOT_OFFSET if actor is KidScript else PoliceScript.FOOT_OFFSET
+	if actor is PoliceScript:
+		var police := actor as PoliceScript
+		foot_offset = police.collision_radius if not police.vehicle_type.is_empty() else PoliceScript.FOOT_OFFSET
+	return actor.global_position + Vector2.DOWN * foot_offset
+
+func _actor_footprint_half_size(actor: Node2D) -> float:
+	if actor is KidScript:
+		return (actor as KidScript).actor_radius
+	if actor is PoliceScript:
+		return (actor as PoliceScript).actor_radius
+	return _actor_collision_radius(actor)
+
+static func square_footprints_overlap(first_foot: Vector2, first_radius: float, second_foot: Vector2, second_radius: float) -> bool:
+	var combined_radius := first_radius + second_radius
+	return absf(first_foot.x - second_foot.x) <= combined_radius and absf(first_foot.y - second_foot.y) <= combined_radius
+
+# El jugador comparte la colisión física con enemigos terrestres vivos; los aéreos e intangibles quedan excluidos.
+func _player_position_is_blocked(candidate: Vector2) -> bool:
+	if city.is_position_blocked(candidate, PlayerScript.COLLISION_RADIUS, PlayerScript.FOOT_OFFSET):
+		return true
+	var search_bounds := Rect2(candidate, Vector2.ZERO).grow(PlayerScript.COLLISION_RADIUS + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET + PLAYER_MECH_COLLISION_FOOT_OFFSET)
+	for actor in _collect_actors_in_bounds(search_bounds):
+		if not actor is PoliceScript and not actor is KidScript:
+			continue
+		if actor.get("airborne") == true or actor.get("intangible") == true or actor.get("health") == null or actor.health <= 0:
+			continue
+		var player_foot_offset := PLAYER_MECH_COLLISION_FOOT_OFFSET if actor is PoliceScript and (actor as PoliceScript).rank_id == "mech" else CityWorld.actor_visual_foot_offset(player)
+		var player_foot := candidate + Vector2.DOWN * player_foot_offset
+		var enemy_foot := _actor_foot_position(actor)
+		if square_footprints_overlap(player_foot, PlayerScript.COLLISION_RADIUS, enemy_foot, _actor_footprint_half_size(actor)):
+			return true
+	return false
+
 func enemy_separation_vector(actor: Node2D) -> Vector2:
 	var separation := Vector2.ZERO
-	var actor_radius := _actor_collision_radius(actor)
+	var actor_radius := _actor_footprint_half_size(actor)
 	var position := actor.global_position
-	var search_bounds := Rect2(position, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS)
+	var actor_foot := _actor_foot_position(actor)
+	var search_bounds := Rect2(actor_foot, Vector2.ZERO).grow(actor_radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET)
 	var overlapping: Array[Node2D] = []
 	for other in _collect_actors_in_bounds(search_bounds):
 		if other == actor:
 			continue
-		var minimum_distance := actor_radius + _actor_collision_radius(other)
-		if position.distance_squared_to(other.global_position) >= minimum_distance * minimum_distance:
+		var other_radius := _actor_footprint_half_size(other)
+		var minimum_distance := actor_radius + other_radius
+		var other_foot := _actor_foot_position(other)
+		var footprints_overlap := square_footprints_overlap(actor_foot, actor_radius, other_foot, other_radius) if actor.get("airborne") != true and other.get("airborne") != true else position.distance_squared_to(other.global_position) < minimum_distance * minimum_distance
+		if not footprints_overlap:
 			continue
 		if _actors_share_collision_group(actor, other) and other.get("health") != null and other.health > 0:
 			overlapping.append(other)
 	if overlapping.size() > 1:
 		_sort_actors(overlapping)
 	for other in overlapping:
-		var offset := position - other.global_position
+		var offset := actor_foot - _actor_foot_position(other)
 		var distance := offset.length()
-		var minimum_distance := actor_radius + _actor_collision_radius(other)
+		var minimum_distance := actor_radius + _actor_footprint_half_size(other)
 		var away := offset / distance if distance >= 1.0 else (Vector2.RIGHT if actor.get_instance_id() > other.get_instance_id() else Vector2.LEFT)
-		separation += away * (minimum_distance - distance) / minimum_distance
+		separation += away * clampf((minimum_distance - distance) / minimum_distance, 0.0, 1.0)
 	return separation
 
 func enemy_actors_are_crowded(actor: Node2D) -> bool:
-	return enemy_group_position_is_crowded(actor.global_position, _actor_collision_radius(actor), actor.get("airborne") == true, actor)
+	return enemy_group_position_is_crowded(actor.global_position, _actor_footprint_half_size(actor), actor.get("airborne") == true, actor)
 
 func enemy_group_position_is_crowded(position: Vector2, radius: float, airborne: bool, excluded_actor: Node2D = null) -> bool:
-	var search_bounds := Rect2(position, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS)
+	var search_bounds := Rect2(position, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET)
 	for other in _collect_actors_in_bounds(search_bounds):
 		if other == excluded_actor:
 			continue
-		var minimum_distance := radius + _actor_collision_radius(other)
-		if position.distance_squared_to(other.global_position) >= minimum_distance * minimum_distance:
+		var other_radius := _actor_footprint_half_size(other)
+		var minimum_distance := radius + other_radius
+		var other_foot := _actor_foot_position(other)
+		var candidate_foot := position
+		if excluded_actor != null:
+			candidate_foot += _actor_foot_position(excluded_actor) - excluded_actor.global_position
+		var footprints_overlap := square_footprints_overlap(candidate_foot, radius, other_foot, other_radius) if not airborne and other.get("airborne") != true else position.distance_squared_to(other.global_position) < minimum_distance * minimum_distance
+		if not footprints_overlap:
 			continue
 		if other.get("intangible") != true and (other.get("airborne") == true) == airborne and other.get("health") != null and other.health > 0:
 			return true
@@ -641,7 +689,7 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 		actor.global_position = _clamp_to_map(actor, direct_candidate)
 		return actor.global_position - start_position
 	var separation := enemy_separation_vector(actor)
-	var actor_radius := _actor_collision_radius(actor)
+	var actor_radius := _actor_footprint_half_size(actor)
 	if separation == Vector2.ZERO and _enemy_can_step(actor, actor_radius, start_position, direct_candidate):
 		actor.global_position = direct_candidate
 		return direct_candidate - start_position
@@ -666,14 +714,27 @@ func move_enemy_with_collision(actor: Node2D, requested_step: Vector2) -> Vector
 func _enemy_can_step(actor: Node2D, radius: float, start: Vector2, candidate: Vector2) -> bool:
 	if _enemy_position_is_blocked(actor, candidate):
 		return false
-	var search_bounds := Rect2(candidate, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS)
+	if (actor is PoliceScript or actor is KidScript) and actor.get("airborne") != true and actor.get("intangible") != true:
+		var player_foot_offset := PLAYER_MECH_COLLISION_FOOT_OFFSET if actor is PoliceScript and (actor as PoliceScript).rank_id == "mech" else CityWorld.actor_visual_foot_offset(player)
+		var player_foot: Vector2 = player.global_position + Vector2.DOWN * player_foot_offset
+		var actor_foot_offset := _actor_foot_position(actor) - actor.global_position
+		var actor_foot := candidate + actor_foot_offset
+		var start_foot := start + actor_foot_offset
+		if square_footprints_overlap(actor_foot, _actor_footprint_half_size(actor), player_foot, PlayerScript.COLLISION_RADIUS) and actor_foot.distance_squared_to(player_foot) <= start_foot.distance_squared_to(player_foot):
+			return false
+	var search_bounds := Rect2(candidate, Vector2.ZERO).grow(radius + MAX_ACTOR_RADIUS + MAX_ACTOR_FOOT_OFFSET)
 	for other in _collect_actors_in_bounds(search_bounds):
 		if other == actor:
 			continue
 		var other_position := other.global_position
 		var distance := candidate.distance_squared_to(other_position)
-		var minimum_distance := radius + _actor_collision_radius(other)
-		if distance < minimum_distance * minimum_distance and distance <= start.distance_squared_to(other_position):
+		var other_radius := _actor_footprint_half_size(other)
+		var minimum_distance := radius + other_radius
+		var actor_foot_offset := _actor_foot_position(actor) - actor.global_position
+		var actor_foot := candidate + actor_foot_offset
+		var other_foot := _actor_foot_position(other)
+		var footprints_overlap := square_footprints_overlap(actor_foot, _actor_footprint_half_size(actor), other_foot, other_radius) if actor.get("airborne") != true and other.get("airborne") != true else distance < minimum_distance * minimum_distance
+		if footprints_overlap and distance <= start.distance_squared_to(other_position):
 			if _actors_share_collision_group(actor, other) and other.get("health") != null and other.health > 0:
 				return false
 	return true

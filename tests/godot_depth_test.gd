@@ -34,6 +34,13 @@ func _initialize() -> void:
 	assert(clipped["destination"] == Rect2(0, 0, 200, 40))
 	assert(clipped["source"].is_equal_approx(Rect2(10, 20, 100, 20)))
 	assert(SpriteFit.clipped_fit(Rect2i(0, 0, 10, 10), Rect2(0, 0, 10, 10), Rect2(50, 50, 10, 10)).is_empty())
+	var depth_mech := PoliceScript.new()
+	depth_mech.configure_rank("mech")
+	var depth_exosuit := PoliceScript.new()
+	depth_exosuit.configure_rank("exosuit")
+	assert(is_equal_approx(CityWorld.actor_visual_foot_offset(depth_mech), CityWorld.actor_visual_foot_offset(depth_exosuit)), "The mech and exosuit should share the same visual depth anchor")
+	depth_mech.free()
+	depth_exosuit.free()
 
 	var scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
@@ -45,9 +52,9 @@ func _initialize() -> void:
 	var entry: Dictionary = scene.city.buildings_by_block[Vector2i(3, 2)][0]
 	var occluder: Node2D = scene.city.roof_occluders[entry]
 	assert(not occluder.visible)
-	assert(occluder.z_index == CityWorld.ROOF_OCCLUSION_Z and not occluder.z_as_relative)
+	assert(occluder.z_index == CityWorld.roof_occluder_depth(occluder_rect) and not occluder.z_as_relative)
 	# North of the house: the player stands behind the roof.
-	scene.player.position = Vector2(occluder_rect.get_center().x, collision.position.y - 14.0 - 1.0)
+	scene.player.position = Vector2(occluder_rect.get_center().x, collision.position.y - CityWorld.actor_visual_foot_offset(scene.player) - 1.0)
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(occluder.visible)
 	assert(scene.player.z_index < occluder.z_index)
@@ -76,6 +83,9 @@ func _initialize() -> void:
 	assert(officer.global_position.y + officer_sprite.end.y <= roof_occlusion.end.y, "Officer's feet should remain behind the facade occlusion")
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(occluder.visible)
+	scene.player.position = Vector2(occluder_rect.get_center().x, occluder_rect.end.y + 12.0)
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(occluder.visible and scene.player.z_index > occluder.z_index, "Actors south of a house must render in front even while another actor activates its facade")
 	scene.spawn_test_enemies("mech", 1)
 	var mech = scene.police.back()
 	scene.player.position = Vector2(100.0, 400.0)
@@ -90,7 +100,7 @@ func _initialize() -> void:
 	assert(mech.z_index < occluder.z_index)
 	mech.global_position.y = occluder_rect.position.y + 4.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
-	assert(occluder.visible, "The robot's centered sprite anchor must stay behind the facade while its center is above the wall depth line")
+	assert(not occluder.visible, "The robot must render in front once its feet cross the facade depth line")
 	mech.global_position.y = occluder_rect.position.y + CityWorld.BUILDING_COLLISION_TOP_OFFSET + 1.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(not occluder.visible, "The robot must move in front after its center crosses the wall depth line")
@@ -105,6 +115,13 @@ func _initialize() -> void:
 	scene.player.position = Vector2(100, 100)
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(not occluder.visible)
+	mech.global_position = Vector2(occluder_rect.get_center().x, 1200.0)
+	scene.player.global_position = Vector2(mech.global_position.x, mech.global_position.y - 30.0)
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(scene.player.z_index < mech.z_index, "The player must render behind a robot when their feet are farther north")
+	scene.player.global_position.y = mech.global_position.y + 60.0
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(scene.player.z_index > mech.z_index, "The player must render in front after their feet pass the robot")
 	var helicopter_actor: Node2D
 	for enemy_id in ["helicopter", "ufo"]:
 		assert(scene.spawn_test_enemies(enemy_id, 1) == 1)

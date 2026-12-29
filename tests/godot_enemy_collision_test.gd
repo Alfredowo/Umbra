@@ -23,6 +23,60 @@ func _initialize() -> void:
 
 	var ground_a = _spawn_enemy(scene, "officer", ground_origin)
 	var ground_b = _spawn_enemy(scene, "officer", ground_origin + Vector2(40.0, 0.0))
+	var player_position := ground_origin + Vector2(100.0, 0.0)
+	assert(not scene._player_position_is_blocked(player_position), "A player position outside ground enemy collision radii should stay free")
+	ground_a.global_position = player_position + Vector2(18.0, 0.0)
+	assert(scene._player_position_is_blocked(player_position), "The player should collide with a nearby ground enemy")
+	ground_a.global_position = player_position + Vector2(19.0, 25.0)
+	assert(scene._player_position_is_blocked(player_position), "Ground enemy collision should use square foot hitboxes")
+	ground_a.global_position = player_position + Vector2(20.0, 0.0)
+	assert(scene._player_position_is_blocked(player_position), "Touching square ground enemy footprints should count as a collision")
+	ground_a.global_position = player_position + Vector2(18.0, 0.0)
+	var mech = PoliceScript.new()
+	mech.game = scene
+	mech.city_world = scene.city
+	mech.player = scene.player
+	mech.configure_rank("mech")
+	mech.position = player_position + Vector2(0.0, -62.0)
+	mech.set_physics_process(false)
+	scene.add_child(mech)
+	scene.police.append(mech)
+	ground_a.global_position = ground_origin
+	assert(not scene._player_position_is_blocked(player_position), "Overlapping sprites must not collide while the player's feet remain outside the mech footprint")
+	mech.global_position = player_position + Vector2(0.0, -43.0)
+	assert(scene._player_position_is_blocked(player_position), "The player should collide when its feet touch the lower edge of the mech footprint")
+	mech.global_position = player_position
+	assert(not scene._player_position_is_blocked(mech.global_position + Vector2(0.0, 50.0)), "The player should move upward from the lower red position")
+	assert(scene._player_position_is_blocked(mech.global_position + Vector2(0.0, 40.0)), "The player should stop in the higher green position")
+	mech.queue_free()
+	scene.police.erase(mech)
+	ground_a.global_position = player_position + Vector2(18.0, 0.0)
+	ground_a.health = 0
+	assert(not scene._player_position_is_blocked(player_position), "Defeated enemies should not block the player")
+	ground_a.health = ground_a.max_health
+	ground_a.global_position = player_position + Vector2(18.0, 0.0)
+	var original_player_position: Vector2 = scene.player.global_position
+	scene.player.global_position = player_position
+	assert(not scene._enemy_can_step(ground_b, ground_b.actor_radius, ground_b.global_position, player_position), "Ground enemies should not move into the player")
+	ground_a.global_position = ground_origin
+	var child := KidScript.new()
+	child.city_world = scene.city
+	child.game = scene
+	child.position = player_position + Vector2(16.0, 0.0)
+	child.set_physics_process(false)
+	scene.add_child(child)
+	child.set_physics_process(false)
+	scene.kids.append(child)
+	assert(scene._player_position_is_blocked(player_position), "The player should collide with a nearby child")
+	child.global_position = player_position + Vector2(17.0, 0.0)
+	assert(scene._player_position_is_blocked(player_position), "Touching a child's square footprint should count as a collision")
+	child.global_position = player_position + Vector2(16.0, 0.0)
+	assert(not scene._enemy_can_step(child, child.actor_radius, child.global_position + Vector2.RIGHT * 30.0, player_position), "Children should not move into the player")
+	child.health = 0
+	assert(not scene._player_position_is_blocked(player_position), "Defeated children should not block the player")
+	child.queue_free()
+	scene.kids.erase(child)
+	scene.player.global_position = original_player_position
 	var ordered_queries: int = scene.ordered_queries
 	assert(scene.move_enemy_with_collision(ground_b, Vector2.RIGHT * 5.0).is_equal_approx(Vector2.RIGHT * 5.0))
 	assert(scene.ordered_queries == ordered_queries, "An unobstructed movement should avoid sorted actor queries")

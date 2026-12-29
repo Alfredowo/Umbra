@@ -494,10 +494,10 @@ func _physics_process(delta: float) -> void:
 	if moving:
 		var step := (dash_direction * current_dash_speed() if dash_timer > 0.0 else direction * current_walk_speed()) * delta
 		var candidate := position + Vector2(step.x, 0)
-		if not city_world.is_position_blocked(candidate, COLLISION_RADIUS, FOOT_OFFSET):
+		if not get_parent()._player_position_is_blocked(candidate):
 			position = candidate
 		candidate = position + Vector2(0, step.y)
-		if not city_world.is_position_blocked(candidate, COLLISION_RADIUS, FOOT_OFFSET):
+		if not get_parent()._player_position_is_blocked(candidate):
 			position = candidate
 	else:
 		animation_time = 0.0

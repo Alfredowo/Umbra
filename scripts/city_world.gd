@@ -21,7 +21,7 @@ const STREET_OVERLAY_COLOR := Color("1b1a2c82")
 const ACTOR_FOOT_OVERLAP_START := -8.0
 const BUILDING_COLLISION_TOP_OFFSET := 24.0
 const PEDESTRIAN_HOUSE_COLLISION_TOP_OFFSET := 20.0
-const ROOF_OCCLUSION_Z := 4000
+const ROOF_OCCLUSION_DEPTH_OFFSET := 1
 const PEDESTRIAN_OCCLUSION_HALF_WIDTH := 12.0
 const VEHICLE_OCCLUSION_HALF_WIDTH := 32.0
 const BUILDING_SIZE := Vector2(136, 140)
@@ -137,6 +137,9 @@ static func sector_street_overlay_rects(sector: Vector2i) -> Array[Rect2]:
 static func roof_occlusion_rect(building: Rect2) -> Rect2:
 	return building
 
+static func roof_occluder_depth(building: Rect2) -> int:
+	return floori(building_collision_rect(building).position.y) + ROOF_OCCLUSION_DEPTH_OFFSET
+
 static func building_occludes_actor(foot_y: float, actor_x: float, half_width: float, building: Rect2, pedestrian := false, world_object := false, depth_y := -1.0) -> bool:
 	var collision := pedestrian_building_collision_rect(building) if pedestrian else building_collision_rect(building)
 	var overlap_start := ACTOR_FOOT_OVERLAP_START
@@ -147,8 +150,13 @@ static func building_occludes_actor(foot_y: float, actor_x: float, half_width: f
 static func actor_visual_foot_offset(actor: Node2D) -> float:
 	var vehicle_type: Variant = actor.get("vehicle_type")
 	if vehicle_type is String and not vehicle_type.is_empty():
+		if vehicle_type == "mech":
+			return ActorVisuals.vehicle_sprite_size("exosuit").y * 0.5
 		return ActorVisuals.vehicle_sprite_size(vehicle_type).y * 0.5
 	return 20.0
+
+static func actor_depth_y(actor: Node2D) -> float:
+	return actor.global_position.y + actor_visual_foot_offset(actor)
 
 static func world_object_is_always_front(object: Node2D) -> bool:
 	if object.get("airborne") == true or object.get("owner_type") == "ufo" or object.get("always_front") == true:
@@ -324,7 +332,7 @@ func _build_city() -> void:
 				occluder.building_rect = building
 				occluder.facade = entry["facade"]
 				occluder.z_as_relative = false
-				occluder.z_index = ROOF_OCCLUSION_Z
+				occluder.z_index = roof_occluder_depth(building)
 				occluder.visible = false
 				add_child(occluder)
 				roof_occluders[entry] = occluder
@@ -415,7 +423,7 @@ func update_roof_occlusion(actors: Array[Node2D], view_rect: Rect2) -> void:
 		var is_pedestrian: bool = actor_kind == "kid" or (rank_id != null and (vehicle_type == "" or vehicle_type == "specter"))
 		var is_actor := actor.get("health") != null
 		var foot_y: float = position.y + actor_visual_foot_offset(actor) if is_actor else position.y
-		var occlusion_y: float = position.y if is_actor and vehicle_type != null and vehicle_type != "" else foot_y
+		var occlusion_y := foot_y
 		for row in range(first_row, last_row + 1):
 			for column in range(first_column, last_column + 1):
 				for entry in buildings_by_block.get(Vector2i(column, row), []):
