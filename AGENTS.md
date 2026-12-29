@@ -2,6 +2,8 @@
 
 ## Fuente de verdad
 
+- Todos los cambios nuevos de código y comportamiento del juego deben implementarse únicamente en la versión de Godot. No agregues ni portes esos cambios a la versión web.
+- Cuando un cambio de Godot haga que ambas versiones difieran, documenta en el documento temático correspondiente que la diferencia respecto a la versión web es esperada.
 - Revisa el código antes de afirmar cómo funciona una mecánica; la documentación describe la intención y puede quedar desactualizada.
 - Mantén GDD.md como visión e índice. Coloca reglas y cifras detalladas en el documento temático correspondiente.
 - ROADMAP.md contiene propuestas pendientes; una propuesta no se considera implementada ni aprobada hasta que se acuerde.
