@@ -35,6 +35,10 @@ func _initialize() -> void:
 	assert(not distant_kid.fleeing_home)
 	assert(visible_kid.group_state.is_empty())
 	assert(distant_kid.group_state == shared_group)
+	var hit_position: Vector2 = visible_kid.global_position
+	visible_kid.apply_attack_push(hit_position - Vector2(1.0, 0.0))
+	visible_kid._physics_process(0.1)
+	assert(visible_kid.global_position.x > hit_position.x, "A hit should nudge the pedestrian away from its source")
 	scene.alerted = true
 	var late_kid = KidScript.new()
 	late_kid.configure(scene.city, scene, visit, home, Vector2.ZERO, 2, scene.rng)

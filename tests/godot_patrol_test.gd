@@ -58,6 +58,8 @@ func _initialize() -> void:
 	scene.next_reinforcement_score = 100000
 	patrol.health = 1
 	scene._apply_attack_damage(patrol, 1)
+	assert(is_equal_approx(patrol.attack_push_velocity.length(), PoliceScript.ATTACK_PUSH_SPEED), "Vehicles should receive the same push strength as enemies on foot")
+	assert(patrol.attack_death_push_timer > 0.0, "A defeated vehicle should remain briefly visible while being pushed")
 	assert(scene.score == 5300)
 	assert(scene.pickups.size() >= 2)
 	assert(not scene.pickups[0].is_ammo and scene.pickups[0].weapon_index in [2, 3])

@@ -3343,11 +3343,15 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 	for officer in police:
 		officer.alerted = true
 	show_hint("autoaim")
+	var is_pushed_target: bool = target.has_method("apply_attack_push") and target.has_method("begin_attack_death_push")
 	if target.get("kind") == "kid":
 		_scare_visible_kids(target)
 	audio_manager.play_event("enemyHit")
 	var previous_health: int = target.health
-	if target.take_damage(damage):
+	var target_defeated: bool = target.take_damage(damage)
+	if target.health < previous_health and is_pushed_target:
+		target.apply_attack_push(player.global_position)
+	if target_defeated:
 		_spawn_blood_effect(target)
 		audio_manager.play_event("enemyDown")
 		kill_count += 1
@@ -3420,7 +3424,10 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 			kids.erase(target)
 		else:
 			police.erase(target)
-		target.queue_free()
+		if is_pushed_target:
+			target.begin_attack_death_push()
+		else:
+			target.queue_free()
 	elif target.health < previous_health:
 		_spawn_blood_effect(target)
 

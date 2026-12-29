@@ -76,6 +76,7 @@ func _initialize() -> void:
 	scene._attack_with_fists()
 	assert(scene.alerted)
 	assert(target.health == 2)
+	assert(target.attack_push_velocity.length() > 0.0, "A foot enemy should be pushed by an attack")
 	assert(scene.score == 0)
 	visiting_kid._physics_process(0.01)
 	assert(not visiting_kid.going_home)
@@ -98,6 +99,10 @@ func _initialize() -> void:
 	assert(fleeing_peer.fleeing_home)
 	assert(scene.score == 300)
 	assert(not scene.kids.has(child_target))
+	assert(child_target.attack_death_push_timer > 0.0, "A defeated pedestrian should remain briefly visible while being pushed")
+	var death_push_start: Vector2 = child_target.global_position
+	child_target._physics_process(0.08)
+	assert(child_target.global_position.distance_to(death_push_start) > 5.0, "A defeated pedestrian should visibly slide from the hit")
 	var kids_before_replenishment: int = scene.kids.size()
 	scene._spawn_kid()
 	assert(scene.kids.size() == kids_before_replenishment + 1)

@@ -21,6 +21,10 @@ const ALERT_DISTANCE := 1280.0
 const RETURN_DISTANCE := 1920.0
 const CONTACT_DISTANCE := 52.0
 const CONTACT_COOLDOWN := 0.85
+const ATTACK_PUSH_SPEED := 150.0
+const ATTACK_PUSH_DECELERATION := 850.0
+const ATTACK_PUSH_MAX_SPEED := 175.0
+const ATTACK_DEATH_PUSH_DURATION := 0.16
 
 var city_world: CityWorld
 var player: Node2D
@@ -67,6 +71,8 @@ var contact_timer := 0.0
 var animation_time := 0.0
 var moving := false
 var pending_physics_delta := 0.0
+var attack_push_velocity := Vector2.ZERO
+var attack_death_push_timer := 0.0
 var distant_physics_phase := 0
 
 func _ready() -> void:
@@ -251,6 +257,15 @@ func take_damage(amount: int) -> bool:
 	queue_redraw()
 	return health == 0
 
+func apply_attack_push(source_position: Vector2) -> void:
+	var push_direction := global_position - source_position
+	if push_direction.is_zero_approx():
+		return
+	attack_push_velocity = (attack_push_velocity + push_direction.normalized() * ATTACK_PUSH_SPEED).limit_length(ATTACK_PUSH_MAX_SPEED)
+
+func begin_attack_death_push() -> void:
+	attack_death_push_timer = ATTACK_DEATH_PUSH_DURATION
+
 func can_be_auto_aimed() -> bool:
 	return health > 0 and not intangible and emerging <= 0.0
 
@@ -262,6 +277,13 @@ func _physics_process(delta: float) -> void:
 		return
 	delta = pending_physics_delta
 	pending_physics_delta = 0.0
+	if health <= 0:
+		attack_death_push_timer -= delta
+		_apply_attack_push_motion(delta)
+		if attack_death_push_timer <= 0.0:
+			queue_free()
+		return
+	_apply_attack_push_motion(delta)
 	var previous_frame := _redraw_frame()
 	var previous_angle := vehicle_angle
 	var difficulty_pressure: float = game.get_enemy_difficulty_pressure()
@@ -456,6 +478,12 @@ func _move_actor(step: Vector2) -> void:
 		var angle_delta := wrapf(applied_step.angle() - vehicle_angle, -PI, PI)
 		var max_turn := 5.2 * applied_step.length() / movement_speed
 		vehicle_angle += clampf(angle_delta, -max_turn, max_turn)
+
+func _apply_attack_push_motion(delta: float) -> void:
+	if attack_push_velocity.is_zero_approx():
+		return
+	_move_actor(attack_push_velocity * delta)
+	attack_push_velocity = attack_push_velocity.move_toward(Vector2.ZERO, ATTACK_PUSH_DECELERATION * delta)
 
 func _is_position_blocked(candidate: Vector2) -> bool:
 	if airborne or intangible:

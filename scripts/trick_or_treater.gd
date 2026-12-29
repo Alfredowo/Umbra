@@ -6,6 +6,10 @@ const UI_ATLAS := preload("res://assets/sprites/game-ui-atlas.webp")
 const ActorVisuals := preload("res://scripts/actor_visuals.gd")
 
 const WALK_SPEED := 34.0
+const ATTACK_PUSH_SPEED := 150.0
+const ATTACK_PUSH_DECELERATION := 850.0
+const ATTACK_PUSH_MAX_SPEED := 175.0
+const ATTACK_DEATH_PUSH_DURATION := 0.16
 const COLLISION_RADIUS := CityWorld.PLAYER_COLLISION_RADIUS
 const FOOT_OFFSET := CityWorld.PLAYER_FOOT_OFFSET
 const BLOCK_SIZE := 640.0
@@ -45,6 +49,8 @@ var retreat_target := Vector2.ZERO
 var waiting_for_player_to_clear_home := false
 var blocked_home_target := Vector2.ZERO
 var pending_physics_delta := 0.0
+var attack_push_velocity := Vector2.ZERO
+var attack_death_push_timer := 0.0
 var distant_physics_phase := 0
 
 func _ready() -> void:
@@ -208,6 +214,15 @@ func take_damage(amount: int) -> bool:
 	queue_redraw()
 	return health == 0
 
+func apply_attack_push(source_position: Vector2) -> void:
+	var push_direction := global_position - source_position
+	if push_direction.is_zero_approx():
+		return
+	attack_push_velocity = (attack_push_velocity + push_direction.normalized() * ATTACK_PUSH_SPEED).limit_length(ATTACK_PUSH_MAX_SPEED)
+
+func begin_attack_death_push() -> void:
+	attack_death_push_timer = ATTACK_DEATH_PUSH_DURATION
+
 func can_be_auto_aimed() -> bool:
 	return health > 0 and emerging_timer <= 0.0
 
@@ -215,10 +230,18 @@ func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
 	pending_physics_delta += game.get_world_delta(delta)
-	if not fleeing_home and game.should_defer_actor_physics(global_position, distant_physics_phase):
+	if health > 0 and not fleeing_home and game.should_defer_actor_physics(global_position, distant_physics_phase):
 		return
 	delta = pending_physics_delta
 	pending_physics_delta = 0.0
+	if health <= 0:
+		attack_death_push_timer -= delta
+		_apply_attack_push_motion(delta)
+		if attack_death_push_timer <= 0.0:
+			queue_free()
+		return
+	if not attack_push_velocity.is_zero_approx():
+		_apply_attack_push_motion(delta)
 	var previous_frame := _animation_frame()
 	var was_emerging := emerging_timer > 0.0
 	animation_time += delta * 1000.0
@@ -412,6 +435,16 @@ static func _mark_navigation_cells(grid: AStarGrid2D, bounds: Rect2, radius: flo
 			var cell := Vector2i(x, y)
 			if _obstacle_contains_foot(bounds, radius, grid.get_point_position(cell) + FOOT):
 				grid.set_point_solid(cell, true)
+
+func _apply_attack_push_motion(delta: float) -> void:
+	if attack_push_velocity.is_zero_approx():
+		return
+	var push_step := attack_push_velocity * delta
+	if not _blocked(global_position + push_step):
+		global_position += push_step
+	else:
+		attack_push_velocity = Vector2.ZERO
+	attack_push_velocity = attack_push_velocity.move_toward(Vector2.ZERO, ATTACK_PUSH_DECELERATION * delta)
 
 func _move_toward(target: Vector2, max_step: float) -> void:
 	if navigation == null:
