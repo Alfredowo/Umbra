@@ -60,6 +60,10 @@ func _initialize() -> void:
 	scene.player.health = 5
 	scene.player.invulnerability_timer = 0.0
 	specter._physics_process(0.01)
+	assert(scene.player.health == 5, "A specter should not damage beyond its sprite contact radius")
+	specter.position = scene.player.position + Vector2.RIGHT * 19.0
+	specter.contact_timer = 0.0
+	specter._physics_process(0.01)
 	assert(scene.player.health == 4)
 	assert(is_equal_approx(specter.contact_timer, 1.1))
 	specter._physics_process(0.2)

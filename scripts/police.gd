@@ -19,7 +19,6 @@ const MAP_EDGE_RADIUS := 15.0
 const FOOT_OFFSET := 14.0
 const ALERT_DISTANCE := 1280.0
 const RETURN_DISTANCE := 1920.0
-const CONTACT_DISTANCE := 52.0
 const CONTACT_COOLDOWN := 0.85
 const ATTACK_PUSH_SPEED := 150.0
 const ATTACK_PUSH_DECELERATION := 850.0
@@ -101,6 +100,7 @@ func configure_rank(selected_rank: String) -> void:
 	if rank_id == "officer":
 		contact_damage = 0
 	elif rank_id == "soldier":
+		contact_damage = 0
 		rank_label = "Soldado"
 		movement_speed = 74.0
 		max_health = 6
@@ -300,7 +300,7 @@ func _physics_process(delta: float) -> void:
 		moving = emerging <= 0.0
 		if moving:
 			_move_actor(to_player.normalized() * movement_speed * delta)
-		if emerging <= 0.0 and distance_to_player < 35.0 and contact_timer <= 0.0:
+		if emerging <= 0.0 and distance_to_player < _contact_distance() and contact_timer <= 0.0:
 			if player.take_hit(contact_damage):
 				game.on_player_hit()
 			contact_timer = 1.1
@@ -325,7 +325,7 @@ func _physics_process(delta: float) -> void:
 				game.move_enemy_with_collision(self, air_direction * current_movement_speed * delta)
 			vehicle_angle = rotate_toward(vehicle_angle, direction.angle(), 2.4 * delta)
 		elif vehicle_type == "mech":
-			moving = distance_to_player > 38.0 or game.enemy_actors_are_crowded(self)
+			moving = distance_to_player > _contact_distance() or game.enemy_actors_are_crowded(self)
 			if moving:
 				_move_actor(direction * current_movement_speed * delta)
 		elif rank_id == "alienTroop":
@@ -333,7 +333,7 @@ func _physics_process(delta: float) -> void:
 			if moving:
 				_move_actor(direction * current_movement_speed * delta)
 		else:
-			moving = distance_to_player > CONTACT_DISTANCE or game.enemy_actors_are_crowded(self)
+			moving = distance_to_player > _contact_distance() or game.enemy_actors_are_crowded(self)
 			if moving:
 				_move_actor(direction * current_movement_speed * delta)
 	else:
@@ -345,9 +345,8 @@ func _physics_process(delta: float) -> void:
 			_move_actor(patrol_direction * current_movement_speed * delta)
 		else:
 			_choose_patrol_target()
-	var contact_distance := 35.0 if airborne else CONTACT_DISTANCE
-	if rank_id != "alienTroop" and vehicle_type not in ["mech", "ufo"] and not airborne and distance_to_player < contact_distance and contact_timer <= 0.0:
-		if contact_damage > 0 and player.take_hit(contact_damage):
+	if rank_id != "alienTroop" and vehicle_type not in ["mech", "ufo"] and not airborne and contact_damage > 0 and distance_to_player < _contact_distance() and contact_timer <= 0.0:
+		if player.take_hit(contact_damage):
 			game.on_player_hit()
 		contact_timer = CONTACT_COOLDOWN
 	if alerted:
@@ -379,7 +378,7 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 func _process_mech_attack(delta: float, distance_to_player: float) -> void:
-	if distance_to_player < 52.0 and fire_cooldown <= 0.0:
+	if distance_to_player < _contact_distance() and fire_cooldown <= 0.0:
 		if player.take_hit(contact_damage):
 			game.on_player_hit()
 		fire_cooldown = 0.85
@@ -438,6 +437,10 @@ func _process_ufo_attack(delta: float, distance_to_player: float) -> void:
 		dash_timer = 0.55
 		ufo_windup = 0.62
 		fire_cooldown = fire_rate / game.get_enemy_difficulty_pressure()
+
+func _contact_distance() -> float:
+	var sprite_radius := ActorVisuals.vehicle_sprite_size(vehicle_type).x * 0.5 if vehicle_type != "" else actor_sprite_size(kind, rank_id).x * 0.5
+	return sprite_radius + CityWorld.PLAYER_COLLISION_RADIUS
 
 func _process_alien_troop_attack(to_player: Vector2, distance_to_player: float) -> void:
 	if distance_to_player < weapon_range and fire_cooldown <= 0.0:
