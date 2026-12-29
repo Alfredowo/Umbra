@@ -54,41 +54,27 @@ La llama del soldado exotraje ajusta su dirección a un máximo de **1.6 rad/s**
 ### Puntaje y drops de enemigos
 
 - Puntaje total: `score_nuevo = score_actual + recompensa_del_enemigo`.
-- El **rango** es el nivel numérico asignado a cada enemigo en la progresión (Policía = **0**, Soldado = **1**, Patrulla = **2**, y así sucesivamente). Las probabilidades normales son independientes y se calculan con ese nivel. La tabla muestra los porcentajes base; el drop de arma puede subir **10 puntos porcentuales por cada fallo consecutivo**, hasta **100%** tras 8 fallos. Ese aumento solo se aplica a enemigos con arma propia y mientras el jugador no posea armas de fuego; el cuchillo no cuenta. El contador se reinicia al caer un arma o al empezar la partida.
+- El **rango** es el nivel numérico asignado a cada enemigo en la progresión (Policía = **0**, Soldado = **1**, Patrulla = **2**, y así sucesivamente).
 
-| Enemigo (rango) | Drop de arma | Munición o fallback si no hay arma elegible | Botiquín | Chaleco |
-| --- | --- | --- | ---: | ---: |
-| Niño | Navaja **14%** | — | — | — |
-| Policía (**0**) | Pistola **28%** | **32%**; si no hay elegibles, pistola | **18%** | **10%** |
-| Soldado (**1**) | Escopeta **31.5%** | **37.5%**; si no hay elegibles, escopeta | **22%** | **12.5%** |
-| Patrulla (**2**) | **35%**; si cae, **50%** pistola / **50%** escopeta | **43%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **26%** | **15%** |
-| Camioneta (**3**) | Ametralladora **38.5%** | **48.5%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **30%** | **17.5%** |
-| Tanque (**4**) | Bazuca **42%** | **54%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **34%** | **20%** |
-| Helicóptero (**5**) | Ametralladora **45.5%** | **59.5%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **38%** | **22.5%** |
-| Soldado exotraje (**6**) | Lanzallamas **100%** | **65%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **42%** | **25%** |
-| Robot (**7**) | Láser **100%** | **70.5%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **46%** | **27.5%** |
-| OVNI (**8**) | — | — | — | — |
-| Espectro (**9**) | — | — | — | — |
-| Tropa alienígena (**0**) | — | — | — | — |
+| Enemigo (rango) | Drop de arma | Munición o fallback si no hay arma elegible | Botiquín | Chaleco | Dulce normal | Inyección de Ultra Instinto | Granada |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Niño | Navaja **14%** | — | — | — | **68%** | **12%** | — |
+| Policía (**0**) | Pistola **28%** | **32%**; si no hay elegibles, pistola | **18%** | **10%** | **8%** | — | — |
+| Soldado (**1**) | Escopeta **31.5%** | **37.5%**; si no hay elegibles, escopeta | **22%** | **12.5%** | **14%** | — | — |
+| Patrulla (**2**) | **35%**; si cae, **50%** pistola / **50%** escopeta | **43%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **26%** | **15%** | **24%** | **6%** | **26%** |
+| Camioneta (**3**) | Ametralladora **38.5%** | **48.5%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **30%** | **17.5%** | **25.2%** | **7.3%** | **30%** |
+| Tanque (**4**) | Bazuca **42%** | **54%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **34%** | **20%** | **26.25%** | **8.75%** | **34%** |
+| Helicóptero (**5**) | Ametralladora **45.5%** | **59.5%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **38%** | **22.5%** | **27.2%** | **10.3%** | **38%** |
+| Soldado exotraje (**6**) | Lanzallamas **100%** | **65%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **42%** | **25%** | **28%** | **12%** | **42%** |
+| Robot (**7**) | Láser **100%** | **70.5%**; si no hay elegibles, pistola o escopeta al **50%** cada una | **46%** | **27.5%** | **28%** | **12%** | **46%** |
+| OVNI (**8**) | — | — | — | — | **28%** | **12%** | **50%** |
+| Espectro (**9**) | — | — | — | — | — | — | — |
+| Tropa alienígena (**0**) | — | — | — | — | **8%** | — | — |
 
+- Las probabilidades son independientes: pueden aparecer varios tipos de drop en una baja. El drop de arma puede subir **10 puntos porcentuales por cada fallo consecutivo**, hasta **100%** tras 8 fallos. Ese aumento solo se aplica a enemigos con arma propia y mientras el jugador no posea armas de fuego; el cuchillo no cuenta. El contador se reinicia al caer un arma o al empezar la partida.
 - El drop de munición solo puede elegir armas que ya posee el jugador: pistola, escopeta, bazuca, granadas y ametralladora; el exotraje también puede elegir combustible de lanzallamas si el jugador ya posee uno. El láser queda excluido. Si el sorteo de munición tiene éxito pero no hay armas elegibles, entrega un arma con su carga inicial en vez de munición para un arma no poseída. Las cantidades son **8** balas de pistola, **5** cartuchos de escopeta, **3** cohetes, **2** granadas, **30** balas de ametralladora o **50** unidades de combustible. El OVNI y las tropas alienígenas no sueltan munición, botiquines ni chalecos.
 - Al recoger el chaleco, el jugador obtiene **3 cargas**; cada impacto consume una carga y absorbe el golpe por completo; la vida solo recibe daño cuando el chaleco ya no tiene cargas. Se muestran como iconos de chaleco junto a los corazones. Si ya tiene las tres cargas, el chaleco permanece en el suelo y los iconos vibran al acercarse; si el daño queda en cero, el impacto activa la misma invulnerabilidad temporal de **1.1 s**. Al morir, se descartan las cargas restantes para que no aparezcan como protección disponible en la pantalla final.
-- Enemigos con lógica de drops de vehículo (Patrulla, Camioneta, Tanque, Helicóptero, exotraje, Robot y OVNI) pueden dejar un dulce normal o una inyección de Ultra Instinto, según las probabilidades de la tabla siguiente. También pueden dejar una granada. Desde la Patrulla, se sortea además un dulce adicional. Cada granada desbloquea el arma si aún no se posee y añade **2 cargas**.
+- En vehículos, el dulce normal o la inyección se sortean como un drop principal con probabilidad `min(40%, 30% + 2.5% × (rango - 2))`; la inyección queda limitada a **12%** y el resto de esa probabilidad corresponde al dulce normal. La granada se sortea por separado. La probabilidad de dulce normal para unidades que no son vehículos usa `min(50%, 8% + 6% × rango)`. El Espectro no suelta ningún objeto. El OVNI libera siempre **3 tropas alienígenas** y deja una carga de onda; las tropas conservan su probabilidad de dulce normal, pero no sueltan munición, botiquines ni chalecos.
 
-| Enemigo | Dulce normal | Inyección de Ultra Instinto | Dulce adicional | Granada |
-| --- | ---: | ---: | ---: | ---: |
-| Niño | **68%** | **12%** | — | — |
-| Policía (**0**) | **8%** | — | — | — |
-| Soldado (**1**)| **14%** | — | — | — |
-| Patrulla (**2**) | **24%** | **6%** | **10%** | **26%** |
-| Camioneta (**3**) | **25.2%** | **7.3%** | **15%** | **30%** |
-| Tanque (**4**) | **26.25%** | **8.75%** | **20%** | **34%** |
-| Helicóptero (**5**) | **27.2%** | **10.3%** | **25%** | **38%** |
-| Soldado exotraje (**6**) | **28%** | **12%** | **30%** | **42%** |
-| Robot (**7**) | **28%** | **12%** | **35%** | **46%** |
-| OVNI (**8**) | **28%** | **12%** | **40%** | **50%** |
-| Espectro (**9**) | — | — | — | — |
-| Tropa alienígena (**0**) | **8%** | — | — | — |
-
-- En vehículos, el dulce normal o la inyección se sortean como un drop principal con probabilidad `min(40%, 30% + 2.5% × (rango - 2))`; la inyección queda limitada a **12%** y el resto de esa probabilidad corresponde al dulce normal. El dulce adicional y la granada se sortean por separado. La probabilidad de dulce normal para unidades que no son vehículos usa `min(50%, 8% + 6% × rango)`. Así, ningún enemigo supera el **80%** total de drop de dulce o inyección de los niños; incluso con el drop adicional, el máximo posible para un vehículo es **64%**. El Espectro no suelta ningún objeto. El OVNI libera siempre **3 tropas alienígenas** y deja una carga de onda; las tropas conservan su probabilidad de dulce normal, pero no sueltan munición, botiquines ni chalecos.
-- Los drops duran **30 s** y se recogen automáticamente a menos de **27 unidades** del jugador. Las probabilidades son independientes: pueden aparecer varios tipos en una baja.
+- En vehículos, el dulce normal o la inyección se sortean como un drop principal con probabilidad `min(40%, 30% + 2.5% × (rango - 2))`; la inyección queda limitada a **12%** y el resto de esa probabilidad corresponde al dulce normal. La granada se sortea por separado. La probabilidad de dulce normal para unidades que no son vehículos usa `min(50%, 8% + 6% × rango)`. El Espectro no suelta ningún objeto. El OVNI libera siempre **3 tropas alienígenas** y deja una carga de onda; las tropas conservan su probabilidad de dulce normal, pero no sueltan munición, botiquines ni chalecos.
+- Los drops duran **30 s** y se recogen automáticamente a menos de **27 unidades** del jugador.

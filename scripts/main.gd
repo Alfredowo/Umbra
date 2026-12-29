@@ -2416,9 +2416,6 @@ static func get_candy_drop_chance(rank_tier: int) -> float:
 static func get_vehicle_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.40, 0.30 + maxi(0, rank_tier - 2) * 0.025)
 
-static func get_second_candy_drop_chance(rank_tier: int) -> float:
-	return 0.0 if rank_tier < 2 else minf(0.40, 0.10 + (rank_tier - 2) * 0.05)
-
 static func get_focus_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.30, 0.15 + maxi(0, rank_tier) * 0.025)
 
@@ -3416,8 +3413,6 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 							_spawn_candy_pickup(target.global_position + Vector2(0, 14))
 					if rng.randf() < get_grenade_drop_chance(rank_tier):
 						_spawn_weapon_pickup(5, target.global_position + Vector2(14, -10), 2)
-					if rng.randf() < get_second_candy_drop_chance(rank_tier):
-						_spawn_candy_pickup(target.global_position + Vector2(14, 14))
 				elif rng.randf() < get_candy_drop_chance(rank_tier):
 					_spawn_candy_pickup(target.global_position + Vector2(0, 14))
 		if target.get("kind") == "kid":

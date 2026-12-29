@@ -101,9 +101,6 @@ export function getCityPatrolTarget(score) {
   const quota = getCityPatrolQuota(score);
   return quota ? CITY_PATROL_COLUMNS * CITY_PATROL_ROWS * quota : score >= 1500 ? 24 : INITIAL_CITY_PATROL_COUNT;
 }
-export function secondCandyDropChance(tier) {
-  return tier < 2 ? 0 : Math.min(.4, .1 + (tier - 2) * .05);
-}
 function choosePoliceRank(score, allowMech = true, allowUfo = false, allowSpecter = false) {
   const available = getAvailableEnemyRanks(score, allowMech, allowUfo, allowSpecter);
   const weightTotal = available.reduce((total, rank) => total + rank.weight, 0);
@@ -516,7 +513,6 @@ function hitEnemy(s, e, damage, canHitIntangible = false) {
       const specialCandyChance = Math.min(.3, .15 + tier * .025);
       drop(s, Math.random() < specialCandyChance ? 'focusCandy' : 'candy', e.x, e.y + 14);
       if (Math.random() < Math.min(.5, .18 + tier * .04)) drop(s, 'grenade', e.x + 14, e.y - 10);
-      if (Math.random() < secondCandyDropChance(tier)) drop(s, 'candy', e.x + 14, e.y + 14);
     } else if (Math.random() < Math.min(.65, .12 + tier * .09)) drop(s, 'candy', e.x, e.y + 14);
     tell(s, '+ ' + reward + ' · ' + e.rankLabel.toUpperCase());
   }
@@ -819,7 +815,7 @@ function updateAutoAim(s, input) {
   }
   let target = null, targetDistance = Infinity;
   for (const enemy of s.enemies) {
-    if (enemy.intangible || enemy.hide || enemy.emerging > 0 || Math.abs(enemy.x - view.x) > s.viewport.width / 2 || Math.abs(enemy.y - view.y) > s.viewport.height / 2) continue;
+    if (enemy.hide || enemy.emerging > 0 || Math.abs(enemy.x - view.x) > s.viewport.width / 2 || Math.abs(enemy.y - view.y) > s.viewport.height / 2) continue;
     const candidateDistance = distance(p, enemy);
     if (candidateDistance < targetDistance) { target = enemy; targetDistance = candidateDistance }
   }
@@ -1035,7 +1031,7 @@ export function stepGame(s, input, dt) {
         const targetDistance = distance(target, b), radius = actorRadius(target);
         if (targetDistance + radius < previousRadius || targetDistance - radius > b.radius) continue;
         b.hitEnemies.add(target);
-        if (b.owner === 'player') hitEnemy(s, target, b.damage, target.intangible);
+        if (b.owner === 'player') hitEnemy(s, target, b.damage);
       }
       if (b.radius >= b.maxRadius) s.shots.splice(i, 1);
       continue;

@@ -1,20 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_RANKS, KID_POINTS, getAvailableEnemyRanks, createKidMonsterVariants, createGame, startGame, stepGame, awakenPolice, INITIAL_CITY_PATROL_COUNT, REINFORCEMENT_SCORE_STEP, shouldCallReinforcement, activePoliceLimit, getCityPatrolQuota, getCityPatrolTarget, shouldPursuePolice, secondCandyDropChance } from '../js/game.js';
+import { ENEMY_RANKS, KID_POINTS, getAvailableEnemyRanks, createKidMonsterVariants, createGame, startGame, stepGame, awakenPolice, INITIAL_CITY_PATROL_COUNT, REINFORCEMENT_SCORE_STEP, shouldCallReinforcement, activePoliceLimit, getCityPatrolQuota, getCityPatrolTarget, shouldPursuePolice } from '../js/game.js';
 import { MAP, blocked, segmentIntersectsBuilding } from '../js/world.js';
 import { createWorld } from '../js/world.js';
 
 test('children give fewer points than police', () => {
   assert.equal(KID_POINTS, 50);
   assert.ok(KID_POINTS < ENEMY_RANKS.find(rank => rank.id === 'officer').points);
-});
-
-test('second candy chance rises by enemy rank from Patrol and caps at forty percent', () => {
-  assert.equal(secondCandyDropChance(1), 0);
-  assert.equal(secondCandyDropChance(2), .1);
-  assert.ok(Math.abs(secondCandyDropChance(3) - .15) < Number.EPSILON * 2);
-  assert.equal(secondCandyDropChance(4), .2);
-  assert.equal(secondCandyDropChance(8), .4);
 });
 
 test('the opening ranks unlock gradually and without a sergeant', () => {
@@ -201,4 +193,17 @@ test('auto-aim keeps selecting the nearest visible enemy', () => {
   stepGame(state, { autoAim: true }, .01);
   assert.equal(state.autoAimTarget, near);
   assert.ok(state.player.fx > .99);
+});
+
+test('auto-aim tracks specters while player shots leave them unharmed', () => {
+  const state = createGame(createWorld());
+  startGame(state, { testMode: true });
+  const specter = { kind: 'specter', rankId: 'specter', x: state.player.x + 100, y: state.player.y, hp: 1, maxHp: 1, speed: 34, emerging: 0, hide: 0, intangible: true, vehicleType: 'specter' };
+  state.player.weapon = 2; state.player.owned[2] = true; state.player.ammo[2] = 2;
+  state.enemies.push(specter);
+  stepGame(state, { autoAim: true, attack: true }, .01);
+  assert.equal(state.autoAimTarget, specter);
+  assert.ok(state.player.fx > .99);
+  for (let i = 0; i < 80; i++) stepGame(state, { autoAim: true }, .05);
+  assert.equal(specter.hp, 1);
 });

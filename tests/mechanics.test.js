@@ -526,7 +526,7 @@ test('bazooka pickups and ammo drops grant three rockets', () => {
   assert.equal(p.ammo[4], 3);
 });
 
-test('patrols can drop shotguns and patrols or vans can drop a second candy', () => {
+test('patrols can drop shotguns and vehicles drop at most one candy', () => {
   const patrolState = newTestGame(), patrolPlayer = patrolState.player;
   patrolPlayer.owned.fill(false); patrolPlayer.owned[0] = true; patrolPlayer.ammo.fill(0); patrolPlayer.candy = 0;
   patrolState.alerted = true;
@@ -537,7 +537,7 @@ test('patrols can drop shotguns and patrols or vans can drop a second candy', ()
   }, [0, 0, 0, 0, 0, 0, .25, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(patrolPlayer.owned[3], true);
   assert.equal(patrolPlayer.ammo[3], 5);
-  assert.ok(patrolState.drops.some(drop => drop.type === 'candy'));
+  assert.equal(patrolState.drops.filter(drop => drop.type === 'candy' || drop.type === 'focusCandy').length, 1);
 
   const vanState = newTestGame(), vanPlayer = vanState.player;
   vanPlayer.candy = 0;
@@ -547,7 +547,7 @@ test('patrols can drop shotguns and patrols or vans can drop a second candy', ()
     hp: 1, maxHp: 1, speed: 0, points: 2200, weaponIndex: 6, vehicleType: 'van', airborne: false,
     cool: 100, fireRate: 1, shotSpeed: 370, shotDamage: 1, contactDamage: 0, windup: 0, angle: 0
   });
-  assert.ok(vanState.drops.some(drop => drop.type === 'candy'));
+  assert.equal(vanState.drops.filter(drop => drop.type === 'candy' || drop.type === 'focusCandy').length, 1);
 });
 
 test('a vest absorbs one hit and invulnerability blocks an immediate second hit', () => {

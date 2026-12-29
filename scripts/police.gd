@@ -267,7 +267,7 @@ func begin_attack_death_push() -> void:
 	attack_death_push_timer = ATTACK_DEATH_PUSH_DURATION
 
 func can_be_auto_aimed() -> bool:
-	return health > 0 and not intangible and emerging <= 0.0
+	return health > 0 and emerging <= 0.0
 
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:

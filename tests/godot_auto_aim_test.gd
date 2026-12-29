@@ -48,6 +48,21 @@ func _initialize() -> void:
 	scene._sync_aim_cursor()
 	var expected_cursor_position: Vector2 = scene.get_viewport().get_canvas_transform() * near.global_position - scene.aim_cursor.size / 2.0
 	assert(scene.aim_cursor.position.is_equal_approx(expected_cursor_position), "The aim cursor should follow the auto-aim target")
+	var specter := PoliceScript.new()
+	specter.city_world = scene.city
+	specter.player = player
+	specter.game = scene
+	specter.configure_rank("specter")
+	specter.emerging = 0.0
+	specter.position = player.position + Vector2(30.0, 0.0)
+	scene.add_child(specter)
+	scene.police.append(specter)
+	scene._update_auto_aim()
+	assert(scene.auto_aim_target == specter, "Auto-aim should track the closest specter")
+	assert(specter.health == 1, "Tracking a specter must not damage it")
+	scene.police.erase(specter)
+	specter.queue_free()
+	scene._update_auto_aim()
 	scene._set_graphics_setting("resolution_scale", 0.75)
 	scene._sync_aim_cursor()
 	var scaled_expected_cursor_position: Vector2 = scene.get_viewport().get_canvas_transform() * near.global_position - scene.aim_cursor.size * 0.75 / 2.0
