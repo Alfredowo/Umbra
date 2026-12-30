@@ -176,6 +176,26 @@ static func actor_visual_foot_offset(actor: Node2D) -> float:
 static func actor_depth_y(actor: Node2D) -> float:
 	return actor.global_position.y + actor_visual_foot_offset(actor)
 
+func world_actor_depth_y(actor: Node2D) -> float:
+	var depth_y := actor_depth_y(actor)
+	var vehicle_type: Variant = actor.get("vehicle_type")
+	var half_width := VEHICLE_OCCLUSION_HALF_WIDTH if vehicle_type != null and vehicle_type != "" and vehicle_type != "specter" else PEDESTRIAN_OCCLUSION_HALF_WIDTH
+	var actor_kind: Variant = actor.get("kind")
+	var rank_id: Variant = actor.get("rank_id")
+	var is_pedestrian: bool = actor_kind == "kid" or (rank_id != null and (vehicle_type == "" or vehicle_type == "specter"))
+	var position := actor.global_position
+	var first_column := clampi(floori((position.x - half_width) / BLOCK_SIZE), 0, CITY_COLUMNS - 1)
+	var last_column := clampi(floori((position.x + half_width) / BLOCK_SIZE), 0, CITY_COLUMNS - 1)
+	var first_row := clampi(floori((position.y - 64.0) / BLOCK_SIZE), 0, CITY_ROWS - 1)
+	var last_row := clampi(floori((position.y + 64.0) / BLOCK_SIZE), 0, CITY_ROWS - 1)
+	for row in range(first_row, last_row + 1):
+		for column in range(first_column, last_column + 1):
+			for entry in buildings_by_block.get(Vector2i(column, row), []):
+				var building: Rect2 = entry["rect"]
+				if building_occludes_actor(depth_y, position.x, half_width, building, is_pedestrian, true, depth_y):
+					depth_y = minf(depth_y, float(roof_occluder_depth(building) - 1))
+	return depth_y
+
 static func world_object_is_always_front(object: Node2D) -> bool:
 	if object.get("airborne") == true or object.get("owner_type") == "ufo" or object.get("always_front") == true:
 		return true
@@ -184,6 +204,23 @@ static func world_object_is_always_front(object: Node2D) -> bool:
 		return true
 	var object_script: Variant = object.get_script()
 	return object_script is Script and object_script.resource_path.ends_with("/alien_bolt.gd")
+
+func world_object_depth_y(object: Node2D) -> float:
+	var depth_y := object.global_position.y
+	if world_object_is_always_front(object):
+		return depth_y
+	var bounds := world_object_bounds(object)
+	var first_column := clampi(floori(bounds.position.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1)
+	var last_column := clampi(floori(bounds.end.x / BLOCK_SIZE), 0, CITY_COLUMNS - 1)
+	var first_row := clampi(floori(bounds.position.y / BLOCK_SIZE), 0, CITY_ROWS - 1)
+	var last_row := clampi(floori(bounds.end.y / BLOCK_SIZE), 0, CITY_ROWS - 1)
+	for row in range(first_row, last_row + 1):
+		for column in range(first_column, last_column + 1):
+			for entry in buildings_by_block.get(Vector2i(column, row), []):
+				var building: Rect2 = entry["rect"]
+				if world_object_intersects_building(object, building) and depth_y <= building.end.y:
+					depth_y = minf(depth_y, float(roof_occluder_depth(building) - 1))
+	return depth_y
 
 static func world_object_intersects_building(object: Node2D, building: Rect2) -> bool:
 	var radius_value: Variant = object.get("radius")
@@ -460,7 +497,7 @@ func update_roof_occlusion(actors: Array[Node2D], view_rect: Rect2) -> void:
 			for column in range(first_column, last_column + 1):
 				for entry in buildings_by_block.get(Vector2i(column, row), []):
 					var building: Rect2 = entry["rect"]
-					var behind_building := building_occludes_actor(foot_y, position.x, half_width, building, is_pedestrian, not is_actor, occlusion_y)
+					var behind_building := building_occludes_actor(foot_y, position.x, half_width, building, is_pedestrian, true, occlusion_y)
 					if not is_actor and not behind_building:
 						behind_building = world_object_intersects_building(actor, building)
 					if view_rect.intersects(roof_occlusion_rect(building)) and behind_building and not occluding.has(entry):

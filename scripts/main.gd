@@ -464,7 +464,7 @@ func _sync_world_depths(view_rect: Rect2) -> void:
 		if not nearby_bounds.has_point(position):
 			continue
 		visible_actors.append(actor)
-		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(CityWorld.actor_depth_y(actor)), 0, 4095)
+		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(city.world_actor_depth_y(actor)), 0, 4095)
 		if actor.z_index != depth:
 			actor.z_index = depth
 	var occlusion_objects: Array[Node2D] = visible_actors.duplicate()
@@ -503,7 +503,7 @@ func _collect_world_occlusion_objects(parent: Node, bounds: Rect2, output: Array
 			collected[child] = true
 			output.append(child)
 			if parent == self and child.get("health") == null:
-				child.z_index = 4096 if CityWorld.world_object_is_always_front(child) else clampi(floori(child.global_position.y), 0, 4095)
+				child.z_index = 4096 if CityWorld.world_object_is_always_front(child) else clampi(floori(city.world_object_depth_y(child)), 0, 4095)
 		if child.get("health") != null:
 			continue
 		_collect_world_occlusion_objects(child, bounds, output, collected)

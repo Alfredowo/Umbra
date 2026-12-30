@@ -65,6 +65,12 @@ func _initialize() -> void:
 	scene.player.position.y = occluder_rect.position.y - 12.0 + 10.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(occluder.visible)
+	scene.player.position.y = occluder_rect.position.y + 100.0
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(occluder.visible and scene.player.z_index < occluder.z_index, "The player must stay behind the facade across the full roof depth")
+	scene.player.position.y = occluder_rect.end.y + 20.0
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(not occluder.visible, "The facade must stop covering the player after they leave the roof")
 	# South of the house: the player is in front and nothing covers them.
 	scene.player.position = Vector2(occluder_rect.get_center().x, occluder_rect.end.y + 200.0)
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
@@ -100,10 +106,10 @@ func _initialize() -> void:
 	assert(mech.z_index < occluder.z_index)
 	mech.global_position.y = occluder_rect.position.y + 4.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
-	assert(not occluder.visible, "The robot must render in front once its feet cross the facade depth line")
+	assert(occluder.visible and mech.z_index < occluder.z_index, "The robot must stay behind the facade while crossing the roof")
 	mech.global_position.y = occluder_rect.position.y + CityWorld.BUILDING_COLLISION_TOP_OFFSET + 1.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
-	assert(not occluder.visible, "The robot must move in front after its center crosses the wall depth line")
+	assert(occluder.visible and mech.z_index < occluder.z_index, "The robot must stay behind the facade throughout the roof interior")
 	for enemy_id in ["soldier", "patrol", "van", "tank", "exosuit"]:
 		assert(scene.spawn_test_enemies(enemy_id, 1) == 1)
 		var ground_actor = scene.police.back()
@@ -195,7 +201,7 @@ func _initialize() -> void:
 	scene._sync_world_depths(Rect2(0, 0, 640, 480))
 	assert(officer.z_index == old_depth)
 	scene._sync_world_depths(Rect2(2800, 2100, 640, 480))
-	assert(officer.z_index == 2420)
+	assert(officer.z_index == floori(scene.city.world_actor_depth_y(officer)))
 	scene.player.position = Vector2(100, 100)
 	var player_bullet: Node2D = load("res://scripts/player_projectile.gd").new()
 	var enemy_bullet: Node2D = load("res://scripts/enemy_projectile.gd").new()
@@ -224,6 +230,7 @@ func _initialize() -> void:
 	generic_world_object.global_position = player_bullet.global_position
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(occluder.visible, "Every visible world object behind a house must activate facade occlusion")
+	assert(generic_world_object.z_index < occluder.z_index, "Objects overlapping a roof must sort behind its facade")
 	player_bullet.global_position.y = occluder_rect.position.y + 100.0
 	enemy_bullet.global_position.y = occluder_rect.position.y + 100.0
 	beam.global_position.y = occluder_rect.end.y + 200.0

@@ -402,6 +402,8 @@ Registrar también el nombre de la GPU que muestra Windows. La lectura del menú
 | Inicio y pausa de `js/main.js` | `scripts/main.gd` |
 | `assets/sprites/` | Reutilizados desde el proyecto raíz |
 
+En Godot, actores y objetos que cruzan una casa se ordenan detrás de su fachada mientras su profundidad visual siga dentro del techo. La versión web conserva su orden de dibujo existente, por lo que esta diferencia es esperada.
+
 ## Validación
 
 Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr cada prueba con `godot --headless --path . --script res://tests/<nombre>.gd` para todos los archivos `tests/godot_*_test.gd`. Abrir el proyecto de escritorio con `godot --path .` y compilar Windows con `export-windows.bat`.
