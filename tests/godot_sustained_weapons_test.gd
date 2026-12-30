@@ -88,10 +88,13 @@ func _initialize() -> void:
 	scene.player.aim_direction = Vector2.RIGHT
 	assert(scene.player.ammo[8] == 49)
 	assert(scene.player_flame != null)
+	scene.player_flame._process(0.0)
+	assert(is_equal_approx(scene.player_flame.active_range, 130.0), "La primera llamarada debe salir con alcance completo")
+	assert(flame_target.health == 8, "El primer impacto de fuego debe ser instantáneo")
 	scene.player_flame._process(0.12)
 	assert(is_equal_approx(scene.player_flame.active_range, 130.0))
 	assert(is_equal_approx(scene.player_flame.visual_range, 112.0))
-	assert(flame_target.health == 8)
+	assert(flame_target.health == 6)
 	var flame_house: Rect2 = scene.city.buildings[0]["rect"]
 	flame_target.global_position = Vector2(flame_house.end.x + 40.0, flame_house.position.y + 10.0)
 	flame_target.health = 10

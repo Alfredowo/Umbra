@@ -34,21 +34,19 @@ func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
 	delta = game.get_world_delta(delta)
+	var explosive := explosion_radius > 0.0
 	var step_distance := velocity.length() * delta
-	if max_range >= 0.0:
+	if max_range >= 0.0 and not explosive:
 		step_distance = minf(step_distance, max_range - distance_travelled)
-	if step_distance <= 0.0:
+	if step_distance <= 0.0 and not explosive:
 		game.remove_enemy_projectile(self)
 		return
 	var start := global_position
 	var finish := start + velocity.normalized() * step_distance
 	distance_travelled += step_distance
 	game.resolve_enemy_projectile(self, start, finish)
-	if game.enemy_projectiles.has(self) and max_range >= 0.0 and distance_travelled >= max_range:
-		if explosion_radius > 0.0:
-			game.detonate_enemy_projectile(self, finish)
-		else:
-			game.remove_enemy_projectile(self)
+	if game.enemy_projectiles.has(self) and max_range >= 0.0 and distance_travelled >= max_range and not explosive:
+		game.remove_enemy_projectile(self)
 
 static func sprite_index(is_machine: bool, is_rocket: bool) -> int:
 	return 5 if is_machine else (7 if is_rocket else 1)

@@ -6,9 +6,9 @@ const KidScript := preload("res://scripts/trick_or_treater.gd")
 const PoliceScript := preload("res://scripts/police.gd")
 
 func _initialize() -> void:
-	assert(MainScript.initial_kid_group_count(0.0) == 1)
-	assert(MainScript.initial_kid_group_count(0.5) == 2)
-	assert(MainScript.initial_kid_group_count(0.85) == 3)
+	assert(MainScript.initial_kid_group_count(0.0) == 2)
+	assert(MainScript.initial_kid_group_count(0.5) == 3)
+	assert(MainScript.initial_kid_group_count(0.85) == 4)
 	assert(MainScript.initial_kid_group_size(0.0) == 1)
 	assert(MainScript.initial_kid_group_size(0.03) == 2)
 	assert(MainScript.initial_kid_group_size(0.45) == 3)

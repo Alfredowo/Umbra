@@ -35,6 +35,17 @@ func _initialize() -> void:
 	assert(not city.is_pedestrian_position_blocked(lamp_house_gap))
 	assert(not kid._blocked(lamp_house_gap))
 	assert(not police._is_position_blocked(lamp_house_gap))
+	var found_clear_lamp_path := false
+	for lamp in city.lamps:
+		var lamp_player_position: Vector2 = lamp + Vector2(0, CityScript.LAMP_BASE_OFFSET - CityScript.PLAYER_FOOT_OFFSET)
+		if _reference_blocked(city, lamp_player_position):
+			continue
+		assert(not city.is_position_blocked(lamp_player_position), "Las farolas ya no deben bloquear al jugador")
+		assert(not city.is_pedestrian_position_blocked(lamp_player_position), "Las farolas ya no deben bloquear a peatones")
+		assert(not city.is_actor_position_blocked(lamp_player_position, 0.0, 21.0, 21.0, 0.0, 0.0), "Las farolas ya no deben bloquear vehículos")
+		found_clear_lamp_path = true
+		break
+	assert(found_clear_lamp_path, "Debe existir una farola libre de colisión con el espacio alrededor despejado")
 	assert(kid._direct_path_is_clear(Vector2(205, 220), Vector2(205, 310)), "Child navigation should fit through the lamp and house gap")
 	kid.position = Vector2(215, 263)
 	var crowd_neighbor := Node2D.new()
@@ -66,11 +77,6 @@ func _reference_blocked(city, position: Vector2) -> bool:
 	for entry in city.buildings:
 		var bounds: Rect2 = CityScript.building_collision_rect(entry["rect"])
 		if CityScript.circle_intersects_rect(foot, 5.0, bounds):
-			return true
-	for lamp in city.lamps:
-		var center: Vector2 = lamp + Vector2(0, 21)
-		var bounds := Rect2(center - Vector2(11, 11), Vector2(22, 22))
-		if bounds.has_point(foot):
 			return true
 	return false
 

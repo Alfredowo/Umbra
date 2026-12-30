@@ -84,6 +84,7 @@ func _initialize() -> void:
 	assert(is_zero_approx(helicopter.rocket_windup))
 	var launch_position: Vector2 = helicopter.global_position
 	var rocket_spawn_position := launch_position
+	var launch_fire_cooldown: float = helicopter.fire_cooldown
 	helicopter._physics_process(0.01)
 	assert(helicopter.global_position.distance_to(launch_position) > 0.0, "El helicóptero debe volver a moverse después del lanzamiento")
 	var rocket = scene.enemy_projectiles[0]
@@ -93,8 +94,9 @@ func _initialize() -> void:
 	assert(not rocket.collides_with_buildings)
 	assert(is_equal_approx(rocket.velocity.length(), 330.0))
 	assert(is_equal_approx(rocket.max_range, rocket_spawn_position.distance_to(Vector2(1000, 200))))
-	assert(helicopter.fire_cooldown >= 0.62 + helicopter.fire_rate / pressure)
-	assert(helicopter.fire_cooldown <= 0.62 + (helicopter.fire_rate + 0.25) / pressure)
+	assert(launch_fire_cooldown >= 0.62 + helicopter.fire_rate / pressure)
+	assert(launch_fire_cooldown <= 0.62 + (helicopter.fire_rate + 0.25) / pressure)
+	assert(is_equal_approx(helicopter.fire_cooldown, launch_fire_cooldown - 0.01), "La espera de disparo debe avanzar durante el siguiente paso de física")
 	scene.player.owns_weapons[6] = true
 	scene.next_reinforcement_score = 100000
 	helicopter.health = 1

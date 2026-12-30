@@ -470,7 +470,7 @@ func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_pl
 			game.spawn_enemy_projectile(global_position, direction, shot_speed * sqrt(game.get_enemy_difficulty_pressure()), shot_damage, -1.0, false, true, 0.0, false, self)
 			fire_cooldown = (fire_rate + game.rng.randf_range(0.0, 0.25)) / game.get_enemy_difficulty_pressure() + 0.62
 
-func _move_actor(step: Vector2) -> void:
+func _move_actor(step: Vector2, face_movement := true) -> void:
 	var start_position: Vector2 = global_position
 	var applied_step: Vector2 = game.move_enemy_with_collision(self, step) if game != null else step
 	if game == null:
@@ -481,7 +481,7 @@ func _move_actor(step: Vector2) -> void:
 		if not _is_position_blocked(next_y):
 			global_position = next_y
 		applied_step = global_position - start_position
-	if vehicle_type != "" and applied_step.length_squared() > 0.0001:
+	if face_movement and vehicle_type != "" and applied_step.length_squared() > 0.0001:
 		var angle_delta := wrapf(applied_step.angle() - vehicle_angle, -PI, PI)
 		var max_turn := 5.2 * applied_step.length() / movement_speed
 		vehicle_angle += clampf(angle_delta, -max_turn, max_turn)
@@ -489,7 +489,7 @@ func _move_actor(step: Vector2) -> void:
 func _apply_attack_push_motion(delta: float) -> void:
 	if attack_push_velocity.is_zero_approx():
 		return
-	_move_actor(attack_push_velocity * delta)
+	_move_actor(attack_push_velocity * delta, false)
 	attack_push_velocity = attack_push_velocity.move_toward(Vector2.ZERO, ATTACK_PUSH_DECELERATION * delta)
 
 func _is_position_blocked(candidate: Vector2) -> bool:

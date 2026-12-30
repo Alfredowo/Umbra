@@ -11,11 +11,10 @@ var distance_travelled := 0.0
 var pellet := false
 var machine := false
 var explosion_radius := 0.0
-var fuse := 0.0
 var collides_with_buildings := true
 var projectile_type := "bullet"
 
-func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 2, projectile_range := -1.0, is_pellet := false, is_machine := false, blast_radius := 0.0, fuse_seconds := 0.0, building_collision := true, kind := "bullet") -> void:
+func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 2, projectile_range := -1.0, is_pellet := false, is_machine := false, blast_radius := 0.0, building_collision := true, kind := "bullet") -> void:
 	game = owner_game
 	velocity = projectile_velocity
 	damage = projectile_damage
@@ -24,17 +23,17 @@ func configure(owner_game, projectile_velocity: Vector2, projectile_damage := 2,
 	pellet = is_pellet
 	machine = is_machine
 	explosion_radius = blast_radius
-	fuse = fuse_seconds
 	collides_with_buildings = building_collision
 	projectile_type = kind
 
 func _physics_process(delta: float) -> void:
 	if game == null or not game.started or game.paused or game.over:
 		return
+	var explosive := explosion_radius > 0.0
 	var step_distance := velocity.length() * delta
-	if max_range >= 0.0:
+	if max_range >= 0.0 and not explosive:
 		step_distance = minf(step_distance, max_range - distance_travelled)
-	if step_distance <= 0.0:
+	if step_distance <= 0.0 and not explosive:
 		game.remove_projectile(self)
 		return
 	var start := global_position
@@ -43,16 +42,8 @@ func _physics_process(delta: float) -> void:
 	game.resolve_projectile(self, start, finish)
 	if not game.projectiles.has(self):
 		return
-	if max_range >= 0.0 and distance_travelled >= max_range:
-		if explosion_radius > 0.0:
-			game.detonate_projectile(self, finish)
-		else:
-			game.remove_projectile(self)
-		return
-	if fuse > 0.0:
-		fuse -= delta
-		if fuse <= 0.0:
-			game.detonate_projectile(self, finish)
+	if max_range >= 0.0 and distance_travelled >= max_range and not explosive:
+		game.remove_projectile(self)
 
 static func sprite_index(kind: String, is_machine: bool) -> int:
 	if is_machine:

@@ -3,6 +3,7 @@ extends SceneTree
 const MainScene := preload("res://scenes/main.tscn")
 const PickupScript := preload("res://scripts/weapon_pickup.gd")
 const ProjectileScript := preload("res://scripts/player_projectile.gd")
+const CityScript := preload("res://scripts/city_world.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -76,16 +77,15 @@ func _initialize() -> void:
 	assert(grenade.damage == 8)
 	assert(grenade.max_range == 300.0)
 	assert(grenade.explosion_radius == 140.0)
-	assert(is_equal_approx(grenade.fuse, 0.8))
 	assert(grenade == rocket)
 	assert(grenade.pellet == false)
-	target.position = grenade.position + Vector2.RIGHT * 288.0
+	target.position = grenade.position + Vector2.RIGHT * 30.0
 	target.health = 20
-	splash_target.position = grenade.position + Vector2.RIGHT * 358.0
+	splash_target.position = grenade.position + Vector2.RIGHT * 60.0
 	splash_target.health = 20
-	grenade._physics_process(0.8)
+	grenade._physics_process(0.1)
 	assert(target.health == 12)
-	assert(splash_target.health == 16)
+	assert(splash_target.health == 14)
 	assert(scene.projectiles.is_empty())
 	assert(scene.explosions.size() == 2)
 	assert(scene.pooled_player_projectiles.size() == 1)
@@ -104,14 +104,34 @@ func _initialize() -> void:
 	assert(is_equal_approx(scene.explosions[1].life, scene.explosions[1].duration))
 	assert(scene.explosions[1].is_visible())
 	assert(scene.explosions[1].is_processing())
+	var range_grenade = ProjectileScript.new()
+	range_grenade.configure(scene, Vector2.RIGHT * 360.0, 8, 300.0, false, false, 140.0, false, "grenade")
+	range_grenade.position = scene.player.position + Vector2.RIGHT * 1000.0
+	scene.add_child(range_grenade)
+	scene.projectiles.append(range_grenade)
+	range_grenade._physics_process(0.2)
+	assert(scene.projectiles.has(range_grenade), "La granada no debe detonar solo porque pasó su mecha")
+	assert(scene.explosions.size() == 2)
+	range_grenade._physics_process(0.7)
+	assert(scene.projectiles.has(range_grenade), "La granada debe seguir activa al agotar alcance sin impactar")
+	assert(scene.explosions.size() == 2)
 	var range_rocket = ProjectileScript.new()
-	range_rocket.configure(scene, Vector2.RIGHT * 420.0, 9, 520.0, false, false, 58.0, 0.0, false, "rocket")
+	range_rocket.configure(scene, Vector2.RIGHT * 420.0, 9, 520.0, false, false, 58.0, false, "rocket")
 	range_rocket.position = scene.player.position + Vector2.RIGHT * 1000.0
 	scene.add_child(range_rocket)
 	scene.projectiles.append(range_rocket)
 	range_rocket._physics_process(2.0)
-	assert(scene.projectiles.is_empty())
-	assert(scene.explosions.size() == 3)
+	assert(scene.projectiles.has(range_rocket), "La bazuca debe seguir activa al agotar alcance sin impactar")
+	assert(scene.explosions.size() == 2, "La bazuca no debe explotar al agotar alcance sin impacto")
+	var edge_rocket = ProjectileScript.new()
+	edge_rocket.configure(scene, Vector2.RIGHT * 580.0, 9, -1.0, false, false, 58.0, false, "rocket")
+	edge_rocket.position = Vector2(CityScript.MAP_SIZE.x - 4.0, scene.player.position.y)
+	scene.add_child(edge_rocket)
+	scene.projectiles.append(edge_rocket)
+	edge_rocket._physics_process(0.1)
+	assert(not scene.projectiles.has(edge_rocket), "La bazuca debe detonar al impactar con el borde del mapa")
+	assert(scene.explosions.size() == 3, "El impacto con el borde debe crear una explosión")
+	assert(is_equal_approx(scene.explosions.back().global_position.x, CityScript.MAP_SIZE.x))
 	var reset_projectile = ProjectileScript.new()
 	reset_projectile.configure(scene, Vector2.RIGHT * 100.0)
 	scene.add_child(reset_projectile)
@@ -119,7 +139,7 @@ func _initialize() -> void:
 	scene.spawn_enemy_projectile(Vector2(200, 300), Vector2.DOWN)
 	var reset_enemy_projectile = scene.enemy_projectiles[0]
 	scene.spawn_explosion_effect(Vector2(400, 500), 35.0)
-	var reset_explosion = scene.explosions[3]
+	var reset_explosion = scene.explosions[2]
 	scene._reset_run()
 	assert(scene.projectiles.is_empty())
 	assert(scene.enemy_projectiles.is_empty())

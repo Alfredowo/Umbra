@@ -1,7 +1,6 @@
 extends Node2D
 
 const FIRE_ATLAS := preload("res://assets/sprites/flamethrower-fire-atlas.webp")
-const GROWTH_DURATION := 0.12
 const DAMAGE_RANGE := 130.0
 const VISUAL_RANGE := 112.0
 const SPREAD := 0.58
@@ -31,8 +30,8 @@ func _process(delta: float) -> void:
 	var origin: Vector2 = game.player.global_position
 	global_position = origin + direction * 18.0
 	age += delta
-	active_range = DAMAGE_RANGE * minf(1.0, age / GROWTH_DURATION)
-	visual_range = minf(VISUAL_RANGE * minf(1.0, age / GROWTH_DURATION), game.city.segment_length_to_building(origin, direction, VISUAL_RANGE))
+	active_range = DAMAGE_RANGE
+	visual_range = minf(VISUAL_RANGE, game.city.segment_length_to_building(origin, direction, VISUAL_RANGE))
 	fuel_timer -= delta
 	while fuel_timer <= 0.0:
 		if game.player.ammo[8] <= 0:

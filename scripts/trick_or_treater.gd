@@ -383,10 +383,6 @@ func _direct_path_is_clear(start: Vector2, target: Vector2) -> bool:
 				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, bounds, COLLISION_RADIUS)
 				if path_blocked_sample > 0:
 					return false
-			for bounds: Rect2 in city_world.lamp_bounds_by_block[key]:
-				path_blocked_sample = _find_blocked_sample(start, target, distance, path_bounds, bounds, 0.0)
-				if path_blocked_sample > 0:
-					return false
 	return true
 
 static func _path_sample(start: Vector2, target: Vector2, distance: float, index: int) -> Vector2:
@@ -436,8 +432,6 @@ func _build_navigation() -> AStarGrid2D:
 				grid.set_point_solid(Vector2i(x, y), true)
 	for entry in city_world.buildings:
 		_mark_navigation_cells(grid, CityWorld.pedestrian_building_collision_rect(entry["rect"]), COLLISION_RADIUS)
-	for lamp in city_world.lamps:
-		_mark_navigation_cells(grid, CityWorld.lamp_collision_rect(lamp), 0.0)
 	return grid
 
 static func _mark_navigation_cells(grid: AStarGrid2D, bounds: Rect2, radius: float) -> void:

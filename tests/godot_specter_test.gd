@@ -70,7 +70,7 @@ func _initialize() -> void:
 	assert(scene.player.health == 4)
 	specter.position = scene.player.position + Vector2.RIGHT * 40.0
 	var projectile = ProjectileScript.new()
-	projectile.configure(scene, Vector2.RIGHT * 580.0, 2, -1.0, false, false, 0.0, 0.0, false)
+	projectile.configure(scene, Vector2.RIGHT * 580.0, 2, -1.0, false, false, 0.0, false)
 	scene.add_child(projectile)
 	scene.projectiles.append(projectile)
 	scene.resolve_projectile(projectile, scene.player.position + Vector2.LEFT * 60.0, scene.player.position + Vector2.RIGHT * 60.0)

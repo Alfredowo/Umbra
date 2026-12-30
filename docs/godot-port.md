@@ -350,6 +350,14 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 - Los enemigos evitan superponerse con otros de su grupo de movimiento: terrestres con terrestres y aéreos con aéreos. La separación usa el radio de cada actor e incluye policías, vehículos, tropas alienígenas, espectros y niños; los dos grupos no se bloquean entre sí.
 - El movimiento conserva las colisiones terrestres con edificios y farolas. Los enemigos aéreos y los espectros siguen atravesando el entorno como antes.
 
+### Hito 53: población inicial y combate
+
+- **Niños al inicio:** cada cuadra genera al menos dos grupos; el primero de la primera cuadra tiene tres niños. La diferencia frente a la distribución de la web es intencional.
+- **Glitch:** dura 2 s y muestra los disfraces durante 1.4 s, con transiciones al entrar y salir. Hay una sola tirada del 50% por cada 100 puntos de carga consumidos; si la supera, el punto de activación se elige dentro del tramo que deja carga para completar el efecto. Al cruzarlo, Ultra Instinto debe seguir activo y la zona central debe tener al menos un actor, con 75% o más de sus actores como niños. Revela al menos 75% de los niños visibles elegidos por el efecto. El sonido del glitch se atenúa a −50 dB.
+- **Farolas:** ya no tienen hitbox; jugador, peatones y vehículos las atraviesan. La navegación de niños también las ignora.
+- **Armas y vehículos:** la llamarada del jugador aparece con alcance completo y puede dañar desde el primer frame. Las granadas y bazucas del jugador, y los cohetes explosivos enemigos, siguen volando al superar su alcance; explotan al tocar actores, edificios o el borde del mapa. El empuje de los ataques del jugador ya no cambia el giro de los vehículos.
+- **Diferencias esperadas respecto a la versión web:** cantidad inicial de niños y ausencia de colisión con farolas; estos cambios solo se implementan en Godot.
+
 ### Revisión posterior: lectura del dash y del daño
 
 - El dash normal dibuja tres siluetas tras el jugador, con opacidades de 24%, 37% y 50%.

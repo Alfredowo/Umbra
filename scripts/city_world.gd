@@ -10,7 +10,6 @@ const CITY_GRID_SIZE := Vector2(BLOCK_SIZE * CITY_COLUMNS, BLOCK_SIZE * CITY_ROW
 const MAP_SIZE := CITY_GRID_SIZE + Vector2(STREET_WIDTH, STREET_WIDTH)
 const PLAYER_FOOT_OFFSET := 12.0
 const PLAYER_COLLISION_RADIUS := 5.0
-const LAMP_COLLISION_HALF_SIZE := Vector2(11, 11)
 const LAMP_BASE_OFFSET := 21.0
 const LAMP_POST_SIZE := Vector2(40, 52)
 const SIDEWALK_CORNER_SIZE := 32
@@ -54,7 +53,6 @@ var buildings: Array[Dictionary] = []
 var buildings_by_block: Dictionary = {}
 var pedestrian_bounds_by_block: Dictionary[Vector2i, Array] = {}
 var building_bounds_by_block: Dictionary[Vector2i, Array] = {}
-var lamp_bounds_by_block: Dictionary[Vector2i, Array] = {}
 var gardens: Array[Rect2] = []
 var gardens_by_block: Dictionary = {}
 var lamps: Array[Vector2] = []
@@ -407,14 +405,11 @@ func _build_city() -> void:
 			pedestrian_bounds_by_block[block_key] = block_pedestrian_bounds
 			var block_origin := Vector2(column, row) * BLOCK_SIZE
 			var block_lamps: Array[Vector2] = []
-			var block_lamp_bounds: Array[Rect2] = []
 			for offset in [Vector2(184, 175), Vector2(588, 175), Vector2(184, 570), Vector2(588, 570)]:
 				var lamp: Vector2 = block_origin + offset
 				lamps.append(lamp)
 				block_lamps.append(lamp)
-				block_lamp_bounds.append(lamp_collision_rect(lamp))
 			lamps_by_block[block_key] = block_lamps
-			lamp_bounds_by_block[block_key] = block_lamp_bounds
 	randomize_decorations()
 
 func randomize_decorations() -> void:
@@ -516,9 +511,6 @@ func is_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, f
 func is_pedestrian_position_blocked(position: Vector2, radius := PLAYER_COLLISION_RADIUS, foot_offset := PLAYER_FOOT_OFFSET) -> bool:
 	return _is_position_blocked(position, radius, foot_offset, true)
 
-static func lamp_collision_rect(lamp: Vector2) -> Rect2:
-	return Rect2(lamp + Vector2(0, LAMP_BASE_OFFSET) - LAMP_COLLISION_HALF_SIZE, LAMP_COLLISION_HALF_SIZE * 2.0)
-
 # El borde del mapa se mide con los pies del peatón (círculo de colisión a `foot_offset` bajo el centro del sprite),
 # igual que los edificios; medirlo con el centro dejaba salir a los personajes por abajo.
 static func footprint_inside_map(position: Vector2, radius: float, foot_offset: float) -> bool:
@@ -532,7 +524,7 @@ func _is_position_blocked(position: Vector2, radius: float, foot_offset: float, 
 	if not footprint_inside_map(position, radius, foot_offset):
 		return true
 	var foot := position + Vector2(0, foot_offset)
-	var query_radius := maxf(radius, LAMP_COLLISION_HALF_SIZE.x)
+	var query_radius := radius
 	var min_column := maxi(0, floori((foot.x - query_radius) / BLOCK_SIZE))
 	var max_column := mini(CITY_COLUMNS - 1, floori((foot.x + query_radius) / BLOCK_SIZE))
 	var min_row := maxi(0, floori((foot.y - query_radius) / BLOCK_SIZE))
@@ -544,17 +536,13 @@ func _is_position_blocked(position: Vector2, radius: float, foot_offset: float, 
 			for bounds: Rect2 in collision_bounds[key]:
 				if circle_intersects_rect(foot, radius, bounds):
 					return true
-			for bounds: Rect2 in lamp_bounds_by_block[key]:
-				if bounds.has_point(foot):
-					return true
 	return false
 
 func is_actor_position_blocked(position: Vector2, foot_offset: float, collision_radius: float, edge_radius: float, lamp_padding_x: float, lamp_padding_y: float) -> bool:
 	if position.x < edge_radius or position.y < edge_radius or position.x > MAP_SIZE.x - edge_radius or position.y > MAP_SIZE.y - edge_radius:
 		return true
 	var foot := position + Vector2(0, foot_offset)
-	var lamp_query_radius := maxf(LAMP_COLLISION_HALF_SIZE.x + lamp_padding_x, LAMP_COLLISION_HALF_SIZE.y + lamp_padding_y)
-	var query_radius := maxf(collision_radius, lamp_query_radius)
+	var query_radius := collision_radius
 	var min_column := maxi(0, floori((foot.x - query_radius) / BLOCK_SIZE))
 	var max_column := mini(CITY_COLUMNS - 1, floori((foot.x + query_radius) / BLOCK_SIZE))
 	var min_row := maxi(0, floori((foot.y - query_radius) / BLOCK_SIZE))
@@ -564,10 +552,6 @@ func is_actor_position_blocked(position: Vector2, foot_offset: float, collision_
 			var key := Vector2i(column, row)
 			for bounds: Rect2 in building_bounds_by_block[key]:
 				if circle_intersects_rect(foot, collision_radius, bounds):
-					return true
-			for lamp in lamps_by_block.get(key, []):
-				var lamp_center: Vector2 = lamp + Vector2(0, LAMP_BASE_OFFSET)
-				if absf(foot.x - lamp_center.x) < LAMP_COLLISION_HALF_SIZE.x + lamp_padding_x and absf(foot.y - lamp_center.y) < LAMP_COLLISION_HALF_SIZE.y + lamp_padding_y:
 					return true
 	return false
 

@@ -26,11 +26,11 @@ const DAMAGE_EDGE_FLASH_SHADER := preload("res://shaders/damage_edge_flash.gdsha
 # `.shade` de la web: transparente hasta el 47 % y `#070912c7` en las esquinas.
 const VIGNETTE_EDGE_COLOR := Color("070912c7")
 const VIGNETTE_INNER_RADIUS := 0.47
-const REALITY_FLASH_DURATION := 0.75
-const REALITY_FLASH_PRELUDE := 0.1165
-const REALITY_FLASH_TRANSITION_IN := 0.066
-const REALITY_FLASH_CHILD_DURATION := 0.38
-const REALITY_FLASH_TRANSITION_OUT := 0.1875
+const REALITY_FLASH_DURATION := 2.0
+const REALITY_FLASH_PRELUDE := 0.12
+const REALITY_FLASH_TRANSITION_IN := 0.12
+const REALITY_FLASH_CHILD_DURATION := 1.4
+const REALITY_FLASH_TRANSITION_OUT := 0.36
 const TEST_ENEMY_IDS := ["kid", "officer", "soldier", "patrol", "van", "tank", "helicopter", "exosuit", "mech", "ufo", "specter"]
 const TEST_ENEMY_LABELS := ["Niño disfrazado", "Policía", "Soldado", "Patrulla", "Camioneta", "Tanque", "Helicóptero", "Soldado exotraje", "Robot", "OVNI", "Espectro"]
 const WEAPON_NAMES := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA", "BAZUCA", "GRANADAS", "AMETRALLADORA", "RAYO LÁSER", "LANZALLAMAS"]
@@ -329,7 +329,7 @@ static func camera_limit_rect(view_world_size: Vector2) -> Rect2i:
 	return Rect2i(start, Vector2i(CityWorld.MAP_SIZE + margin) - start)
 
 static func initial_kid_group_count(roll: float) -> int:
-	return 1 if roll < 0.5 else (2 if roll < 0.85 else 3)
+	return 2 if roll < 0.5 else (3 if roll < 0.85 else 4)
 
 static func initial_kid_group_size(roll: float) -> int:
 	return 1 if roll < 0.03 else (2 if roll < 0.45 else 3)
@@ -2608,13 +2608,14 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 	focus_active = can_activate and player.focus_charge > 0.0
 	if focus_active:
 		_mark_hint_learned("focus")
+	var flash_focus_required := REALITY_FLASH_DURATION * FOCUS_DRAIN_RATE
 	if focus_active and reality_flash_trigger == null:
-		reality_flash_trigger = 0.01 + rng.randf() * (FOCUS_METER_MAX - 0.01) if rng.randf() < 0.5 else -1.0
+		var latest_viable_trigger := FOCUS_METER_MAX - flash_focus_required
+		reality_flash_trigger = rng.randf_range(0.01, latest_viable_trigger) if rng.randf() < 0.5 else -1.0
 	var spent_before := reality_flash_spent
 	var spent_now: float = focus_before - player.focus_charge if can_activate else 0.0
 	var spent_total: float = spent_before + spent_now
-	var flash_focus_required := REALITY_FLASH_DURATION * FOCUS_DRAIN_RATE
-	if focus_active and player.focus_charge >= flash_focus_required and float(reality_flash_trigger if reality_flash_trigger != null else -1.0) >= 0.0 and spent_before < float(reality_flash_trigger) and spent_total >= float(reality_flash_trigger) and _reality_flash_roll_succeeds():
+	if focus_active and player.focus_charge >= flash_focus_required and float(reality_flash_trigger if reality_flash_trigger != null else -1.0) >= 0.0 and spent_before < float(reality_flash_trigger) and spent_total >= float(reality_flash_trigger) and _reality_flash_central_kid_count() > 0:
 		reality_flash_timer = REALITY_FLASH_DURATION
 		audio_manager.play_event("realityFlashGlitch", REALITY_FLASH_DURATION)
 	reality_flash_spent = spent_total
@@ -2622,10 +2623,6 @@ func _update_focus(real_delta: float, focus_pressed: bool) -> void:
 		reality_flash_spent = maxf(0.0, reality_flash_spent - FOCUS_METER_MAX)
 		reality_flash_trigger = null
 	reality_flash_active = focus_active and reality_flash_timer > 0.0
-
-func _reality_flash_roll_succeeds() -> bool:
-	var kid_count := _reality_flash_central_kid_count()
-	return kid_count > 0 and rng.randf() < 0.5
 
 # Niños de la zona central si al menos el 75 % de los actores centrales son niños; 0 si no se cumple.
 func _reality_flash_central_kid_count() -> int:
@@ -2788,7 +2785,7 @@ func _spawn_initial_kids() -> void:
 				var visit_building: Dictionary = block_buildings[(first_building + group_index) % block_buildings.size()]
 				var home_building: Dictionary = KidScript.choose_home_building(city.buildings, visit_building, rng)
 				var size_roll := rng.randf()
-				var group_size := initial_kid_group_size(size_roll)
+				var group_size := 3 if row == 0 and column == 0 and group_index == 0 else initial_kid_group_size(size_roll)
 				var variants := _random_kid_variants(group_size)
 				var rotation := rng.randf_range(0.0, TAU)
 				var group_state := {"visit_building": visit_building, "previous_building": {}, "members": [], "phase": "walking"}
@@ -3468,10 +3465,9 @@ func _attack_with_fists() -> void:
 					var damage := 9 if selected_weapon == 4 else (8 if selected_weapon == 5 else (1 if selected_weapon == 3 else 2))
 					var max_range := 520.0 if selected_weapon == 4 else (300.0 if selected_weapon == 5 else (195.0 if selected_weapon == 3 else -1.0))
 					var blast_radius := 58.0 if selected_weapon == 4 else (140.0 if selected_weapon == 5 else 0.0)
-					var fuse := 0.8 if selected_weapon == 5 else 0.0
 					var collides_with_buildings := true
 					var projectile_type := "rocket" if selected_weapon == 4 else ("grenade" if selected_weapon == 5 else "bullet")
-					projectile.configure(self, shot_direction * speed, damage, max_range, selected_weapon == 3, selected_weapon == 6, blast_radius, fuse, collides_with_buildings, projectile_type)
+					projectile.configure(self, shot_direction * speed, damage, max_range, selected_weapon == 3, selected_weapon == 6, blast_radius, collides_with_buildings, projectile_type)
 					projectile.position = player.global_position + shot_direction * 22.0
 					add_child(projectile)
 					projectiles.append(projectile)
@@ -3658,10 +3654,12 @@ func resolve_enemy_projectile(projectile: Node2D, start: Vector2, finish: Vector
 			remove_enemy_projectile(projectile)
 		return
 	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
-		if projectile.explosion_radius > 0.0:
-			detonate_enemy_projectile(projectile, finish)
-		else:
+		if projectile.explosion_radius <= 0.0:
 			remove_enemy_projectile(projectile)
+		else:
+			var direction := (finish - start).normalized()
+			var impact_distance := minf(start.distance_to(finish), ray_length_to_world_edge(start, direction))
+			detonate_enemy_projectile(projectile, start + direction * impact_distance)
 		return
 	var path_min := start.min(finish)
 	var path_size := start.max(finish) - path_min
@@ -3697,10 +3695,12 @@ func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> 
 			remove_projectile(projectile)
 		return
 	if finish.x < 0.0 or finish.y < 0.0 or finish.x > CityWorld.MAP_SIZE.x or finish.y > CityWorld.MAP_SIZE.y:
-		if projectile.explosion_radius > 0.0:
-			detonate_projectile(projectile, finish)
-		else:
+		if projectile.explosion_radius <= 0.0:
 			remove_projectile(projectile)
+		else:
+			var direction := (finish - start).normalized()
+			var impact_distance := minf(start.distance_to(finish), ray_length_to_world_edge(start, direction))
+			detonate_projectile(projectile, start + direction * impact_distance)
 		return
 	var path_min := start.min(finish)
 	var path_size := start.max(finish) - path_min
@@ -3712,7 +3712,7 @@ func resolve_projectile(projectile: Node2D, start: Vector2, finish: Vector2) -> 
 		var closest_point := Geometry2D.get_closest_point_to_segment(target.global_position, start, finish)
 		if target.global_position.distance_to(closest_point) < 20.0:
 			if projectile.explosion_radius > 0.0:
-				detonate_projectile(projectile, finish)
+				detonate_projectile(projectile, closest_point)
 			else:
 				_apply_attack_damage(target, projectile.damage)
 				remove_projectile(projectile)
