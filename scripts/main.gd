@@ -66,8 +66,11 @@ const DENSE_ACTOR_ALTERNATIVE_LIMIT := 1
 const HIGH_POPULATION_ACTOR_THRESHOLD := 120
 const HIGH_POPULATION_MOVING_TICK_INTERVAL := 2
 const HIGH_POPULATION_STATIONARY_TICK_INTERVAL := 6
+const ACTOR_CLOSE_PLAYER_DISTANCE := 320.0
+const ACTOR_VERY_FAR_DISTANCE := 1200.0
 const PLAYER_MECH_COLLISION_FOOT_OFFSET := 32.0
 const DISTANT_ACTOR_TICK_INTERVAL := 12
+const ACTOR_IDLE_FAR_TICK_INTERVAL := 60
 const ACTOR_SIMULATION_MARGIN := 320.0
 const HUD_SCALE := 1.3
 const MENU_OVERLAY_COLOR := Color("0a0e18e8")
@@ -268,6 +271,8 @@ var hud_blur_material: ShaderMaterial
 var weapon_ammo_labels: Array[Label] = []
 var highlighted_weapon_index := -1
 var actor_simulation_view := Rect2()
+var actor_visible_view := Rect2()
+var visible_actor_count := 0
 var health_icons: Array[Control] = []
 var game_elapsed := 0.0
 var audio_manager: Node
@@ -457,21 +462,26 @@ func _create_lamp_posts() -> void:
 		lamp_posts.append(post)
 
 func _sync_world_depths(view_rect: Rect2) -> void:
+	actor_visible_view = view_rect
 	var nearby_bounds := view_rect.grow(ACTOR_SIMULATION_MARGIN)
 	var nearby_actors := _collect_actors_in_bounds(nearby_bounds)
 	nearby_actors.append(player)
 	nearby_actors.append_array(preview_kids)
 	var visible_actors: Array[Node2D] = []
+	var counted_visible_actors := 0
 	for actor: Node2D in nearby_actors:
 		if not is_instance_valid(actor):
 			continue
 		var position := actor.global_position
+		if (actor is PoliceScript or actor is KidScript) and view_rect.has_point(position) and actor.get("health") != null and int(actor.get("health")) > 0:
+			counted_visible_actors += 1
 		if not nearby_bounds.has_point(position):
 			continue
 		visible_actors.append(actor)
 		var depth := 4096 if CityWorld.world_object_is_always_front(actor) else clampi(floori(city.world_actor_depth_y(actor)), 0, 4095)
 		if actor.z_index != depth:
 			actor.z_index = depth
+	visible_actor_count = counted_visible_actors
 	var occlusion_objects: Array[Node2D] = visible_actors.duplicate()
 	var collected_objects: Dictionary = {}
 	for actor in occlusion_objects:
@@ -517,22 +527,25 @@ func should_defer_actor_physics(position: Vector2, phase: int, actor: Node2D = n
 	if not actor_simulation_view.has_area():
 		return false
 	var physics_frame := Engine.get_physics_frames()
-	if not actor_simulation_view.has_point(position):
-		return physics_frame % DISTANT_ACTOR_TICK_INTERVAL != phase
 	var moved_recently := false
 	if actor != null:
 		var last_movement_frame: Variant = actor.get("last_movement_frame")
 		moved_recently = last_movement_frame != null and physics_frame - int(last_movement_frame) <= 2
-	return should_defer_high_population_actor(police.size(), physics_frame, phase, moved_recently)
+	var distance_to_player := position.distance_to(player.global_position)
+	var interval := actor_update_interval(actor_visible_view.has_point(position), distance_to_player, visible_actor_count, moved_recently)
+	return interval > 1 and physics_frame % interval != phase % interval
+
+static func actor_update_interval(is_on_camera: bool, distance_to_player: float, visible_count: int, moved_recently: bool) -> int:
+	if not is_on_camera:
+		return ACTOR_IDLE_FAR_TICK_INTERVAL if distance_to_player > ACTOR_VERY_FAR_DISTANCE and not moved_recently else DISTANT_ACTOR_TICK_INTERVAL
+	if distance_to_player > ACTOR_CLOSE_PLAYER_DISTANCE:
+		return HIGH_POPULATION_MOVING_TICK_INTERVAL
+	return high_population_actor_tick_interval(visible_count, moved_recently)
 
 static func high_population_actor_tick_interval(active_actor_count: int, moving: bool) -> int:
 	if active_actor_count < HIGH_POPULATION_ACTOR_THRESHOLD:
 		return 1
 	return HIGH_POPULATION_MOVING_TICK_INTERVAL if moving else HIGH_POPULATION_STATIONARY_TICK_INTERVAL
-
-static func should_defer_high_population_actor(active_actor_count: int, physics_frame: int, phase: int, moving: bool) -> bool:
-	var interval := high_population_actor_tick_interval(active_actor_count, moving)
-	return interval > 1 and physics_frame % interval != phase % interval
 
 func _actor_index_cell(position: Vector2) -> Vector2i:
 	return Vector2i((position / ACTOR_INDEX_CELL_SIZE).floor())

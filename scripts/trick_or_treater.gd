@@ -60,7 +60,7 @@ func _ready() -> void:
 	set_notify_local_transform(true)
 	if game != null:
 		game.register_actor_spatial_index(self)
-		distant_physics_phase = get_instance_id() % game.DISTANT_ACTOR_TICK_INTERVAL
+		distant_physics_phase = get_instance_id() % 60
 	crowd_area = Area2D.new()
 	crowd_area.name = "CrowdCollision"
 	crowd_area.collision_layer = CROWD_COLLISION_LAYER

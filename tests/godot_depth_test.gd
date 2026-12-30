@@ -252,8 +252,10 @@ func _initialize() -> void:
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
 	assert(next_block_occluder.visible, "A beam crossing into a neighboring block must activate that house's occlusion")
 	scene.actor_simulation_view = Rect2(0, 0, 640, 480)
-	var phase: int = Engine.get_physics_frames() % scene.DISTANT_ACTOR_TICK_INTERVAL
-	var other_phase: int = (phase + 1) % scene.DISTANT_ACTOR_TICK_INTERVAL
+	scene.actor_visible_view = Rect2(0, 0, 640, 480)
+	scene.player.global_position = Vector2(100, 400)
+	var phase: int = Engine.get_physics_frames() % scene.ACTOR_IDLE_FAR_TICK_INTERVAL
+	var other_phase: int = (phase + 1) % scene.ACTOR_IDLE_FAR_TICK_INTERVAL
 	assert(not scene.should_defer_actor_physics(Vector2(100, 400), other_phase))
 	assert(scene.should_defer_actor_physics(Vector2(3000, 2400), other_phase))
 	assert(not scene.should_defer_actor_physics(Vector2(3000, 2400), phase))
@@ -261,10 +263,14 @@ func _initialize() -> void:
 	assert(scene.high_population_actor_tick_interval(120, true) == 2)
 	assert(scene.high_population_actor_tick_interval(120, false) == 6)
 	assert(scene.DISTANT_ACTOR_TICK_INTERVAL == 12)
-	var high_population_frame: int = Engine.get_physics_frames()
-	assert(scene.should_defer_high_population_actor(120, high_population_frame, (high_population_frame + 1) % 2, true))
-	assert(scene.should_defer_high_population_actor(120, high_population_frame, (high_population_frame + 1) % 6, false))
-	assert(not scene.should_defer_high_population_actor(120, high_population_frame, high_population_frame % 2, true))
+	assert(scene.ACTOR_IDLE_FAR_TICK_INTERVAL == 60)
+	assert(scene.actor_update_interval(false, 1300.0, 3, false) == 60)
+	assert(scene.actor_update_interval(false, 1300.0, 3, true) == 12)
+	assert(scene.actor_update_interval(false, 800.0, 3, false) == 12)
+	assert(scene.actor_update_interval(true, 400.0, 3, false) == 2)
+	assert(scene.actor_update_interval(true, 100.0, 119, true) == 1)
+	assert(scene.actor_update_interval(true, 100.0, 120, true) == 2)
+	assert(scene.actor_update_interval(true, 100.0, 120, false) == 6)
 	officer.is_patrol = true
 	officer.alerted = false
 	officer.distant_physics_phase = other_phase

@@ -85,7 +85,7 @@ func _ready() -> void:
 	set_notify_local_transform(true)
 	if game != null:
 		game.register_actor_spatial_index(self)
-		distant_physics_phase = get_instance_id() % game.DISTANT_ACTOR_TICK_INTERVAL
+		distant_physics_phase = get_instance_id() % 60
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED and game != null and is_inside_tree():

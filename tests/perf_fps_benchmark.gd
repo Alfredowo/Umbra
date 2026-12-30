@@ -43,7 +43,7 @@ func _initialize() -> void:
 		_add_actor(scene, position, true, index)
 	for index in REINFORCEMENT_COUNT:
 		var angle := TAU * float(index) / REINFORCEMENT_COUNT
-		var ring := 200.0 + float(index % 3) * 150.0
+		var ring := 520.0 + float(index % 3) * 240.0
 		_add_actor(scene, scene.player.global_position + Vector2.from_angle(angle) * ring, false, index)
 	for _frame in 180:
 		await process_frame

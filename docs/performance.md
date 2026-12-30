@@ -32,7 +32,7 @@ La prueba de rendimiento usa el ejecutable exportado, una partida simulada con p
 
 `tests/perf_local_benchmark.gd` ejecuta 204 policías patrullando durante 600 pasos manuales en Godot headless. El tiempo medio de sus rutinas de física fue **5.943 ms** al procesar cada actor en cada paso y **0.949 ms** con la cadencia adaptativa actual (**84.0 % menos CPU en esas rutinas**). Este benchmark no mide dibujo.
 
-`tests/perf_fps_benchmark.gd` abre el juego con renderizado OpenGL, fija un puntaje de un millón, distribuye 144 patrullas por la ciudad y acerca 60 refuerzos en anillos de 200–500 unidades. Tras 3 segundos de calentamiento, la última muestra de 15 segundos registró **140.2 FPS promedio** y **130.3 FPS en el peor segundo**, con entre 215 y 248 actores activos. La GPU reportada fue NVIDIA GeForce RTX 3060. Esta es una simulación automatizada; no mide la partida del usuario ni garantiza 180 FPS en otro hardware.
+`tests/perf_fps_benchmark.gd` abre el juego con renderizado OpenGL, fija un puntaje de un millón, distribuye 144 patrullas por la ciudad y acerca 60 refuerzos en anillos de 520–1000 unidades. Tras 3 segundos de calentamiento, la última muestra de 15 segundos registró **84.3 FPS promedio** y **51.2 FPS en el peor segundo**, con entre 214 y 246 actores activos. La GPU reportada fue NVIDIA GeForce RTX 3060. La carga termina agrupándose alrededor del jugador y muestra que la cadencia de 60 Hz para pocos actores cercanos no sostiene el objetivo de 120 FPS en una pelea concentrada.
 
 ## Técnicas de optimización y estado en Umbral
 
