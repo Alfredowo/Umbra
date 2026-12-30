@@ -2,9 +2,9 @@ extends Node2D
 
 const CityWorld := preload("res://scripts/city_world.gd")
 const FILL_DURATION := 0.35
-const AMMO_INTERVAL := 0.3
-const DAMAGE_INTERVAL := 0.3
-const DAMAGE := 3
+const AMMO_INTERVAL := 0.2
+const DAMAGE_INTERVAL := 0.2
+const DAMAGE := 2
 
 var game
 var direction := Vector2.RIGHT

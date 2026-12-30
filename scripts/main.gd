@@ -2552,8 +2552,9 @@ static func get_medkit_drop_chance(rank_tier: int, stored_heals: int = 0) -> flo
 	var base_chance := minf(0.25, 0.10 + maxi(0, rank_tier) * 0.02)
 	return base_chance * (1.0 - clampf(float(stored_heals) / float(MAX_STORED_HEALS), 0.0, 1.0))
 
-static func get_vest_drop_chance(rank_tier: int) -> float:
-	return minf(0.30, 0.10 + maxi(0, rank_tier) * 0.025)
+static func get_vest_drop_chance(rank_tier: int, current_armor: int = 0) -> float:
+	var base_chance := minf(0.30, 0.10 + maxi(0, rank_tier) * 0.025)
+	return base_chance * (1.0 - clampf(float(current_armor) / 3.0, 0.0, 1.0))
 
 static func get_candy_drop_chance(rank_tier: int) -> float:
 	return minf(0.12, 0.02 + maxi(0, rank_tier) * 0.01)
@@ -3462,7 +3463,7 @@ func _attack_with_fists() -> void:
 					var shot_direction: Vector2 = player.aim_direction.rotated(spread_angle)
 					var projectile = _acquire_pooled_node(pooled_player_projectiles, ProjectileScript)
 					var speed := 420.0 if selected_weapon == 4 else (360.0 if selected_weapon == 5 else (500.0 if selected_weapon == 3 else (610.0 if selected_weapon == 6 else 580.0)))
-					var damage := 9 if selected_weapon == 4 else (8 if selected_weapon == 5 else (1 if selected_weapon == 3 else 2))
+					var damage := 10 if selected_weapon == 4 else (8 if selected_weapon == 5 else (1 if selected_weapon == 3 else 2))
 					var max_range := 520.0 if selected_weapon == 4 else (300.0 if selected_weapon == 5 else (195.0 if selected_weapon == 3 else -1.0))
 					var blast_radius := 58.0 if selected_weapon == 4 else (140.0 if selected_weapon == 5 else 0.0)
 					var collides_with_buildings := true
@@ -3533,14 +3534,14 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 			_try_call_reinforcement()
 			if rank_id != "specter":
 				if rank_id == "mech":
-					_spawn_weapon_pickup(7, target.global_position, 15)
+					_spawn_weapon_pickup(7, target.global_position, 25)
 				elif rank_id == "exosuit":
 					_spawn_weapon_pickup(8, target.global_position, 50)
 				elif weapon_index >= 0:
 					if rng.randf() < weapon_drop_chance(rank_tier, weapon_drop_pity()):
 						weapon_drop_misses = 0
 						var weapon_drop_index := rng.randi_range(2, 3) if rank_id == "patrol" else weapon_index
-						var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+						var weapon_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 25, 50]
 						var weapon_drop_amount: int = weapon_drop_amounts[weapon_drop_index]
 						_spawn_weapon_pickup(weapon_drop_index, target.global_position, weapon_drop_amount)
 					else:
@@ -3552,7 +3553,7 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 							if player.owns_weapons[ammo_weapon]:
 								owned_ammo_weapons.append(ammo_weapon)
 						var fallback_ammo_weapon := 2 if rank_id == "officer" else (3 if rank_id == "soldier" else rng.randi_range(2, 3))
-						var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 15, 50]
+						var ammo_drop_amounts := [0, 0, 8, 5, 3, 2, 30, 25, 50]
 						if owned_ammo_weapons.is_empty():
 							_spawn_weapon_pickup(fallback_ammo_weapon, target.global_position + Vector2(-12, 8), ammo_drop_amounts[fallback_ammo_weapon])
 						else:
@@ -3569,7 +3570,7 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 							_spawn_ammo_pickup(ammo_weapon_index, target.global_position + Vector2(-12, 8), ammo_drop_amounts[ammo_weapon_index])
 					if player.heals < MAX_STORED_HEALS and rng.randf() < get_medkit_drop_chance(rank_tier, player.heals):
 						_spawn_medkit_pickup(target.global_position + Vector2(12, 0))
-					if rng.randf() < get_vest_drop_chance(rank_tier):
+					if rng.randf() < get_vest_drop_chance(rank_tier, player.armor):
 						_spawn_vest_pickup(target.global_position + Vector2(-10, -12))
 				if target.vehicle_type != "":
 					var vehicle_candy_chance := get_vehicle_candy_drop_chance(rank_tier)

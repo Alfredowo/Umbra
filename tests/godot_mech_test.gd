@@ -74,7 +74,7 @@ func _initialize() -> void:
 	scene.next_reinforcement_score = 100000
 	scene._apply_attack_damage(mech, 1)
 	assert(scene.score == 49000)
-	assert(scene.pickups[0].weapon_index == 7 and scene.pickups[0].amount == 15)
+	assert(scene.pickups[0].weapon_index == 7 and scene.pickups[0].amount == 25)
 	scene.free()
 	print("Godot mech tests passed")
 	quit()

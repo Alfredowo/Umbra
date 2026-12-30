@@ -46,7 +46,7 @@ func _initialize() -> void:
 	assert(scene.projectiles.size() == 1)
 	var rocket = scene.projectiles[0]
 	assert(is_equal_approx(rocket.velocity.length(), 420.0))
-	assert(rocket.damage == 9)
+	assert(rocket.damage == 10)
 	assert(rocket.max_range == 520.0)
 	assert(rocket.explosion_radius == 58.0)
 	var target = scene.police[0]
@@ -56,7 +56,7 @@ func _initialize() -> void:
 	splash_target.position = rocket.position + Vector2.RIGHT * 449.0
 	splash_target.health = 20
 	rocket._physics_process(1.0)
-	assert(target.health == 11)
+	assert(target.health == 10)
 	assert(splash_target.health == 15)
 	assert(scene.projectiles.is_empty())
 	assert(scene.explosions.size() == 1)

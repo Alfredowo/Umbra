@@ -75,8 +75,8 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 ### Hito 12: bazuca y granadas
 
-- La bazuca dispara cohetes a 420 unidades/s, con daño 9, alcance 520 y explosión de radio 58 al impactar o agotar el alcance.
-- Las granadas avanzan a 360 unidades/s y detonan tras 0.8 s, con daño 8 y radio 140.
+- La bazuca dispara cohetes a 420 unidades/s, con daño base 10 y explosión de radio 58. Bazuca y granadas siguen volando hasta impactar con actores, edificios o el borde del mapa; los valores 520 y 300 no limitan su vuelo.
+- Las granadas avanzan a 360 unidades/s, con daño base 8 y radio 140; igual que la bazuca, siguen volando hasta impactar con actores, edificios o el borde del mapa.
 - Ambas armas consumen munición, se integran al inventario y dañan en área con caída proporcional a la distancia; conservan los sprites originales de proyectil y explosión. La munición puede aparecer en drops cuando el jugador posee el arma.
 
 ### Hito 13: láser y lanzallamas del jugador
@@ -107,7 +107,7 @@ Umbra ya tiene una versión de escritorio en Godot 4.7.2, una sala de pruebas y 
 
 - Aparece al llegar a 35,000 puntos después de la llegada del helicóptero. Conserva 34 puntos de vida, velocidad de 62, sprite animado y daño de contacto 2.
 - A distancia de 70–900 unidades, carga el rayo durante 0.9 s; sigue al jugador a un máximo de 260 unidades/s durante los primeros 0.7 s y fija el apuntado en los últimos 0.2 s.
-- El rayo atraviesa la ciudad, se extiende hasta el borde, inflige 2 puntos de daño y permanece 0.9 s (es el rayo del robot enemigo; el del jugador hace 3). El robot siempre deja el láser del jugador con 15 disparos.
+- El rayo atraviesa la ciudad, se extiende hasta el borde, inflige 2 puntos de daño y permanece 0.9 s (es el rayo del robot enemigo; el del jugador hace 2). El robot siempre deja el láser del jugador con 25 cargas.
 
 ### Hito 18: OVNI y ondas expansivas
 

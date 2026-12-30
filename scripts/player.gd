@@ -197,7 +197,7 @@ func start_bazooka_attack() -> bool:
 	attack_timer = FIST_ANIMATION_DURATION
 	attack_animation_duration = FIST_ANIMATION_DURATION
 	attack_weapon = 4
-	last_attack_damage = 9
+	last_attack_damage = 10
 	last_attack_started = true
 	return true
 

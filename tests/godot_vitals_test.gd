@@ -55,6 +55,9 @@ func _initialize() -> void:
 	assert(is_equal_approx(MainScript.get_medkit_drop_chance(9), 0.25))
 	assert(is_equal_approx(MainScript.get_vest_drop_chance(0), 0.1))
 	assert(is_equal_approx(MainScript.get_vest_drop_chance(9), 0.3))
+	assert(is_equal_approx(MainScript.get_vest_drop_chance(9, 1), 0.2))
+	assert(is_equal_approx(MainScript.get_vest_drop_chance(9, 2), 0.1))
+	assert(is_zero_approx(MainScript.get_vest_drop_chance(9, 3)), "Con el chaleco lleno no deben generarse más drops de chaleco")
 	player.health = 3
 	player.armor = 1
 	player.invulnerability_timer = 0.0
@@ -135,6 +138,7 @@ func _initialize() -> void:
 	assert(player.health == 5)
 	assert(player.heals == 1)
 	assert(scene.armor_icons.size() == 3)
+	player.armor = 0
 	var drop_seed := _seed_for_medkit_and_vest()
 	assert(drop_seed >= 0)
 	scene.rng.seed = drop_seed

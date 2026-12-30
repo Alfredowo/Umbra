@@ -6,19 +6,20 @@ const FlameScript := preload("res://scripts/player_flame.gd")
 const LaserScript := preload("res://scripts/player_laser.gd")
 
 func _initialize() -> void:
-	# Daño por segundo contra un solo enemigo: el fuego supera por poco a la ametralladora (2 de daño cada 0.105 s) y el láser sube a 3 cada 0.3 s.
+	# Daño por segundo contra un solo enemigo: fuego 20, ametralladora ~19 y láser 10.
 	var machinegun_dps := 2.0 / 0.105
 	var flame_dps := float(FlameScript.DAMAGE) / FlameScript.INTERVAL
 	var laser_dps := float(LaserScript.DAMAGE) / LaserScript.DAMAGE_INTERVAL
 	assert(flame_dps > machinegun_dps, "El lanzallamas debe superar a la ametralladora")
 	assert(flame_dps < machinegun_dps * 1.25, "El lanzallamas no debe superarla por mucho")
-	assert(LaserScript.DAMAGE == 3)
-	assert(laser_dps > 2.0 / 0.3 and laser_dps < flame_dps, "El láser sube un poco sin igualar al fuego")
+	assert(LaserScript.DAMAGE == 2)
+	assert(is_equal_approx(LaserScript.DAMAGE_INTERVAL, 0.2))
+	assert(is_equal_approx(laser_dps, 10.0), "El láser debe hacer diez de daño por segundo")
 	var scene := MainScene.instantiate()
 	root.add_child(scene)
 	await process_frame
 	scene._start_game()
-	for pickup_data in [[7, 15], [8, 50]]:
+	for pickup_data in [[7, 25], [8, 50]]:
 		var pickup = PickupScript.new()
 		pickup.configure(scene, pickup_data[0], false, pickup_data[1])
 		pickup.position = scene.player.position
@@ -32,7 +33,7 @@ func _initialize() -> void:
 	select_key.keycode = KEY_8
 	scene._unhandled_key_input(select_key)
 	assert(scene.player.weapon_index == 7)
-	assert(scene.player.current_weapon_name() == "RAYO LÁSER · 15")
+	assert(scene.player.current_weapon_name() == "RAYO LÁSER · 25")
 	scene.player.aim_direction = Vector2.RIGHT
 	var laser_target = scene.police[0]
 	laser_target.position = scene.player.position + Vector2.RIGHT * 100.0
@@ -42,15 +43,15 @@ func _initialize() -> void:
 	press.pressed = true
 	scene.attack_held = true
 	scene._attack_with_fists()
-	assert(scene.player.ammo[7] == 14)
+	assert(scene.player.ammo[7] == 24)
 	assert(scene.player_laser != null)
 	scene.player_laser._process(0.35)
 	assert(is_equal_approx(scene.player_laser.visible_length, scene.player_laser.beam_length))
-	assert(laser_target.health == 7)
-	assert(scene.player.ammo[7] == 13)
-	scene.player_laser._process(0.31)
-	assert(laser_target.health == 4)
-	assert(scene.player.ammo[7] == 12)
+	assert(laser_target.health == 8)
+	assert(scene.player.ammo[7] == 23)
+	scene.player_laser._process(0.21)
+	assert(laser_target.health == 6)
+	assert(scene.player.ammo[7] == 22)
 	var house: Rect2 = scene.city.buildings[0]["rect"]
 	laser_target.global_position = Vector2(house.end.x + 40.0, house.position.y + 10.0)
 	laser_target.health = 10
@@ -64,11 +65,11 @@ func _initialize() -> void:
 	release.pressed = false
 	scene._unhandled_input(release)
 	assert(scene.player_laser == null)
-	assert(scene.player.ammo[7] == 12)
+	assert(scene.player.ammo[7] == 22)
 	assert(is_zero_approx(scene.player.attack_cooldown))
 	press.pressed = true
 	scene._unhandled_input(press)
-	assert(scene.player.ammo[7] == 11)
+	assert(scene.player.ammo[7] == 21)
 	assert(scene.player_laser != null)
 	scene._set_paused(true)
 	assert(scene.player_laser == null)
