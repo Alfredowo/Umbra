@@ -8,10 +8,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 ## Pendientes por área
 
-### Combate y objetos
-
-- **Objeto de invisibilidad:** agregar un objeto que permita al jugador hacerse invisible.
-
 ### Mundo y población
 
 - **Niños amontonados:** revisar por qué algunos niños se bloquean entre sí al caminar por pasillos entre casas.

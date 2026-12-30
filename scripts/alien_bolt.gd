@@ -26,7 +26,7 @@ func _physics_process(delta: float) -> void:
 		game.remove_alien_bolt(self)
 		return
 	var to_player: Vector2 = game.player.global_position - global_position
-	if to_player.length_squared() > 0.0001:
+	if not game.player.is_invisible() and to_player.length_squared() > 0.0001:
 		velocity = Vector2.from_angle(rotate_toward(velocity.angle(), to_player.angle(), turn_rate * delta)) * speed
 	var start := global_position
 	var finish := start + velocity * delta

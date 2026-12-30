@@ -43,11 +43,23 @@ static func wave_glow_layers() -> Array:
 	return WAVE_GLOW_LAYERS
 
 static func pickup_icon_index(type: String, weapon: int, ammo: bool) -> int:
+	if type == "stealth":
+		return -1
 	if SPECIAL_ICONS.has(type):
 		return SPECIAL_ICONS[type]
 	if ammo or type == "ammo":
 		return AMMO_ICONS.get(weapon, 15)
 	return WEAPON_ICONS.get(weapon, 5)
+
+static func stealth_icon_points(scale: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		Vector2(0.0, -13.0) * scale,
+		Vector2(9.0, -6.0) * scale,
+		Vector2(8.0, 5.0) * scale,
+		Vector2(0.0, 13.0) * scale,
+		Vector2(-8.0, 5.0) * scale,
+		Vector2(-9.0, -6.0) * scale
+	])
 
 func configure(owner_game, selected_weapon_index := 1, ammo_only := false, ammo_count := 0) -> void:
 	game = owner_game
@@ -82,6 +94,10 @@ func configure_focus_candy(owner_game) -> void:
 	configure(owner_game)
 	pickup_type = "focusCandy"
 
+func configure_stealth(owner_game) -> void:
+	configure(owner_game)
+	pickup_type = "stealth"
+
 func world_occlusion_radius() -> float:
 	return 24.0
 
@@ -110,6 +126,8 @@ func _process(delta: float) -> void:
 		elif pickup_type == "focusCandy":
 			if game.collect_focus_candy(self):
 				return
+		elif pickup_type == "stealth":
+			game.collect_stealth(self)
 		elif is_wave_charge:
 			game.collect_wave_charge(self)
 		else:
@@ -144,6 +162,21 @@ func _draw() -> void:
 		draw_arc(center, WAVE_INNER_RADIUS, -PI * 0.68, PI * 0.68, 24, arc_color, 2.5, true)
 		draw_circle(center, WAVE_CORE_RADIUS, Color("fff1bd", alpha))
 		return
+	if pickup_type == "stealth":
+		draw_stealth_pickup(offset_y, alpha)
+		return
 	var icon_rect := ActorVisuals.pickup_icon_rect(is_wide_pickup(pickup_type, weapon_index, is_ammo))
 	icon_rect.position.y += offset_y
-	draw_texture_rect_region(PICKUP_ATLAS, icon_rect, source, Color(1, 1, 1, alpha))
+	var icon_color := Color(0.5, 0.92, 1.0, alpha) if pickup_type == "stealth" else Color(1, 1, 1, alpha)
+	draw_texture_rect_region(PICKUP_ATLAS, icon_rect, source, icon_color)
+
+func draw_stealth_pickup(offset_y: float, alpha: float) -> void:
+	draw_set_transform(Vector2(0.0, offset_y), 0.0, Vector2.ONE)
+	draw_circle(Vector2.ZERO, 12.0, Color(0.18, 0.86, 1.0, alpha * 0.18))
+	draw_colored_polygon(stealth_icon_points(1.0), Color(0.22, 0.82, 0.96, alpha))
+	var outline := stealth_icon_points(1.0)
+	outline.append(outline[0])
+	draw_polyline(outline, Color(0.76, 1.0, 1.0, alpha), 1.6, true)
+	draw_line(Vector2(0.0, -6.0), Vector2(0.0, 6.0), Color(0.08, 0.26, 0.38, alpha), 1.4, true)
+	draw_line(Vector2(-4.0, 0.0), Vector2(4.0, 0.0), Color(0.08, 0.26, 0.38, alpha), 1.4, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

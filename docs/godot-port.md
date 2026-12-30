@@ -412,6 +412,8 @@ Registrar también el nombre de la GPU que muestra Windows. La lectura del menú
 
 En Godot, actores y objetos que cruzan una casa se ordenan detrás de su fachada mientras su profundidad visual siga dentro del techo. La versión web conserva su orden de dibujo existente, por lo que esta diferencia es esperada.
 
+Una tropa alienígena por cada OVNI deja un camuflaje de un uso, con un cristal celeste dibujado por código y distinto de la jeringa. El HUD muestra las cargas disponibles y, durante el efecto, una barra con el tiempo restante. Se activa con F, dura 8 s y oculta al jugador de los enemigos; un aro gris tenue y fijo de radio 27 lo identifica mientras está oculto. Atacar durante el efecto hace que los enemigos disparen durante 2.4 s al punto del ataque. Los policías mantienen sus rutas de patrulla; tropas y refuerzos sin ruta deambulan cerca de donde quedaron mientras no detectan al jugador. Esta mecánica solo está implementada en Godot; la diferencia respecto a la versión web es esperada.
+
 ## Validación
 
 Ejecutar `godot --headless --path . --editor --quit` para importar recursos y comprobar scripts; correr cada prueba con `godot --headless --path . --script res://tests/<nombre>.gd` para todos los archivos `tests/godot_*_test.gd`. Abrir el proyecto de escritorio con `godot --path .` y compilar Windows con `export-windows.bat`.

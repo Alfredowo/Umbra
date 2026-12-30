@@ -36,6 +36,8 @@ const TEST_ENEMY_LABELS := ["Niño disfrazado", "Policía", "Soldado", "Patrulla
 const WEAPON_NAMES := ["PUÑOS", "NAVAJA", "PISTOLA", "ESCOPETA", "BAZUCA", "GRANADAS", "AMETRALLADORA", "RAYO LÁSER", "LANZALLAMAS"]
 const WEAPON_FLASH_DURATION := 2.2
 const HINT_DURATION := 6.0
+const STEALTH_DURATION := 8.0
+const STEALTH_ATTACK_REACTION_DURATION := 2.4
 const HINT_QUEUE_LIMIT := 3
 const DASH_HINT_DELAY := 8.0
 
@@ -89,7 +91,7 @@ const LEFT_HUD_X := 22.0
 # El panel de vitales (como `.vitals` de la web) envuelve corazones, chalecos, energía y recursos con este relleno.
 const LEFT_HUD_PANEL_TOP := 14.0
 const LEFT_HUD_PANEL_PADDING_X := 10.0
-const LEFT_HUD_PANEL_WIDTH := 240.0
+const LEFT_HUD_PANEL_WIDTH := 270.0
 const LEFT_HUD_TOP := 22.0
 const LEFT_HUD_ENERGY_TOP := 74.0
 const LEFT_HUD_RESOURCES_TOP := 92.0
@@ -283,9 +285,12 @@ var weapon_panel: PanelContainer
 var heals_label: Label
 var candies_label: Label
 var waves_label: Label
+var stealth_label: Label
 var heals_item: HBoxContainer
 var candies_item: HBoxContainer
 var waves_item: HBoxContainer
+var stealth_item: HBoxContainer
+var stealth_duration_bar: ProgressBar
 var boost_bar: ProgressBar
 var focus_bar: ProgressBar
 var focus_glow: ColorRect
@@ -809,6 +814,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_use_medkit()
 	elif key_action == "candy" and started and not paused:
 		_use_candy()
+	elif event.keycode == KEY_F and started and not paused:
+		_activate_stealth()
 	elif started and not paused and event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_select_weapon(event.keycode - KEY_1)
 
@@ -968,6 +975,10 @@ func _process(delta: float) -> void:
 		candies_item.visible = player.candies > 0
 		waves_label.text = "× %d" % player.ufo_waves
 		waves_item.visible = player.ufo_waves > 0
+		stealth_label.text = "× %d" % player.stealth_charges
+		stealth_item.visible = player.stealth_charges > 0
+		stealth_duration_bar.value = clampf(player.stealth_timer, 0.0, STEALTH_DURATION)
+		stealth_duration_bar.visible = player.is_invisible()
 		boost_bar.value = player.boost_timer
 		boost_bar.visible = player.boost_timer > 0.0
 		boost_panel.visible = boost_bar.visible
@@ -1380,7 +1391,7 @@ func _create_interface() -> void:
 		armor_icons.append(armor_icon)
 	resources_row = HBoxContainer.new()
 	resources_row.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_RESOURCES_TOP)
-	resources_row.add_theme_constant_override("separation", 12)
+	resources_row.add_theme_constant_override("separation", 4)
 	hud_root.add_child(resources_row)
 	gameplay_hud.append(resources_row)
 	heals_item = _create_resource_item(resources_row, PICKUP_ATLAS, 2, 0, "Curaciones")
@@ -1389,6 +1400,23 @@ func _create_interface() -> void:
 	candies_label = candies_item.get_child(1) as Label
 	waves_item = _create_resource_item(resources_row, null, 0, 0, "Ondas expansivas")
 	waves_label = waves_item.get_child(1) as Label
+	stealth_item = _create_resource_item(resources_row, null, 0, 0, "Cargas de camuflaje · F", "stealth")
+	stealth_label = stealth_item.get_child(1) as Label
+	stealth_duration_bar = ProgressBar.new()
+	stealth_duration_bar.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_ENERGY_TOP + 10.0)
+	stealth_duration_bar.custom_minimum_size = Vector2(LEFT_HUD_PANEL_WIDTH - LEFT_HUD_PANEL_PADDING_X * 2.0, 4.0)
+	stealth_duration_bar.max_value = STEALTH_DURATION
+	stealth_duration_bar.show_percentage = false
+	stealth_duration_bar.tooltip_text = "Duración restante del camuflaje"
+	stealth_duration_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_meter(stealth_duration_bar, Color("bdbdbd"))
+	var stealth_track := stealth_duration_bar.get_theme_stylebox("background") as StyleBoxFlat
+	stealth_track.set_border_width_all(0)
+	stealth_track.set_corner_radius_all(2)
+	(stealth_duration_bar.get_theme_stylebox("fill") as StyleBoxFlat).set_corner_radius_all(2)
+	stealth_duration_bar.visible = false
+	hud_root.add_child(stealth_duration_bar)
+	gameplay_hud.append(stealth_duration_bar)
 	_create_power_indicators(hud_root)
 	energy_bar = ProgressBar.new()
 	energy_bar.position = Vector2(LEFT_HUD_X + LEFT_HUD_PANEL_PADDING_X, LEFT_HUD_ENERGY_TOP)
@@ -1451,13 +1479,30 @@ class WaveIcon extends Control:
 		draw_arc(center, 5.0 * scale, PI - PI * 0.68, PI + PI * 0.68, 24, Color("d7b9ff"), 2.0 * scale, true)
 		draw_circle(center, 2.0 * scale, Color("fff1bd"))
 
-func _create_resource_item(parent: HBoxContainer, atlas: Texture2D, column: int, row: int, description: String) -> HBoxContainer:
+class StealthIcon extends Control:
+	func _draw() -> void:
+		draw_stealth_icon()
+
+	func draw_stealth_icon() -> void:
+		var center := size / 2.0
+		var scale := minf(size.x, size.y) / 32.0
+		draw_set_transform(center, 0.0, Vector2.ONE * scale)
+		draw_circle(Vector2.ZERO, 12.0, Color(0.18, 0.86, 1.0, 0.16))
+		draw_colored_polygon(WeaponPickupScript.stealth_icon_points(1.0), Color("59dff2"))
+		var outline := WeaponPickupScript.stealth_icon_points(1.0)
+		outline.append(outline[0])
+		draw_polyline(outline, Color("d5fbff"), 1.5, true)
+		draw_line(Vector2(0.0, -6.0), Vector2(0.0, 6.0), Color("15344a"), 1.4, true)
+		draw_line(Vector2(-4.0, 0.0), Vector2(4.0, 0.0), Color("15344a"), 1.4, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _create_resource_item(parent: HBoxContainer, atlas: Texture2D, column: int, row: int, description: String, procedural_icon := "") -> HBoxContainer:
 	var item := HBoxContainer.new()
 	item.add_theme_constant_override("separation", 3)
 	item.tooltip_text = description
 	var icon: Control
 	if atlas == null:
-		icon = WaveIcon.new()
+		icon = StealthIcon.new() if procedural_icon == "stealth" else WaveIcon.new()
 		icon.custom_minimum_size = Vector2(28, 28)
 	else:
 		var cell := atlas.get_size() / 4
@@ -1475,9 +1520,9 @@ func _create_resource_item(parent: HBoxContainer, atlas: Texture2D, column: int,
 	item.add_child(icon)
 	var count := Label.new()
 	count.text = "× 0"
-	count.custom_minimum_size = Vector2(38, 22)
+	count.custom_minimum_size = Vector2(28, 22)
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	count.add_theme_font_size_override("font_size", 15)
+	count.add_theme_font_size_override("font_size", 14)
 	count.add_theme_color_override("font_color", Color("e8dfce"))
 	item.add_child(count)
 	item.visible = false
@@ -2995,6 +3040,7 @@ func _spawn_alien_troops(origin: Vector2) -> void:
 		troop.player = player
 		troop.game = self
 		troop.configure_rank("alienTroop")
+		troop.stealth_dropper = index == 0
 		troop.position = position
 		troop.block_origin = position.snapped(Vector2(CityWorld.BLOCK_SIZE, CityWorld.BLOCK_SIZE))
 		troop.alerted = true
@@ -3111,6 +3157,8 @@ func hint_text(hint_id: String) -> String:
 			return "ULTRA INSTINTO · Mantén %s para ralentizar el mundo" % audio_manager.get_key_label("focus")
 		"wave":
 			return "ONDA EXPANSIVA · %s la lanza: daña a los enemigos y elimina espectros" % audio_manager.get_key_label("wave")
+		"stealth":
+			return "CAMUFLAJE · F te vuelve invisible durante 8 s; atacar revela el origen del ruido"
 		"no_ammo":
 			return "SIN MUNICIÓN · Sin balas, el arma ataca con los puños"
 		"low_energy":
@@ -3252,6 +3300,13 @@ func _spawn_focus_candy_pickup(at_position: Vector2) -> void:
 	add_child(pickup)
 	pickups.append(pickup)
 
+func _spawn_stealth_pickup(at_position: Vector2) -> void:
+	var pickup = WeaponPickupScript.new()
+	pickup.configure_stealth(self)
+	pickup.position = at_position
+	add_child(pickup)
+	pickups.append(pickup)
+
 func _spawn_wave_charge_pickup(at_position: Vector2) -> void:
 	var pickup = WeaponPickupScript.new()
 	pickup.configure_wave_charge(self)
@@ -3324,6 +3379,29 @@ func collect_wave_charge(pickup: Node2D) -> void:
 	audio_manager.play_event("ufoWavePickup")
 	show_hint("wave")
 	remove_pickup(pickup)
+
+func collect_stealth(pickup: Node2D) -> void:
+	if not pickups.has(pickup):
+		return
+	player.stealth_charges += 1
+	show_hint("stealth")
+	remove_pickup(pickup)
+
+func _activate_stealth() -> bool:
+	if player.stealth_charges <= 0 or player.is_invisible():
+		return false
+	player.stealth_charges -= 1
+	player.stealth_timer = STEALTH_DURATION
+	return true
+
+func _notify_player_attack(at_position: Vector2) -> void:
+	if not player.is_invisible():
+		return
+	for actor in police:
+		if is_instance_valid(actor) and actor.health > 0:
+			actor.alerted = true
+			actor.pursuing = false
+			actor.observe_player_attack(at_position, STEALTH_ATTACK_REACTION_DURATION)
 
 func _activate_ufo_wave() -> bool:
 	if player.ufo_waves <= 0:
@@ -3420,6 +3498,7 @@ func _attack_with_fists() -> void:
 		if player.ammo[player.weapon_index] > 0:
 			var started_attack: bool = player.start_laser_attack() if is_laser else player.start_flamethrower_attack()
 			if started_attack:
+				_notify_player_attack(player.global_position)
 				audio_manager.play_event("laserCharge" if is_laser else "flamethrowerShot")
 				if is_laser:
 					laser_trigger_held = true
@@ -3455,6 +3534,7 @@ func _attack_with_fists() -> void:
 				6:
 					attack_started = player.start_machinegun_attack()
 			if attack_started:
+				_notify_player_attack(player.global_position)
 				var weapon_sounds := {2: "pistolShot", 3: "shotgunShot", 4: "bazookaShot", 5: "grenadeThrow", 6: "machinegunShot"}
 				audio_manager.play_event(weapon_sounds[selected_weapon])
 				var pellet_count := 5 if selected_weapon == 3 else 1
@@ -3480,6 +3560,7 @@ func _attack_with_fists() -> void:
 	var target: Node2D = player.start_melee_attack(targets)
 	if not player.last_attack_started or target == null:
 		return
+	_notify_player_attack(player.global_position)
 	audio_manager.play_event("knifeAttack" if player.attack_weapon == 1 else "attack")
 	_apply_attack_damage(target, player.last_attack_damage)
 	player.queue_redraw()
@@ -3487,6 +3568,8 @@ func _attack_with_fists() -> void:
 func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := false, source_is_enemy := false) -> void:
 	if target.get("intangible") == true and not can_hit_intangible:
 		return
+	if not source_is_enemy:
+		_notify_player_attack(player.global_position)
 	if not alerted:
 		audio_manager.play_event("alert")
 	alerted = true
@@ -3584,6 +3667,8 @@ func _apply_attack_damage(target: Node2D, damage: int, can_hit_intangible := fal
 						_spawn_weapon_pickup(5, target.global_position + Vector2(14, -10), 2)
 				elif rng.randf() < get_candy_drop_chance(rank_tier):
 					_spawn_candy_pickup(target.global_position + Vector2(0, 14))
+				if rank_id == "alienTroop" and target.stealth_dropper:
+					_spawn_stealth_pickup(target.global_position + Vector2(0, -14))
 		if target.get("kind") == "kid":
 			kids.erase(target)
 		else:
@@ -3932,6 +4017,8 @@ func _reset_run() -> void:
 	player.owns_weapons[0] = true
 	player.ammo.fill(0)
 	player.ufo_waves = 0
+	player.stealth_charges = 0
+	player.stealth_timer = 0.0
 	player.weapon_index = 0
 	player.attack_timer = 0.0
 	player.attack_animation_duration = 0.16

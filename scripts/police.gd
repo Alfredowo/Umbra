@@ -76,6 +76,10 @@ var last_movement_frame := -1000000
 var attack_push_velocity := Vector2.ZERO
 var attack_death_push_timer := 0.0
 var distant_physics_phase := 0
+var stealth_dropper := false
+var last_attack_position := Vector2.ZERO
+var attack_reaction_timer := 0.0
+var blind_patrolling := false
 
 func _ready() -> void:
 	set_notify_local_transform(true)
@@ -296,25 +300,54 @@ func _physics_process(delta: float) -> void:
 	contact_timer = maxf(0.0, contact_timer - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	spawn_protection = maxf(0.0, spawn_protection - delta)
-	var to_player: Vector2 = player.global_position - global_position
-	var distance_to_player := to_player.length()
+	attack_reaction_timer = maxf(0.0, attack_reaction_timer - delta)
+	var player_invisible: bool = player.has_method("is_invisible") and player.call("is_invisible")
+	var reacting_to_noise: bool = attack_reaction_timer > 0.0 and player_invisible
+	var can_see_player: bool = not player_invisible
+	var target_position: Vector2 = last_attack_position if reacting_to_noise else player.global_position
+	var to_player: Vector2 = target_position - global_position
+	var distance_to_player := to_player.length() if can_see_player or reacting_to_noise else INF
 	if rank_id == "specter":
 		emerging = maxf(0.0, emerging - delta)
-		moving = emerging <= 0.0
-		if moving:
-			_move_actor(to_player.normalized() * movement_speed * delta)
-		if emerging <= 0.0 and distance_to_player < _contact_distance() and contact_timer <= 0.0:
+		if can_see_player:
+			blind_patrolling = false
+			moving = emerging <= 0.0
+			if moving:
+				_move_actor(to_player.normalized() * movement_speed * delta)
+		elif reacting_to_noise:
+			blind_patrolling = false
+			moving = emerging <= 0.0
+			if moving:
+				_move_actor(to_player.normalized() * movement_speed * delta)
+		else:
+			if not blind_patrolling or patrol_target.distance_to(global_position) <= 18.0:
+				_choose_blind_patrol_target()
+			blind_patrolling = true
+			moving = emerging <= 0.0 and patrol_target.distance_to(global_position) > 18.0
+			if moving:
+				_move_actor(global_position.direction_to(patrol_target) * movement_speed * delta)
+		if can_see_player and emerging <= 0.0 and distance_to_player < _contact_distance() and contact_timer <= 0.0:
 			if player.take_hit(contact_damage):
 				game.on_player_hit()
 			contact_timer = 1.1
 		if emerging > 0.0 or _redraw_frame() != previous_frame:
 			queue_redraw()
 		return
+	if not can_see_player and not reacting_to_noise:
+		pursuing = false
+		if not is_patrol:
+			if not blind_patrolling or patrol_target.distance_to(global_position) <= 18.0:
+				_choose_blind_patrol_target()
+			blind_patrolling = true
+	else:
+		blind_patrolling = false
 	if alerted:
 		if pursuing and distance_to_player > RETURN_DISTANCE:
 			pursuing = false
-		elif not pursuing and distance_to_player <= ALERT_DISTANCE:
+		elif not pursuing and (can_see_player or reacting_to_noise) and distance_to_player <= ALERT_DISTANCE:
 			pursuing = true
+	if reacting_to_noise:
+		pursuing = true
 	if pursuing:
 		var direction := to_player.normalized()
 		if vehicle_type == "ufo":
@@ -341,20 +374,35 @@ func _physics_process(delta: float) -> void:
 			if moving:
 				_move_actor(direction * current_movement_speed * delta)
 	else:
-		moving = patrol_target.distance_to(global_position) > 18.0 or game.enemy_actors_are_crowded(self)
-		if moving:
-			var patrol_direction := global_position.direction_to(patrol_target)
-			if patrol_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
-				patrol_direction = game.enemy_separation_vector(self).normalized()
-			_move_actor(patrol_direction * current_movement_speed * delta)
+		if not is_patrol and not blind_patrolling:
+			patrol_target = global_position
+			moving = false
 		else:
-			_choose_patrol_target()
+			moving = patrol_target.distance_to(global_position) > 18.0 or game.enemy_actors_are_crowded(self)
+			if moving:
+				var patrol_direction := global_position.direction_to(patrol_target)
+				if patrol_direction == Vector2.ZERO and game.enemy_actors_are_crowded(self):
+					patrol_direction = game.enemy_separation_vector(self).normalized()
+				_move_actor(patrol_direction * current_movement_speed * delta)
+			else:
+				if blind_patrolling:
+					_choose_blind_patrol_target()
+				else:
+					_choose_patrol_target()
 	if rank_id != "alienTroop" and vehicle_type not in ["mech", "ufo"] and not airborne and contact_damage > 0 and distance_to_player < _contact_distance() and contact_timer <= 0.0:
 		if player.take_hit(contact_damage):
 			game.on_player_hit()
 		contact_timer = CONTACT_COOLDOWN
 	if alerted:
-		if vehicle_type == "ufo":
+		if reacting_to_noise and fire_cooldown <= 0.0 and distance_to_player < weapon_range:
+			var direction := to_player.normalized()
+			game.spawn_enemy_projectile(global_position, direction, shot_speed, shot_damage, distance_to_player, false, false, 0.0, true, self)
+			fire_cooldown = fire_rate / game.get_enemy_difficulty_pressure()
+		elif reacting_to_noise:
+			pass
+		elif not can_see_player:
+			pass
+		elif vehicle_type == "ufo":
 			_process_ufo_attack(delta, distance_to_player)
 		elif airborne:
 			_process_helicopter_attack(delta, to_player, distance_to_player)
@@ -451,6 +499,11 @@ func _process_alien_troop_attack(to_player: Vector2, distance_to_player: float) 
 		game.spawn_alien_bolt(global_position, to_player.normalized(), shot_speed, shot_damage, 2.4, 3.0)
 		fire_cooldown = fire_rate / game.get_enemy_difficulty_pressure()
 
+func observe_player_attack(at_position: Vector2, duration: float) -> void:
+	last_attack_position = at_position
+	attack_reaction_timer = duration
+	blind_patrolling = false
+
 func _process_helicopter_attack(delta: float, to_player: Vector2, distance_to_player: float) -> void:
 	if rocket_windup > 0.0:
 		rocket_windup = maxf(0.0, rocket_windup - delta)
@@ -509,6 +562,17 @@ func _choose_patrol_target() -> void:
 			patrol_target = candidate
 			return
 	patrol_target = block_origin + Vector2(66, 66)
+
+func _choose_blind_patrol_target() -> void:
+	var rng: RandomNumberGenerator = game.rng if game != null else RandomNumberGenerator.new()
+	for attempt in 24:
+		var candidate := global_position + Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(90.0, 180.0)
+		candidate.x = clampf(candidate.x, actor_radius + 20.0, CityWorld.MAP_SIZE.x - actor_radius - 20.0)
+		candidate.y = clampf(candidate.y, actor_radius + 20.0, CityWorld.MAP_SIZE.y - actor_radius - 20.0)
+		if not _is_position_blocked(candidate):
+			patrol_target = candidate
+			return
+	patrol_target = global_position
 
 # Los espectros se dibujan opacos; solo la onda de emergencia da el efecto de aparición.
 static func specter_alpha(_emergence_progress: float) -> float:

@@ -54,6 +54,8 @@ const VEST_DURABILITY := 3
 const FOOT_OFFSET := 12.0
 const COLLISION_RADIUS := 5.0
 const FRAME_DURATION := 0.11
+const STEALTH_BUBBLE_RADIUS := 27.0
+const STEALTH_BUBBLE_COLOR := Color("bdbdbd")
 
 var city_world
 var active := false
@@ -92,6 +94,8 @@ var weapon_index := 0
 var owns_weapons: Array[bool] = [true, false, false, false, false, false, false, false, false]
 var ammo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 var ufo_waves := 0
+var stealth_charges := 0
+var stealth_timer := 0.0
 var aim_direction := Vector2.DOWN
 var movement_keys := {"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D}
 var boost_aura_enabled := true
@@ -479,6 +483,7 @@ func draw_afterimages(canvas: CanvasItem) -> void:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
+	stealth_timer = maxf(0.0, stealth_timer - delta)
 	dash_timer = maxf(0.0, dash_timer - delta)
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)
@@ -518,13 +523,18 @@ func _draw() -> void:
 	var boosted := boost_aura_enabled and boost_timer > 0.0
 	if boosted:
 		_draw_boost_aura()
+	if is_invisible():
+		_draw_stealth_bubble()
 	if dash_timer > 0.0 and not focus_active:
 		for index in NORMAL_DASH_AFTERIMAGE_DISTANCES.size():
 			var trail_offset: Vector2 = -dash_direction * NORMAL_DASH_AFTERIMAGE_DISTANCES[index]
 			var trail_alpha: float = NORMAL_DASH_AFTERIMAGE_OPACITIES[index]
 			draw_texture_rect_region(HERO, Rect2(-24 + trail_offset.x, -26 + trail_offset.y, 48, 48), source, Color(1, 1, 1, trail_alpha))
 	if not flashing:
-		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else (Color(1.0, 0.95, 0.82) if boosted else Color.WHITE))
+		var player_color := Color(1, 0.72, 0.72, 1) if invulnerability_timer > 0.0 else (Color(1.0, 0.95, 0.82) if boosted else Color.WHITE)
+		if is_invisible():
+			player_color.a = 0.25
+		draw_texture_rect_region(HERO, Rect2(-24, -26, 48, 48), source, player_color)
 	if attack_timer > 0.0:
 		var progress := 1.0 - attack_timer / attack_animation_duration
 		if attack_weapon == 1:
@@ -546,3 +556,17 @@ func _draw() -> void:
 					var layer_width: float = layer.width
 					draw_polyline(punch_arc_capped_points(arc_points, layer_width), layer_color, layer_width, true)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func is_invisible() -> bool:
+	return stealth_timer > 0.0
+
+func stealth_bubble_radius() -> float:
+	return STEALTH_BUBBLE_RADIUS
+
+func stealth_bubble_color() -> Color:
+	return STEALTH_BUBBLE_COLOR
+
+func _draw_stealth_bubble() -> void:
+	draw_circle(Vector2.ZERO, STEALTH_BUBBLE_RADIUS, Color(STEALTH_BUBBLE_COLOR, 0.025))
+	draw_arc(Vector2.ZERO, STEALTH_BUBBLE_RADIUS, 0.0, TAU, 48, Color(STEALTH_BUBBLE_COLOR, 0.4), 1.2, true)
+	draw_arc(Vector2.ZERO, STEALTH_BUBBLE_RADIUS - 4.0, 0.0, TAU, 48, Color(STEALTH_BUBBLE_COLOR, 0.12), 1.0, true)

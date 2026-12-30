@@ -80,8 +80,17 @@ func _initialize() -> void:
 	scene._start_game()
 	assert(scene.controls_label.visible)
 	assert(scene.aim_cursor.visible)
+	assert(scene.stealth_item.get_child(0).has_method("draw_stealth_icon"), "El contador usa un icono procedural de camuflaje")
+	scene.player.stealth_charges = 3
+	scene._process(0.01)
+	assert(scene.stealth_item.visible and scene.stealth_label.text == "× 3")
+	assert(scene.resources_row.get_combined_minimum_size().x <= scene.vitals_panel.size.x - 20.0, "Los cuatro contadores caben dentro del panel de recursos")
+	assert(scene.stealth_duration_bar.position.y >= scene.energy_bar.position.y + scene.energy_bar.custom_minimum_size.y + 5.0, "Debe quedar un margen entre la energía y la barra de camuflaje")
+	assert(scene.stealth_duration_bar.position.y < scene.resources_row.position.y, "La barra de camuflaje va debajo de la energía y encima de los objetos")
+	assert(not scene.stealth_duration_bar.visible, "La barra de duración solo aparece mientras se usa el camuflaje")
 	for item in scene.gameplay_hud:
-		assert(item.visible)
+		if item != scene.stealth_duration_bar:
+			assert(item.visible)
 	var pause_key := InputEventKey.new()
 	pause_key.pressed = true
 	pause_key.keycode = KEY_P
