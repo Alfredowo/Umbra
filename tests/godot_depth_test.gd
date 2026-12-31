@@ -250,7 +250,8 @@ func _initialize() -> void:
 	beam.direction = Vector2.RIGHT
 	beam.visible_length = 600.0
 	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
-	assert(next_block_occluder.visible, "A beam crossing into a neighboring block must activate that house's occlusion")
+	assert(beam.z_index == 4096, "Player lasers must stay in front of every house roof")
+	assert(not next_block_occluder.visible, "A laser above the roofs must not activate house facade occlusion")
 	scene.actor_simulation_view = Rect2(0, 0, 640, 480)
 	scene.actor_visible_view = Rect2(0, 0, 640, 480)
 	scene.player.global_position = Vector2(100, 400)

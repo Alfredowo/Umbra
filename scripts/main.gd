@@ -2382,6 +2382,7 @@ func _start_game(start_test_mode: bool = false) -> void:
 		player.heals = 99
 		player.candies = 99
 		player.ufo_waves = 99
+		player.stealth_charges = 99
 		player.armor = 3
 		player.owns_weapons.fill(true)
 		player.ammo.fill(99)

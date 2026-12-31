@@ -8,10 +8,6 @@ Registro de herramientas de desarrollo y propuestas pendientes. Las propuestas n
 
 ## Pendientes por área
 
-### Mundo y población
-
-- **Niños amontonados:** revisar por qué algunos niños se bloquean entre sí al caminar por pasillos entre casas.
-
 ### Interfaz y controles
 
 - **Tipografía:** definir estilos con identidad propia y mantener legibles los datos del HUD.

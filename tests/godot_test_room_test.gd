@@ -27,6 +27,7 @@ func _initialize() -> void:
 	assert(scene.player.candies == 99)
 	assert(scene.player.ufo_waves == 99)
 	assert(scene.player.armor == 3)
+	assert(scene.player.stealth_charges == 99, "La sala de pruebas debe empezar con la carga máxima de invisibilidad")
 	assert(scene.player.owns_weapons.all(func(owned: bool) -> bool: return owned))
 	assert(scene.player.ammo[2] == 99 and scene.player.ammo[8] == 99)
 	assert(scene.spawn_test_enemies("unknown", 1) == 0)

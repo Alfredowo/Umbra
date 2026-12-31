@@ -7,6 +7,7 @@ const DAMAGE_INTERVAL := 0.2
 const DAMAGE := 2
 
 var game
+var always_front := true
 var direction := Vector2.RIGHT
 var beam_length := 0.0
 var visible_length := 0.0
@@ -27,7 +28,7 @@ func _process(delta: float) -> void:
 	if direction.length_squared() <= 0.0001:
 		direction = Vector2.DOWN
 	global_position = game.player.global_position + direction * 22.0
-	beam_length = game.city.segment_length_to_building(global_position, direction, game.ray_length_to_world_edge(global_position, direction))
+	beam_length = game.ray_length_to_world_edge(global_position, direction)
 	visible_length = minf(beam_length, visible_length + CityWorld.MAP_SIZE.x / FILL_DURATION * delta)
 	elapsed += delta
 	ammo_timer -= delta

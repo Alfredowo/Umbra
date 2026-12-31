@@ -57,9 +57,10 @@ func _initialize() -> void:
 	laser_target.health = 10
 	scene.player.global_position = Vector2(house.position.x - 40.0, house.position.y + 10.0)
 	scene.player.aim_direction = Vector2.RIGHT
+	scene.player_laser.target_cooldowns.clear()
 	scene.player_laser._process(0.01)
-	assert(scene.player_laser.beam_length < laser_target.global_position.x - scene.player_laser.global_position.x)
-	assert(laser_target.health == 10)
+	assert(scene.player_laser.beam_length >= laser_target.global_position.x - scene.player_laser.global_position.x, "El láser del jugador debe atravesar casas")
+	assert(laser_target.health == 8, "El láser debe alcanzar objetivos detrás de una casa")
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false

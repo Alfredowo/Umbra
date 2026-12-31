@@ -36,10 +36,11 @@ func _process(delta: float) -> void:
 	var target_direction: Vector2 = game.player.global_position - origin
 	angle = rotate_toward(angle, target_direction.angle(), TURN_RATE * delta)
 	global_position = origin + Vector2.from_angle(angle) * 18.0
-	visual_range = minf(VISUAL_RANGE, game.city.segment_length_to_building(origin, Vector2.from_angle(angle), VISUAL_RANGE))
 	age += delta
 	life = maxf(0.0, life - delta)
-	active_range = DAMAGE_RANGE * minf(1.0, age / GROWTH_DURATION)
+	var growth := minf(1.0, age / GROWTH_DURATION)
+	active_range = DAMAGE_RANGE * growth
+	visual_range = minf(VISUAL_RANGE * growth, game.city.segment_length_to_building(origin, Vector2.from_angle(angle), VISUAL_RANGE * growth))
 	active_range = minf(active_range, game.city.segment_length_to_building(origin, Vector2.from_angle(angle), active_range))
 	if not hit_player:
 		var distance_to_player := target_direction.length()
@@ -58,7 +59,7 @@ func _draw() -> void:
 	var frame := int(Time.get_ticks_msec() / 58) % 16
 	var cell := FIRE_ATLAS.get_size() / 4
 	var source := Rect2(Vector2(frame % 4, floori(float(frame) / 4.0)) * cell, cell)
-	var width := maxf(16.0, VISUAL_RANGE * 0.96)
+	var width := maxf(16.0, visual_range * 0.96)
 	var fade := minf(1.0, life / 0.08)
 	draw_set_transform(Vector2.ZERO, angle, Vector2.ONE)
 	draw_texture_rect_region(FIRE_ATLAS, Rect2(0.0, -width / 2.0, visual_range, width), source, Color(1.0, 1.0, 1.0, fade * 0.68))

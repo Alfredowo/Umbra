@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MainScene := preload("res://scenes/main.tscn")
+const CityWorld := preload("res://scripts/city_world.gd")
 
 func _initialize() -> void:
 	var scene := MainScene.instantiate()
@@ -52,6 +53,7 @@ func _initialize() -> void:
 	var expected_direction: Vector2 = (locked_target - mech.global_position).normalized()
 	assert(laser.source_actor == mech)
 	assert(laser.damage == 2)
+	assert(laser.always_front, "El rayo del robot debe dibujarse por encima de las casas")
 	assert(laser.direction.is_equal_approx(expected_direction))
 	assert(is_equal_approx(laser.remaining_time, 0.9))
 	scene.player.position = mech.global_position + expected_direction * 100.0
@@ -59,14 +61,19 @@ func _initialize() -> void:
 	assert(laser.visible_length >= 100.0)
 	assert(scene.player.health == 3)
 	var house: Rect2 = scene.city.buildings[0]["rect"]
-	var health_before_wall: int = scene.player.health
 	mech.global_position = Vector2(house.position.x - 40.0, house.position.y + 10.0)
 	scene.player.global_position = Vector2(house.end.x + 50.0, house.position.y + 10.0)
+	scene.player.health = 5
+	scene.player.energy = 0.0
+	scene.player.armor = 0
+	scene.player.invulnerability_timer = 0.0
 	laser.direction = Vector2.RIGHT
 	laser.visible_length = 0.0
 	laser._process(0.35)
-	assert(laser.beam_length < scene.player.global_position.x - laser.global_position.x)
-	assert(scene.player.health == health_before_wall)
+	assert(laser.beam_length >= scene.player.global_position.x - laser.global_position.x, "El rayo del robot debe atravesar casas")
+	assert(scene.player.health == 3, "El rayo del robot debe alcanzar al jugador detrás de una casa")
+	scene._sync_world_depths(Rect2(Vector2.ZERO, CityWorld.MAP_SIZE))
+	assert(laser.z_index == 4096, "El rayo del robot debe permanecer por encima de los tejados")
 	laser._process(0.89)
 	assert(scene.enemy_lasers.is_empty())
 	assert(is_equal_approx(mech.fire_cooldown, 2.1 / pressure))

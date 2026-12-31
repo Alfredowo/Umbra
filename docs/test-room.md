@@ -11,7 +11,7 @@ En la versión web, la sala solo está disponible desde `localhost`, `127.0.0.1`
 3. Pulsa **Generar** para colocarlos cerca del jugador.
 4. Usa **Reiniciar sala** para limpiar la escena y restablecer la partida de prueba, o **Volver al menú** para salir.
 
-WASD, mouse, espacio y las demás acciones funcionan igual que en la partida normal. La sala inicia con las armas disponibles, **99** unidades de munición para cada arma de fuego, **3 cargas de chaleco**, **99** dulces, **99** ondas expansivas y **99** curaciones. Ultra Instinto empieza cargado al **100%** y se activa al mantener **Shift**. Los demás recursos se consumen con sus controles normales.
+WASD, mouse, espacio y las demás acciones funcionan igual que en la partida normal. En Godot, la sala inicia con las armas disponibles, **99** unidades de munición para cada arma de fuego, **99** cargas de camuflaje (invisibilidad), **3 cargas de chaleco**, **99** dulces, **99** ondas expansivas y **99** curaciones. Ultra Instinto empieza cargado al **100%** y se activa al mantener **Shift**. Los demás recursos se consumen con sus controles normales.
 
 ## Reglas de este modo
 
@@ -24,4 +24,4 @@ WASD, mouse, espacio y las demás acciones funcionan igual que en la partida nor
 
 ## Godot de escritorio
 
-El menú de escritorio muestra **Sala de pruebas** en la compilación de Windows. La sala ofrece los mismos enemigos y personajes, cantidades de 1 a 8, reinicio y regreso al menú. Comienza con todas las armas, munición, consumibles, chaleco completo y Ultra Instinto al 100%; no genera enemigos ni progresión automáticamente.
+El menú de escritorio muestra **Sala de pruebas** en la compilación de Windows. La sala ofrece los mismos enemigos y personajes, cantidades de 1 a 8, reinicio y regreso al menú. Comienza con todas las armas, munición, 99 cargas de camuflaje, consumibles, chaleco completo y Ultra Instinto al 100%; no genera enemigos ni progresión automáticamente.
